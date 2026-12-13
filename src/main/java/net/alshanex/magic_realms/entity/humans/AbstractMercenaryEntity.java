@@ -1,9 +1,13 @@
 package net.alshanex.magic_realms.entity.humans;
 
+import com.google.common.collect.HashMultimap;
+import com.google.common.collect.Multimap;
 import io.redspace.ironsspellbooks.api.spells.AbstractSpell;
 import io.redspace.ironsspellbooks.api.spells.ISpellContainer;
 import io.redspace.ironsspellbooks.api.spells.SchoolType;
 import io.redspace.ironsspellbooks.api.util.Utils;
+import io.redspace.ironsspellbooks.compat.Curios;
+import io.redspace.ironsspellbooks.item.SpellBook;
 import io.redspace.ironsspellbooks.entity.mobs.IAnimatedAttacker;
 import io.redspace.ironsspellbooks.entity.mobs.IMagicSummon;
 import io.redspace.ironsspellbooks.entity.mobs.SupportMob;
@@ -38,6 +42,7 @@ import net.alshanex.magic_realms.util.humans.mercenaries.personality_management.
 import net.alshanex.magic_realms.util.humans.mercenaries.HumanStatsManager;
 import net.alshanex.magic_realms.util.humans.titles.TitleManager;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
@@ -59,8 +64,13 @@ import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.*;
+import net.minecraft.world.entity.ai.attributes.Attribute;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import top.theillusivec4.curios.api.CuriosApi;
+import top.theillusivec4.curios.api.SlotContext;
 import net.minecraft.world.entity.ai.control.LookControl;
 import net.minecraft.world.entity.ai.control.MoveControl;
 import net.minecraft.world.entity.ai.goal.*;
@@ -117,6 +127,8 @@ public abstract class AbstractMercenaryEntity extends NeutralWizard implements I
     private final SimpleContainer inventory = new SimpleContainer(INVENTORY_SIZE);
     private List<AbstractSpell> spellbookSpells = new ArrayList<>();
     private ItemStack lastEquippedSpellbook = ItemStack.EMPTY;
+    private final Set<String> disabledSpells = new HashSet<>();
+    private final Multimap<Holder<Attribute>, ResourceLocation> appliedOffhandCurioModifiers = HashMultimap.create();
 
     private static final int SIT_COOLDOWN_TIME = 600; // 30 seconds
 
@@ -299,6 +311,30 @@ public abstract class AbstractMercenaryEntity extends NeutralWizard implements I
     // Spellbook spells
     public List<AbstractSpell> getSpellbookSpells() { return spellbookSpells; }
 
+    // Contractor spell filter
+    public Set<String> getDisabledSpells() {
+        return Collections.unmodifiableSet(disabledSpells);
+    }
+
+    public boolean isSpellDisabled(AbstractSpell spell) {
+        return spell != null && disabledSpells.contains(spell.getSpellName());
+    }
+
+    public void setSpellDisabled(String spellName, boolean disabled) {
+        if (spellName == null || spellName.isEmpty()) return;
+        boolean changed = disabled ? disabledSpells.add(spellName) : disabledSpells.remove(spellName);
+        if (changed) {
+            MercenaryGoalManager.reapplyWithPersistedSpells(this);
+        }
+    }
+
+    public void clearDisabledSpells() {
+        if (!disabledSpells.isEmpty()) {
+            disabledSpells.clear();
+            MercenaryGoalManager.reapplyWithPersistedSpells(this);
+        }
+    }
+
 
     // Chair sitting
 
@@ -468,6 +504,52 @@ public abstract class AbstractMercenaryEntity extends NeutralWizard implements I
             getCombatClass().onEquipmentChanged(this);
             this.lastEquippedSpellbook = currentOffhand.copy();
         }
+    }
+
+    /**
+     * Applies Curios attribute modifiers when equipped in the mercenary's offhand slot.
+     */
+    public void updateOffhandCurioAttributes() {
+        if (this.level().isClientSide) return;
+
+        for (Map.Entry<Holder<Attribute>, ResourceLocation> entry : appliedOffhandCurioModifiers.entries()) {
+            AttributeInstance instance = this.getAttribute(entry.getKey());
+            if (instance != null) {
+                instance.removeModifier(entry.getValue());
+            }
+        }
+        appliedOffhandCurioModifiers.clear();
+
+        ItemStack offhand = this.getOffhandItem();
+        if (offhand.isEmpty()) return;
+
+        Set<String> slotIds = new LinkedHashSet<>(CuriosApi.getItemStackSlots(offhand, this.level()).keySet());
+        if (offhand.getItem() instanceof SpellBook) {
+            slotIds.add(Curios.SPELLBOOK_SLOT);
+        }
+
+        for (String slotId : slotIds) {
+            SlotContext slotContext = new SlotContext(slotId, this, 0, false, true);
+            ResourceLocation queryId = ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "offhand_curio_" + sanitizeModifierPath(slotId));
+            Multimap<Holder<Attribute>, AttributeModifier> modifiers = CuriosApi.getAttributeModifiers(slotContext, queryId, offhand);
+            for (Map.Entry<Holder<Attribute>, AttributeModifier> entry : modifiers.entries()) {
+                AttributeInstance instance = this.getAttribute(entry.getKey());
+                if (instance == null) continue;
+
+                AttributeModifier mod = entry.getValue();
+                String safePath = "offhand_curio/" + sanitizeModifierPath(slotId) + "/" + sanitizeModifierPath(mod.id().toString());
+                ResourceLocation modId = ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, safePath);
+                if (instance.getModifier(modId) != null) {
+                    instance.removeModifier(modId);
+                }
+                instance.addTransientModifier(new AttributeModifier(modId, mod.amount(), mod.operation()));
+                appliedOffhandCurioModifiers.put(entry.getKey(), modId);
+            }
+        }
+    }
+
+    private static String sanitizeModifierPath(String input) {
+        return input.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9/._-]", "_");
     }
 
     public static List<AbstractSpell> extractSpellsFromSpellbook(ItemStack spellbook) {
@@ -736,6 +818,7 @@ public abstract class AbstractMercenaryEntity extends NeutralWizard implements I
             this.setPatrolMode(false);
             this.setPatrolPosition(BlockPos.ZERO);
         }
+        clearDisabledSpells();
     }
 
     public boolean isInCombat() {
@@ -1165,6 +1248,13 @@ public abstract class AbstractMercenaryEntity extends NeutralWizard implements I
             lastEquippedSpellbook.save(this.registryAccess(), spellbookTag);
             compound.put("LastEquippedSpellbook", spellbookTag);
         }
+        if (!disabledSpells.isEmpty()) {
+            ListTag disabledSpellsTag = new ListTag();
+            for (String spellName : disabledSpells) {
+                disabledSpellsTag.add(StringTag.valueOf(spellName));
+            }
+            compound.put("DisabledSpells", disabledSpellsTag);
+        }
 
         compound.putBoolean("RequiresCustomPersistence", true);
     }
@@ -1211,6 +1301,17 @@ public abstract class AbstractMercenaryEntity extends NeutralWizard implements I
         if (!savedName.isEmpty()) updateCustomNameWithStars();
 
         this.stunTimer = compound.getInt("StunTimer");
+
+        disabledSpells.clear();
+        if (compound.contains("DisabledSpells", 9)) {
+            ListTag disabledSpellsTag = compound.getList("DisabledSpells", 8);
+            for (int i = 0; i < disabledSpellsTag.size(); i++) {
+                String spellName = disabledSpellsTag.getString(i);
+                if (!spellName.isEmpty()) {
+                    disabledSpells.add(spellName);
+                }
+            }
+        }
 
         // Legacy NBT migration for pre-attachment saves
         MRUtils.migrateLegacyNbtIfNeeded(compound, getIdentity(), getChairData(), getPatrolData(), getFearData());

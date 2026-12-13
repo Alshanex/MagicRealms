@@ -93,7 +93,9 @@ public class MagicSlimeEntity extends Slime {
 
     protected void initializeSchool() {
         if (this.getWeakSchool() == null) {
-            List<SchoolType> availableSchools = SchoolRegistry.REGISTRY.stream().toList();
+            List<SchoolType> availableSchools = SchoolRegistry.REGISTRY.stream()
+                    .filter(school -> school.getDamageType() != null)
+                    .toList();
             if (!availableSchools.isEmpty()) {
                 int index = random.nextInt(availableSchools.size());
                 this.setWeakSchool(availableSchools.get(index));
@@ -106,13 +108,19 @@ public class MagicSlimeEntity extends Slime {
             String schoolId = this.entityData.get(WEAK_SCHOOL);
             if (!schoolId.isEmpty()) {
                 ResourceLocation schoolLocation = ResourceLocation.parse(schoolId);
-                this.weakSchool = SchoolRegistry.REGISTRY.get(schoolLocation);
+                SchoolType resolved = SchoolRegistry.REGISTRY.get(schoolLocation);
+                if (resolved != null && resolved.getDamageType() != null) {
+                    this.weakSchool = resolved;
+                }
             }
         }
         return this.weakSchool;
     }
 
     public void setWeakSchool(SchoolType weakSchool) {
+        if (weakSchool != null && weakSchool.getDamageType() == null) {
+            weakSchool = null;
+        }
         this.weakSchool = weakSchool;
         if (weakSchool != null) {
             this.entityData.set(WEAK_SCHOOL, weakSchool.getId().toString());
@@ -157,7 +165,8 @@ public class MagicSlimeEntity extends Slime {
 
     @Override
     public boolean fireImmune() {
-        if(getWeakSchool().getId().equals(SchoolRegistry.FIRE.get().getId())){
+        SchoolType school = getWeakSchool();
+        if (school != null && school.getId().equals(SchoolRegistry.FIRE.get().getId())) {
             return true;
         }
         return super.fireImmune();
@@ -165,14 +174,17 @@ public class MagicSlimeEntity extends Slime {
 
     @Override
     public int getTicksFrozen() {
-        if(getWeakSchool().getId().equals(SchoolRegistry.ICE.get().getId())){
+        SchoolType school = getWeakSchool();
+        if (school != null && school.getId().equals(SchoolRegistry.ICE.get().getId())) {
             return 0;
         }
         return super.getTicksFrozen();
     }
 
     private SchoolType getMagicSchoolFromDamage(DamageSource source){
-        List<SchoolType> availableSchools = SchoolRegistry.REGISTRY.stream().toList();
+        List<SchoolType> availableSchools = SchoolRegistry.REGISTRY.stream()
+                .filter(school -> school.getDamageType() != null)
+                .toList();
         if (!availableSchools.isEmpty()) {
             for(SchoolType schoolType : availableSchools){
                 if (source.is(schoolType.getDamageType())){
@@ -185,8 +197,9 @@ public class MagicSlimeEntity extends Slime {
 
     protected DamageSource getDamageSource(){
         DamageSource source = DamageSources.get(this.level(), SchoolRegistry.EVOCATION.get().getDamageType());
-        if(getWeakSchool() != null){
-            source = DamageSources.get(this.level(), getWeakSchool().getDamageType());
+        SchoolType school = getWeakSchool();
+        if (school != null && school.getDamageType() != null) {
+            source = DamageSources.get(this.level(), school.getDamageType());
         }
         return source;
     }
@@ -197,10 +210,11 @@ public class MagicSlimeEntity extends Slime {
             DamageSource damageSource = getDamageSource();
             if (livingEntity.hurt(damageSource, this.getAttackDamage())) {
                 this.playSound(SoundEvents.SLIME_ATTACK, 1.0F, (this.random.nextFloat() - this.random.nextFloat()) * 0.2F + 1.0F);
-                if(getWeakSchool().getId().equals(SchoolRegistry.FIRE.get().getId())){
+                SchoolType school = getWeakSchool();
+                if (school != null && school.getId().equals(SchoolRegistry.FIRE.get().getId())) {
                     livingEntity.setRemainingFireTicks(100);
                 }
-                if(getWeakSchool().getId().equals(SchoolRegistry.ICE.get().getId())){
+                if (school != null && school.getId().equals(SchoolRegistry.ICE.get().getId())) {
                     livingEntity.setTicksFrozen(100);
                 }
             }
@@ -239,7 +253,8 @@ public class MagicSlimeEntity extends Slime {
         float hurtAmount = pAmount;
 
         if(!this.level().isClientSide) {
-            if(getWeakSchool() != null && pSource.is(getWeakSchool().getDamageType())) {
+            SchoolType currentWeakSchool = getWeakSchool();
+            if(currentWeakSchool != null && currentWeakSchool.getDamageType() != null && pSource.is(currentWeakSchool.getDamageType())) {
                 this.setSize(Math.min(this.getSize() + 1, 10), true);
                 this.markHurt();
             }

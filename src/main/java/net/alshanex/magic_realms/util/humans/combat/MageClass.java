@@ -167,6 +167,7 @@ public class MageClass extends AbstractCombatClass {
             finalSpells.addAll(e.getSpellbookSpells());
         }
         finalSpells.addAll(MercenaryGoalManager.extractSpellsFromEquipment(e));
+        finalSpells.removeIf(e::isSpellDisabled);
 
         var buckets = MercenaryGoalManager.dedupAndBucketize(finalSpells);
 
@@ -183,7 +184,7 @@ public class MageClass extends AbstractCombatClass {
 
         List<AbstractSpell> unique = new ArrayList<>();
         for (AbstractSpell s : combined) {
-            if (!unique.contains(s) && !ModTags.isSpellInTag(s, ModTags.SPELL_BLACKLIST)) unique.add(s);
+            if (!unique.contains(s) && !ModTags.isSpellInTag(s, ModTags.SPELL_BLACKLIST) && !e.isSpellDisabled(s)) unique.add(s);
         }
 
         e.goalSelector.removeAllGoals(g -> g instanceof HumanGoals.HumanWizardAttackGoal);

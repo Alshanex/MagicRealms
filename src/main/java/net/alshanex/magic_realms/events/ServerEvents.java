@@ -72,6 +72,7 @@ public class ServerEvents {
         if (event.getEntity() instanceof AbstractMercenaryEntity human && !human.level().isClientSide) {
             if (event.getSlot() == EquipmentSlot.OFFHAND) {
                 human.updateSpellbookSpells();
+                human.updateOffhandCurioAttributes();
             }
 
             human.refreshSpellsAfterEquipmentChange();

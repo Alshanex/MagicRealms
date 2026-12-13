@@ -5,10 +5,12 @@ import net.alshanex.magic_realms.entity.humans.AbstractMercenaryEntity;
 import net.alshanex.magic_realms.entity.humans.MercenaryBowFakePlayer;
 import net.alshanex.magic_realms.util.ModTags;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
@@ -16,11 +18,19 @@ import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.entity.projectile.Arrow;
 import net.minecraft.world.item.ArrowItem;
 import net.minecraft.world.item.BowItem;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.ProjectileWeaponItem;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
 public class MercenaryArchery {
+
+    private static final Map<Item, Boolean> BOW_REQUIRES_ARROWS_CACHE = new ConcurrentHashMap<>();
 
     private final AbstractMercenaryEntity entity;
 
@@ -71,7 +81,40 @@ public class MercenaryArchery {
     // ====== Arrow inventory lookup ======
 
     public boolean canPerformRangedAttack() {
-        return entity.isArcher() && hasArrows();
+        if (!entity.isArcher()) return false;
+        ItemStack bow = entity.getMainHandItem();
+        return !bowRequiresArrows(bow) || hasArrows();
+    }
+
+    private boolean hasInfinity(ItemStack bow) {
+        if (bow.isEmpty()) return false;
+        return entity.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
+                .get(Enchantments.INFINITY)
+                .map(holder -> bow.getEnchantmentLevel(holder) > 0)
+                .orElse(false);
+    }
+
+    private boolean bowRequiresArrows(ItemStack bow) {
+        if (bow.isEmpty()) return true;
+        if (!(bow.getItem() instanceof ProjectileWeaponItem)) {
+            return false;
+        }
+        if (!(entity.level() instanceof ServerLevel serverLevel)) {
+            return true;
+        }
+        return BOW_REQUIRES_ARROWS_CACHE.computeIfAbsent(bow.getItem(), item -> {
+            MercenaryBowFakePlayer fp = getOrCreateBowFakePlayer(serverLevel);
+            ItemStack testBow = bow.copy();
+            fp.syncFrom(entity, testBow, ItemStack.EMPTY);
+            try {
+                InteractionResultHolder<ItemStack> result = testBow.use(serverLevel, fp, InteractionHand.MAIN_HAND);
+                return !result.getResult().consumesAction();
+            } catch (Throwable t) {
+                return true;
+            } finally {
+                try { fp.stopUsingItem(); } catch (Throwable ignored) {}
+            }
+        });
     }
 
     public boolean hasArrows() {
@@ -138,13 +181,16 @@ public class MercenaryArchery {
      */
     public void performRangedAttack(LivingEntity target, float distanceFactor) {
         if (!(entity.level() instanceof ServerLevel serverLevel)) return;
-        if (!hasArrows()) return;
 
         ItemStack bow = entity.getMainHandItem();
         if (!(bow.getItem() instanceof BowItem || bow.is(ModTags.BOWS))) return;
 
-        ItemStack arrowStack = getBestArrowFromInventory();
-        if (arrowStack.isEmpty()) arrowStack = new ItemStack(Items.ARROW);
+        boolean requiresArrows = bowRequiresArrows(bow);
+        if (requiresArrows && !hasArrows()) return;
+
+        ItemStack arrowStack = hasArrows() ? getBestArrowFromInventory() : ItemStack.EMPTY;
+        if (requiresArrows && arrowStack.isEmpty()) arrowStack = new ItemStack(Items.ARROW);
+        boolean infiniteAmmo = !requiresArrows || (hasInfinity(bow) && arrowStack.is(Items.ARROW));
 
         MercenaryBowFakePlayer fp = getOrCreateBowFakePlayer(serverLevel);
 
@@ -202,17 +248,19 @@ public class MercenaryArchery {
         }
 
         if (!fired) {
-            fallbackVanillaShoot(target);
+            fallbackVanillaShoot(target, requiresArrows, infiniteAmmo);
             return;
         }
 
-        consumeArrow();
+        if (!infiniteAmmo) {
+            consumeArrow();
+        }
         entity.playSound(SoundEvents.SKELETON_SHOOT, 0.8F, 1.2F);
     }
 
     /** Vanilla fallback if the modded bow's release pipeline fails. */
-    private void fallbackVanillaShoot(LivingEntity target) {
-        AbstractArrow abstractarrow = createArrow();
+    private void fallbackVanillaShoot(LivingEntity target, boolean requiresArrows, boolean infiniteAmmo) {
+        AbstractArrow abstractarrow = createArrow(requiresArrows);
         if (abstractarrow == null) return;
 
         double d0 = target.getX() - entity.getX();
@@ -223,15 +271,17 @@ public class MercenaryArchery {
         abstractarrow.shoot(d0, d1 + d3 * 0.2, d2, 1.6f, 8f);
         entity.playSound(SoundEvents.SKELETON_SHOOT, 0.8F, 1.2F);
         entity.level().addFreshEntity(abstractarrow);
-        consumeArrow();
+        if (!infiniteAmmo) {
+            consumeArrow();
+        }
     }
 
-    private AbstractArrow createArrow() {
-        if (!hasArrows()) return null;
+    private AbstractArrow createArrow(boolean requiresArrows) {
+        if (requiresArrows && !hasArrows()) return null;
 
-        ItemStack arrowStack = getBestArrowFromInventory();
+        ItemStack arrowStack = hasArrows() ? getBestArrowFromInventory() : ItemStack.EMPTY;
         if (arrowStack.isEmpty()) {
-            return new Arrow(entity.level(), entity, arrowStack.copyWithCount(1), entity.getMainHandItem());
+            return new Arrow(entity.level(), entity, new ItemStack(Items.ARROW), entity.getMainHandItem());
         }
 
         if (arrowStack.getItem() instanceof ArrowItem arrowItem) {

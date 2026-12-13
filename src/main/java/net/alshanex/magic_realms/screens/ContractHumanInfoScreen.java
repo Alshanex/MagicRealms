@@ -5,12 +5,15 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import io.redspace.ironsspellbooks.api.registry.SchoolRegistry;
 import io.redspace.ironsspellbooks.api.registry.SpellRegistry;
 import io.redspace.ironsspellbooks.api.spells.AbstractSpell;
+import io.redspace.ironsspellbooks.api.spells.ISpellContainer;
 import io.redspace.ironsspellbooks.api.spells.SchoolType;
 import io.redspace.ironsspellbooks.registries.ItemRegistry;
+import io.redspace.ironsspellbooks.util.TooltipsUtils;
 import net.alshanex.magic_realms.MagicRealms;
 import net.alshanex.magic_realms.entity.humans.AbstractMercenaryEntity;
 import net.alshanex.magic_realms.entity.humans.RandomHumanEntity;
 import net.alshanex.magic_realms.network.SwitchTabPacket;
+import net.alshanex.magic_realms.network.ToggleMercenarySpellPacket;
 import net.alshanex.magic_realms.network.TogglePatrolModePacket;
 import net.alshanex.magic_realms.util.humans.combat.CombatClasses;
 import net.alshanex.magic_realms.util.humans.mercenaries.EntityClass;
@@ -28,9 +31,12 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -117,6 +123,9 @@ public class ContractHumanInfoScreen extends AbstractContainerScreen<ContractHum
     private static final int ATTRIBUTES_START_X = 13;
     private static final int ATTRIBUTES_START_Y = 135;
     private static final int ATTRIBUTES_END_X = ATTRIBUTES_START_X + 85;
+
+    private record SpellRowBounds(int x, int y, int width, int height, String spellName, AbstractSpell spell, Component fullName, boolean disabled) {}
+    private final List<SpellRowBounds> spellRowBounds = new ArrayList<>();
 
     private static final int ICON_SIZE = 9;
     private static final int ICON_SPACING = 2;
@@ -221,7 +230,7 @@ public class ContractHumanInfoScreen extends AbstractContainerScreen<ContractHum
         attributeRowCounter = 0;
 
         // Render scrollable content
-        renderIronSpellsAttributesScrollable(guiGraphics);
+        renderIronSpellsAttributesScrollable(guiGraphics, mouseX, mouseY);
 
         guiGraphics.disableScissor();
 
@@ -232,6 +241,67 @@ public class ContractHumanInfoScreen extends AbstractContainerScreen<ContractHum
 
         this.renderTooltip(guiGraphics, mouseX, mouseY);
         renderClassSymbolTooltip(guiGraphics, mouseX, mouseY);
+        renderSpellTooltip(guiGraphics, mouseX, mouseY);
+    }
+
+    private boolean isInsideAttributesViewport(double mx, double my) {
+        int left = leftPos + ATTRIBUTES_X;
+        int top = topPos + ATTRIBUTES_Y;
+        return mx >= left && mx < left + ATTRIBUTES_WIDTH - 6 && my >= top && my < top + ATTRIBUTES_HEIGHT;
+    }
+
+    private void renderSpellTooltip(GuiGraphics guiGraphics, int mouseX, int mouseY) {
+        if (snapshot == null || !isInsideAttributesViewport(mouseX, mouseY)) return;
+        for (SpellRowBounds row : spellRowBounds) {
+            if (mouseX >= row.x() && mouseX < row.x() + row.width()
+                    && mouseY >= row.y() && mouseY < row.y() + row.height()) {
+                List<FormattedCharSequence> tooltip = new ArrayList<>();
+                AbstractSpell spell = row.spell();
+
+                if (minecraft != null && minecraft.player != null && spell != null) {
+                    int schoolColor = getImprovedSchoolColor(spell.getSchoolType().getId());
+                    tooltip.add(row.fullName().copy()
+                            .withColor(schoolColor)
+                            .getVisualOrderText());
+
+                    Component description = Component.translatable(spell.getComponentId() + ".guide")
+                            .withStyle(ChatFormatting.GRAY);
+                    tooltip.addAll(this.font.split(description, 180));
+
+                    ItemStack scrollStack = new ItemStack(ItemRegistry.SCROLL.get());
+                    ISpellContainer.createScrollContainer(spell, spell.getMinLevel(), scrollStack);
+                    List<Component> scrollLines = TooltipsUtils.formatScrollTooltip(scrollStack, minecraft.player);
+
+                    List<Component> statsLines = new ArrayList<>();
+                    for (int i = 1; i < scrollLines.size() - 1; i++) {
+                        Component line = scrollLines.get(i);
+                        if (line.getString().isEmpty()) {
+                            break;
+                        }
+                        statsLines.add(line);
+                    }
+
+                    if (!statsLines.isEmpty()) {
+                        tooltip.add(FormattedCharSequence.EMPTY);
+                        for (Component stat : statsLines) {
+                            tooltip.add(stat.getVisualOrderText());
+                        }
+                    }
+
+                    tooltip.add(FormattedCharSequence.EMPTY);
+                    tooltip.add(spell.getSchoolType().getDisplayName().getVisualOrderText());
+                } else {
+                    tooltip.add(row.fullName().getVisualOrderText());
+                }
+
+                tooltip.add(Component.literal(row.disabled() ? "Disabled — click to enable" : "Enabled — click to disable")
+                        .withStyle(row.disabled() ? ChatFormatting.RED : ChatFormatting.GREEN)
+                        .getVisualOrderText());
+
+                guiGraphics.renderTooltip(this.font, tooltip, mouseX, mouseY);
+                return;
+            }
+        }
     }
 
     private void renderClassSymbolTooltip(GuiGraphics guiGraphics, int mouseX, int mouseY) {
@@ -780,6 +850,24 @@ public class ContractHumanInfoScreen extends AbstractContainerScreen<ContractHum
 
         if (relativeX >= ATTRIBUTES_X && relativeX < ATTRIBUTES_X + ATTRIBUTES_WIDTH &&
                 relativeY >= ATTRIBUTES_Y && relativeY < ATTRIBUTES_Y + ATTRIBUTES_HEIGHT) {
+            if (button == 0 && snapshot != null && isInsideAttributesViewport(mouseX, mouseY)) {
+                for (SpellRowBounds row : spellRowBounds) {
+                    if (mouseX >= row.x() && mouseX < row.x() + row.width()
+                            && mouseY >= row.y() && mouseY < row.y() + row.height()) {
+                        boolean nowDisabled = !snapshot.disabledSpells.contains(row.spellName());
+                        if (nowDisabled) {
+                            snapshot.disabledSpells.add(row.spellName());
+                        } else {
+                            snapshot.disabledSpells.remove(row.spellName());
+                        }
+                        Minecraft.getInstance().getSoundManager().play(
+                                SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+                        PacketDistributor.sendToServer(
+                                new ToggleMercenarySpellPacket(snapshot.entityUUID, row.spellName(), nowDisabled));
+                        return true;
+                    }
+                }
+            }
             return true;
         }
 
@@ -923,7 +1011,8 @@ public class ContractHumanInfoScreen extends AbstractContainerScreen<ContractHum
     }
 
     // Scrollable content rendering methods
-    private void renderIronSpellsAttributesScrollable(GuiGraphics guiGraphics) {
+    private void renderIronSpellsAttributesScrollable(GuiGraphics guiGraphics, int mouseX, int mouseY) {
+        spellRowBounds.clear();
         if (snapshot == null) return;
 
         int x = leftPos + ATTRIBUTES_X;
@@ -976,11 +1065,28 @@ public class ContractHumanInfoScreen extends AbstractContainerScreen<ContractHum
                 if (foundSpell != null && foundSpell != SpellRegistry.none()) {
                     String componentId = foundSpell.getComponentId();
                     Component displayNameComponent = Component.translatable(componentId);
-                    String displayName = truncateText(displayNameComponent.getString(), ATTRIBUTES_WIDTH - 10);
+                    boolean disabled = snapshot.disabledSpells.contains(spellName);
+                    String prefix = disabled ? "[x] " : "[+] ";
+                    int prefixWidth = font.width(prefix);
+                    String displayName = truncateText(displayNameComponent.getString(), ATTRIBUTES_WIDTH - 14 - prefixWidth);
                     int color = getImprovedSchoolColor(foundSpell.getSchoolType().getId());
 
                     renderAttributeBackground(guiGraphics, x, y, ATTRIBUTES_WIDTH, attributeRowCounter % 2 == 1);
-                    guiGraphics.drawString(font, Component.literal("• " + displayName).withColor(color), x, y, 0xFFFFFF, true);
+                    boolean hovered = isInsideAttributesViewport(mouseX, mouseY)
+                            && mouseX >= x - 2 && mouseX < x + ATTRIBUTES_WIDTH - 10
+                            && mouseY >= y - 2 && mouseY < y - 2 + LINE_HEIGHT;
+                    if (hovered) {
+                        guiGraphics.fill(x - 2, y - 2, x + ATTRIBUTES_WIDTH - 10, y - 2 + LINE_HEIGHT, 0x33FFFFFF);
+                    }
+
+                    Component prefixComp = Component.literal(prefix)
+                            .withStyle(disabled ? ChatFormatting.RED : ChatFormatting.GREEN);
+                    Component nameComp = disabled
+                            ? Component.literal(displayName).withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.STRIKETHROUGH)
+                            : Component.literal(displayName).withColor(color);
+                    guiGraphics.drawString(font, Component.empty().append(prefixComp).append(nameComp), x, y, 0xFFFFFF, true);
+
+                    spellRowBounds.add(new SpellRowBounds(x - 2, y - 2, ATTRIBUTES_WIDTH - 8, LINE_HEIGHT, spellName, foundSpell, displayNameComponent, disabled));
                     y += LINE_HEIGHT;
                     attributeRowCounter++;
                 }

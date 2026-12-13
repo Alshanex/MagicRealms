@@ -168,6 +168,7 @@ public class ContractInventoryMenu extends AbstractContainerMenu {
             entity.setItemSlot(EquipmentSlot.OFFHAND, equipmentContainer.getItem(5).copy());
 
             entity.setPersistenceRequired();
+            entity.updateOffhandCurioAttributes();
             entity.refreshSpellsAfterEquipmentChange();
         } catch (Exception e) {
             MagicRealms.LOGGER.error("Failed to save equipment to entity: {}", e.getMessage());

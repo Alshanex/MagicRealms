@@ -33,7 +33,10 @@ public final class MercenaryGoalManager {
      * Installs the appropriate class-specific combat goal for a freshly generated spell list. Used during first-time spawn initialization.
      */
     public static void applyForClass(AbstractMercenaryEntity entity, List<AbstractSpell> spells) {
-        entity.getCombatClass().installCombatGoals(entity, spells);
+        List<AbstractSpell> enabledSpells = spells.stream()
+                .filter(spell -> !entity.isSpellDisabled(spell))
+                .collect(Collectors.toList());
+        entity.getCombatClass().installCombatGoals(entity, enabledSpells);
     }
 
     /**

@@ -31,6 +31,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -51,6 +52,7 @@ public class EntitySnapshot {
     public final CompoundTag attributes;
     public final CompoundTag equipment;
     public final List<String> entitySpells;
+    public final Set<String> disabledSpells;
     public final EntityType<? extends AbstractMercenaryEntity> entityType;
     public final CompoundTag textureComponents;
     public final String archetypeId;
@@ -61,6 +63,7 @@ public class EntitySnapshot {
                           int starLevel, List<String> earnedTitles, String displayedTitle,
                           boolean hasShield, boolean isArcher, List<String> magicSchools,
                           CompoundTag attributes, CompoundTag equipment, List<String> entitySpells,
+                          Set<String> disabledSpells,
                           String archetypeId, String hobbyId, List<String> quirkIds,
                           EntityType<? extends AbstractMercenaryEntity> entityType,
                           CompoundTag textureComponents) {
@@ -77,6 +80,7 @@ public class EntitySnapshot {
         this.attributes = attributes;
         this.equipment = equipment;
         this.entitySpells = entitySpells != null ? new ArrayList<>(entitySpells) : new ArrayList<>();
+        this.disabledSpells = disabledSpells != null ? new HashSet<>(disabledSpells) : new HashSet<>();
         this.archetypeId = archetypeId;
         this.hobbyId = hobbyId;
         this.quirkIds = quirkIds != null ? new ArrayList<>(quirkIds) : new ArrayList<>();
@@ -113,6 +117,8 @@ public class EntitySnapshot {
         List<String> spells = entity.getPersistedSpells().stream()
                 .map(spell -> spell.getSpellName())
                 .toList();
+
+        Set<String> disabledSpells = new HashSet<>(entity.getDisabledSpells());
 
         CompoundTag attributes = new CompoundTag();
         captureAttributes(entity, attributes);
@@ -181,6 +187,7 @@ public class EntitySnapshot {
                 attributes,
                 equipment,
                 spells,
+                disabledSpells,
                 archetypeId, hobbyId, quirkIds,
                 (EntityType<? extends AbstractMercenaryEntity>) entity.getType(),
                 textureComponents);
@@ -391,6 +398,14 @@ public class EntitySnapshot {
         }
         tag.put("entity_spells", spellsTag);
 
+        if (!disabledSpells.isEmpty()) {
+            ListTag disabledSpellsTag = new ListTag();
+            for (String spell : disabledSpells) {
+                disabledSpellsTag.add(StringTag.valueOf(spell));
+            }
+            tag.put("disabled_spells", disabledSpellsTag);
+        }
+
         if (archetypeId != null && !archetypeId.isEmpty()) {
             tag.putString("archetype_id", archetypeId);
         }
@@ -459,6 +474,15 @@ public class EntitySnapshot {
                 }
             }
 
+            Set<String> disabledSpells = new HashSet<>();
+            if (tag.contains("disabled_spells")) {
+                ListTag disabledTag = tag.getList("disabled_spells", 8);
+                for (int i = 0; i < disabledTag.size(); i++) {
+                    String s = disabledTag.getString(i);
+                    if (!s.isEmpty()) disabledSpells.add(s);
+                }
+            }
+
             String archetypeId = tag.contains("archetype_id") ? tag.getString("archetype_id") : null;
             if (archetypeId != null && archetypeId.isEmpty()) archetypeId = null;
             String hobbyId = tag.contains("hobby_id") ? tag.getString("hobby_id") : null;
@@ -496,7 +520,7 @@ public class EntitySnapshot {
 
             return new EntitySnapshot(entityUUID, entityName, gender, combatClassId, starLevel,
                     earnedTitles, displayedTitle, hasShield, isArcher,
-                    schools, attributes, equipment, spells,
+                    schools, attributes, equipment, spells, disabledSpells,
                     archetypeId, hobbyId, quirkIds,
                     entityType, textureComponents);
         } catch (Exception e) {

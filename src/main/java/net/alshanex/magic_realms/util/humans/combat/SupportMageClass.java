@@ -186,6 +186,7 @@ public class SupportMageClass extends MageClass {
         List<AbstractSpell> all = new ArrayList<>(spells);
         all.addAll(e.getSpellbookSpells());
         all.addAll(MercenaryGoalManager.extractSpellsFromEquipment(e));
+        all.removeIf(e::isSpellDisabled);
 
         // Split ally-targeted spells out before bucketizing, so the attack goal never fires a heal at an enemy.
         List<AbstractSpell> healAllies = ModTags.filterSpellsByTag(all, ModTags.HEAL_ALLIES);

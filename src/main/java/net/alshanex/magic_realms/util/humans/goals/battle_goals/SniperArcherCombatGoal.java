@@ -57,6 +57,9 @@ public class SniperArcherCombatGoal<T extends AbstractMercenaryEntity & RangedAt
 
     private Vec3 kitePos = null;
     private int kiteRefreshTimer = 0;
+    private Vec3 lastProgressPos = null;
+    private int kiteStuckTicks = 0;
+    private int kiteBlockedCooldown = 0;
 
     public SniperArcherCombatGoal(T archer, BattlefieldAnalysis battlefield,
                                   double speedModifier, int attackInterval) {
@@ -94,6 +97,9 @@ public class SniperArcherCombatGoal<T extends AbstractMercenaryEntity & RangedAt
         attackCooldown = -1;
         seeTime = 0;
         kitePos = null;
+        lastProgressPos = null;
+        kiteStuckTicks = 0;
+        kiteBlockedCooldown = 0;
         archer.getNavigation().stop();
     }
 
@@ -123,31 +129,47 @@ public class SniperArcherCombatGoal<T extends AbstractMercenaryEntity & RangedAt
         boolean softKite = nearestThreatSq < KITE_PREFER_RANGE * KITE_PREFER_RANGE;
         boolean tooFar = distToTargetSq > MAX_RANGE * MAX_RANGE || !canSee;
 
+        if (kiteBlockedCooldown > 0) kiteBlockedCooldown--;
+        boolean kitingBlocked = kiteBlockedCooldown > 0;
+
         // ---- Movement decision ----
-        if (panicKite) {
+        if (panicKite && !kitingBlocked) {
             // Full panic — cancel draw, sprint away.
             if (archer.isUsingItem()) archer.stopUsingItem();
-            doKite(1.8);
-        } else if (hardKite) {
+            if (!doKite(1.8)) {
+                kitingBlocked = true;
+                kiteBlockedCooldown = 30;
+            }
+        } else if (hardKite && !kitingBlocked) {
             // Threat is inside the hard-cancel zone. Break the draw and kite.
             if (archer.isUsingItem()) archer.stopUsingItem();
-            doKite(1.5);
-        } else if (softKite) {
+            if (!doKite(1.5)) {
+                kitingBlocked = true;
+                kiteBlockedCooldown = 30;
+            }
+        } else if (softKite && !kitingBlocked) {
             // Threat is approaching but not close enough to abandon the shot. Move backward at moderate speed, but DO NOT cancel an existing
             // draw — this is the buffer window that lets the archer finish the current shot before being forced to actually run.
             //
             // If we aren't currently drawing, don't start a new one either (startUsingItem is gated further down); just back up.
-            doKite(1.1);
+            if (!doKite(1.1)) {
+                kitingBlocked = true;
+                kiteBlockedCooldown = 30;
+            }
         } else if (tooFar) {
             // Need to approach to regain LOS / range.
             if (archer.isUsingItem()) archer.stopUsingItem();
             kitePos = null;
+            lastProgressPos = null;
+            kiteStuckTicks = 0;
             if (archer.tickCount % 5 == 0) {
                 archer.getNavigation().moveTo(target, speedModifier);
             }
         } else {
-            // Sweet spot — hold position. Dead still for accuracy.
+            // Sweet spot (or cornered in a closed space) — hold position and shoot.
             kitePos = null;
+            lastProgressPos = null;
+            kiteStuckTicks = 0;
             archer.getNavigation().stop();
             archer.getMoveControl().strafe(0f, 0f);
         }
@@ -174,7 +196,7 @@ public class SniperArcherCombatGoal<T extends AbstractMercenaryEntity & RangedAt
                     //
                     // Releasing during soft-kite is acceptable: the archer is backing up slowly and we want the shot to land
                     // before the enemy gets into hard-kite range. Accuracy will be slightly reduced by the backward motion
-                    boolean canRelease = softKite
+                    boolean canRelease = softKite || kitingBlocked
                             || (archer.getNavigation().isDone()
                             && archer.getDeltaMovement().horizontalDistanceSqr() < 0.02);
 
@@ -200,8 +222,8 @@ public class SniperArcherCombatGoal<T extends AbstractMercenaryEntity & RangedAt
             //   - We're outside the hard-cancel zone (not hardKite/panicKite).
             //   - We're either stationary OR in the soft-kite window (where
             //     we're backing off slowly but still willing to aim).
-            boolean canStartDraw = !hardKite && !panicKite
-                    && (softKite || archer.getNavigation().isDone());
+            boolean canStartDraw = (!hardKite && !panicKite || kitingBlocked)
+                    && (softKite || kitingBlocked || archer.getNavigation().isDone());
 
             if (canStartDraw) {
                 archer.startUsingItem(InteractionHand.MAIN_HAND);
@@ -209,7 +231,25 @@ public class SniperArcherCombatGoal<T extends AbstractMercenaryEntity & RangedAt
         }
     }
 
-    private void doKite(double speedMul) {
+    private boolean doKite(double speedMul) {
+        if (lastProgressPos == null) {
+            lastProgressPos = archer.position();
+            kiteStuckTicks = 0;
+        } else if (archer.position().distanceToSqr(lastProgressPos) < 0.08 * 0.08) {
+            kiteStuckTicks++;
+        } else {
+            lastProgressPos = archer.position();
+            kiteStuckTicks = 0;
+        }
+
+        if (kiteStuckTicks >= 12) {
+            kitePos = null;
+            kiteStuckTicks = 0;
+            lastProgressPos = null;
+            archer.getNavigation().stop();
+            return false;
+        }
+
         boolean needNewPath = kitePos == null
                 || --kiteRefreshTimer <= 0
                 || archer.position().distanceToSqr(kitePos) < 2.0 * 2.0
@@ -220,15 +260,39 @@ public class SniperArcherCombatGoal<T extends AbstractMercenaryEntity & RangedAt
             LivingEntity target = archer.getTarget();
             Vec3 fleeFrom = nearestThreat != null ? nearestThreat.position()
                     : (target != null ? target.position() : archer.position());
-            Vec3 flee = DefaultRandomPos.getPosAway(archer, 14, 5, fleeFrom);
-            if (flee != null) {
-                kitePos = flee;
-                kiteRefreshTimer = 20;
+            double currentDistSq = archer.position().distanceToSqr(fleeFrom);
+
+            Vec3 flee = findValidFleePos(fleeFrom, currentDistSq, 14, 5);
+            if (flee == null) {
+                flee = findValidFleePos(fleeFrom, currentDistSq, 7, 3);
             }
+            if (flee == null) {
+                kitePos = null;
+                kiteStuckTicks = 0;
+                lastProgressPos = null;
+                archer.getNavigation().stop();
+                return false;
+            }
+            kitePos = flee;
+            kiteRefreshTimer = 20;
         }
         if (kitePos != null) {
-            archer.getNavigation().moveTo(kitePos.x, kitePos.y, kitePos.z, speedModifier * speedMul);
+            return archer.getNavigation().moveTo(kitePos.x, kitePos.y, kitePos.z, speedModifier * speedMul);
         }
+        return false;
+    }
+
+    private Vec3 findValidFleePos(Vec3 fleeFrom, double currentDistSq, int xzRange, int yRange) {
+        for (int attempt = 0; attempt < 3; attempt++) {
+            Vec3 candidate = DefaultRandomPos.getPosAway(archer, xzRange, yRange, fleeFrom);
+            if (candidate == null) continue;
+            if (candidate.distanceToSqr(fleeFrom) <= currentDistSq + 2.0) continue;
+            var path = archer.getNavigation().createPath(candidate.x, candidate.y, candidate.z, 0);
+            if (path != null && path.getNodeCount() > 1) {
+                return candidate;
+            }
+        }
+        return null;
     }
 
     private boolean isHoldingBow() {

@@ -52,20 +52,20 @@ public class LoreProgression {
     // Order Lore (Resonance Crystals)
     public static final LoreNode ORDER_1 = new LoreNode(
             ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "order_lore_1"),
-            Component.translatable("subtitles.magic_realms.order_lore_1"),
-            null,
+            Component.translatable("lore.magic_realms.order_1.title"),
+            Component.translatable("lore.magic_realms.order_1.unlock"),
             MRSoundRegistry.ORDER_LORE_1.get()
     );
     public static final LoreNode ORDER_2 = new LoreNode(
             ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "order_lore_2"),
-            Component.translatable("subtitles.magic_realms.order_lore_2"),
-            null,
+            Component.translatable("lore.magic_realms.order_2.title"),
+            Component.translatable("lore.magic_realms.order_2.unlock"),
             MRSoundRegistry.ORDER_LORE_2.get()
     );
     public static final LoreNode ORDER_3 = new LoreNode(
             ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "order_lore_3"),
-            Component.translatable("subtitles.magic_realms.order_lore_3"),
-            null,
+            Component.translatable("lore.magic_realms.order_3.title"),
+            Component.translatable("lore.magic_realms.order_3.unlock"),
             MRSoundRegistry.ORDER_LORE_3.get()
     );
 

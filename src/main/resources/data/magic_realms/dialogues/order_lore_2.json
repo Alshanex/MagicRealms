@@ -1,0 +1,6 @@
+{
+  "speaker": { "translate": "lore.magic_realms.order_2.title" },
+  "pages": [
+    { "translate": "lore.magic_realms.order_2.unlock" }
+  ]
+}

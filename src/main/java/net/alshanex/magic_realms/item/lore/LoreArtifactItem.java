@@ -8,6 +8,7 @@ import net.alshanex.magic_realms.util.MRClientUtils;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.player.Player;
@@ -15,6 +16,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
+import net.pixeldreamstudios.rpgdialogue.dialogue.DialogueManager;
 
 import java.util.List;
 import java.util.Optional;
@@ -43,8 +45,8 @@ public class LoreArtifactItem extends Item {
         // Check if this specific item has ALREADY been read and assigned a Lore ID
         ResourceLocation storedLoreId = stack.get(MRDataComponentRegistry.LORE_NODE_ID.get());
 
-        if(this.type == ArtifactType.ORDER_CRYSTAL){
-            player.getCooldowns().addCooldown(this, 1200);
+        if (this.type == ArtifactType.ORDER_CRYSTAL) {
+            player.getCooldowns().addCooldown(this, 20);
         }
 
         if (storedLoreId != null) {
@@ -52,13 +54,7 @@ public class LoreArtifactItem extends Item {
             if (node != null) {
                 // SAFETY CHECK: Does the player already know this lore?
                 if (progress.hasLoreNode(storedLoreId)) {
-                    if (level.isClientSide) {
-                        if(this.type == ArtifactType.WORLD_TABLET){
-                            MRClientUtils.openLoreArtifactScreen(node.message(), node.title());
-                        } else if (this.type == ArtifactType.ORDER_CRYSTAL) {
-                            MRClientUtils.playLoreSound(node.sound());
-                        }
-                    }
+                    presentLoreNode(level, player, node);
                     return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
                 }
 
@@ -68,13 +64,7 @@ public class LoreArtifactItem extends Item {
                         : LoreProgression.getNextOrderLore(progress);
 
                 if (nextAllowed.isPresent() && nextAllowed.get().id().equals(storedLoreId)) {
-                    if (level.isClientSide) {
-                        if(this.type == ArtifactType.WORLD_TABLET){
-                            MRClientUtils.openLoreArtifactScreen(node.message(), node.title());
-                        } else if (this.type == ArtifactType.ORDER_CRYSTAL) {
-                            MRClientUtils.playLoreSound(node.sound());
-                        }
-                    }
+                    presentLoreNode(level, player, node);
                     if (!level.isClientSide) {
                         PlayerLoreProgress newProgress = progress.withLoreNode(storedLoreId);
                         player.setData(MRDataAttachments.PLAYER_LORE, newProgress);
@@ -98,13 +88,7 @@ public class LoreArtifactItem extends Item {
         if (nextLore.isPresent()) {
             LoreProgression.LoreNode node = nextLore.get();
 
-            if (level.isClientSide) {
-                if(this.type == ArtifactType.WORLD_TABLET){
-                    MRClientUtils.openLoreArtifactScreen(node.message(), node.title());
-                } else if (this.type == ArtifactType.ORDER_CRYSTAL) {
-                    MRClientUtils.playLoreSound(node.sound());
-                }
-            }
+            presentLoreNode(level, player, node);
 
             if (!level.isClientSide) {
                 // Assign the Lore ID to the item permanently
@@ -125,6 +109,18 @@ public class LoreArtifactItem extends Item {
                 }
             }
             return InteractionResultHolder.fail(stack);
+        }
+    }
+
+    private void presentLoreNode(Level level, Player player, LoreProgression.LoreNode node) {
+        if (this.type == ArtifactType.WORLD_TABLET) {
+            if (level.isClientSide) {
+                MRClientUtils.openLoreArtifactScreen(node.message(), node.title());
+            }
+        } else if (this.type == ArtifactType.ORDER_CRYSTAL) {
+            if (!level.isClientSide && player instanceof ServerPlayer serverPlayer) {
+                DialogueManager.open(serverPlayer, node.id());
+            }
         }
     }
 

@@ -2,6 +2,7 @@ package net.alshanex.magic_realms.registry;
 
 import net.alshanex.magic_realms.MagicRealms;
 import net.alshanex.magic_realms.item.*;
+import net.alshanex.magic_realms.item.GeoDecorBlockItem;
 import net.alshanex.magic_realms.item.lore.LoreArtifactItem;
 import net.alshanex.magic_realms.item.lore.LostPageItem;
 import net.alshanex.magic_realms.item.lore.LostPagesBookItem;
@@ -184,4 +185,19 @@ public class MRItems {
     public static final DeferredHolder<Item, MercenaryHornItem> MERCENARY_HORN =
             ITEMS.register("mercenary_horn", () -> new MercenaryHornItem(
                     new Item.Properties().stacksTo(1).rarity(Rarity.UNCOMMON)));
+
+    public static final Supplier<Item> ICE_PEDESTAL = ITEMS.register("ice_pedestal", () ->
+            new GeoDecorBlockItem(MRBlocks.ICE_PEDESTAL.get(), new Item.Properties(),
+                    "geo/ice_pedestal.geo.json", "textures/block/ice_pedestal.png", null));
+
+    public static final Supplier<Item> ICE_TOMB = ITEMS.register("ice_tomb", () ->
+            new GeoDecorBlockItem(MRBlocks.ICE_TOMB.get(), new Item.Properties(),
+                    "geo/ice_tomb.geo.json", "textures/block/ice_tomb_skeleton.png", "skeleton"));
+
+    public static final Supplier<Item> ICE_TOMB_WITH_HAT = ITEMS.register("ice_tomb_with_hat", () ->
+            new GeoDecorBlockItem(MRBlocks.ICE_TOMB_WITH_HAT.get(), new Item.Properties(),
+                    "geo/ice_tomb_with_hat.geo.json", "textures/block/ice_tomb_hat.png", "hat"));
+
+    public static final Supplier<Item> RED_ICE = ITEMS.register("red_ice", () ->
+            new BlockItem(MRBlocks.RED_ICE.get(), new Item.Properties()));
 }

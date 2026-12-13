@@ -1,0 +1,505 @@
+package net.alshanex.magic_realms.world.dimension;
+
+import io.redspace.ironsspellbooks.block.inscription_table.InscriptionTableBlock;
+import io.redspace.ironsspellbooks.registries.BlockRegistry;
+import net.alshanex.magic_realms.MagicRealms;
+import net.alshanex.magic_realms.block.IcePedestalBlock;
+import net.alshanex.magic_realms.block.IceTombBlock;
+import net.alshanex.magic_realms.registry.MRBlocks;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LadderBlock;
+import net.minecraft.world.level.block.LanternBlock;
+import net.minecraft.world.level.block.LayeredCauldronBlock;
+import net.minecraft.world.level.block.SkullBlock;
+import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.TrapDoorBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BedPart;
+import net.minecraft.world.level.block.state.properties.ChestType;
+import net.minecraft.world.level.block.state.properties.Half;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
+import net.minecraft.world.phys.AABB;
+
+import java.util.Optional;
+
+/**
+ * Generates and resets Marcus Thorpan's Sanctuary at (0, 64, 0) in {@link MRDimensions#MARCUS_SANCTUARY}:
+ * <ul>
+ *   <li>Surface: a large, spacious Igloo decorated for an Ice & Blood mage (Ilisiitsoq), with a central Ice Throne and a hidden shaft behind it.</li>
+ *   <li>Underground: an organic frozen cavern housing the Frozen Graves (Blood Ice lake, single central Ice Pedestal altar, 17 skeleton Ice Tombs, and Lila's Hatted Ice Tomb).</li>
+ * </ul>
+ */
+public final class MarcusSanctuaryGenerator {
+    private MarcusSanctuaryGenerator() {}
+
+    public static final BlockPos PLAYER_SPAWN = new BlockPos(0, 64, 29);
+
+    private static final int ARENA_MIN_X = -30;
+    private static final int ARENA_MAX_X = 30;
+    private static final int ARENA_MIN_Y = 16;
+    private static final int ARENA_MAX_Y = 88;
+    private static final int ARENA_MIN_Z = -30;
+    private static final int ARENA_MAX_Z = 30;
+
+    private static final int SURFACE_Y = 64;
+
+    public static void ensureInitialized(ServerLevel level) {
+        MarcusSanctuarySavedData data = MarcusSanctuarySavedData.get(level);
+        if (!data.isInitialized()) {
+            buildSanctuary(level);
+            data.setInitialized(true);
+            data.setArenaDirty(false);
+        }
+    }
+
+    public static void resetIfNeeded(ServerLevel level) {
+        if (!level.players().isEmpty()) return;
+        MarcusSanctuarySavedData data = MarcusSanctuarySavedData.get(level);
+        if (data.isArenaDirty()) {
+            buildSanctuary(level);
+            data.setInitialized(true);
+            data.setArenaDirty(false);
+            MagicRealms.LOGGER.info("Reset Marcus Sanctuary dimension to initial state.");
+        }
+    }
+
+    public static void buildSanctuary(ServerLevel level) {
+        level.getWorldBorder().setCenter(0.0, 0.0);
+        level.getWorldBorder().setSize(400.0);
+
+        clearNonPlayerEntities(level);
+        restoreBaselineTerrain(level);
+        placeUndergroundNest(level);
+        carveOrganicCavern(level);
+        buildHugeIgloo(level);
+        buildHiddenConnection(level);
+        buildFrozenGraves(level);
+    }
+
+    private static void clearNonPlayerEntities(ServerLevel level) {
+        AABB bounds = new AABB(-200, -64, -200, 200, 320, 200);
+        for (Entity entity : level.getEntitiesOfClass(Entity.class, bounds, e -> !(e instanceof Player))) {
+            entity.discard();
+        }
+    }
+
+    private static void restoreBaselineTerrain(ServerLevel level) {
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int x = ARENA_MIN_X; x <= ARENA_MAX_X; x++) {
+            for (int z = ARENA_MIN_Z; z <= ARENA_MAX_Z; z++) {
+                for (int y = ARENA_MIN_Y; y <= ARENA_MAX_Y; y++) {
+                    pos.set(x, y, z);
+                    BlockState state;
+                    if (y <= 58) state = Blocks.STONE.defaultBlockState();
+                    else if (y <= 62) state = Blocks.DIRT.defaultBlockState();
+                    else if (y == 63) state = Blocks.GRASS_BLOCK.defaultBlockState();
+                    else if (y == 64) state = Blocks.SNOW.defaultBlockState();
+                    else state = Blocks.AIR.defaultBlockState();
+                    level.setBlock(pos, state, Block.UPDATE_CLIENTS);
+                }
+            }
+        }
+    }
+
+    private static void placeUndergroundNest(ServerLevel level) {
+        var structureManager = level.getStructureManager();
+        RandomSource random = level.getRandom();
+        StructurePlaceSettings settings = new StructurePlaceSettings().setIgnoreEntities(true);
+
+        Optional<StructureTemplate> lowerOpt = structureManager.get(
+                ResourceLocation.fromNamespaceAndPath("irons_spellbooks", "ice_spider_den/cavern/cavern_opening_lower"));
+        Optional<StructureTemplate> upperOpt = structureManager.get(
+                ResourceLocation.fromNamespaceAndPath("irons_spellbooks", "ice_spider_den/cavern/cavern_opening"));
+
+        if (lowerOpt.isPresent()) {
+            lowerOpt.get().placeInWorld(level, new BlockPos(-13, 20, -14), new BlockPos(-13, 20, -14), settings, random, Block.UPDATE_CLIENTS);
+        }
+        if (upperOpt.isPresent()) {
+            upperOpt.get().placeInWorld(level, new BlockPos(-13, 24, -14), new BlockPos(-13, 24, -14), settings, random, Block.UPDATE_CLIENTS);
+        }
+    }
+
+    /**
+     * Carves an organic, irregular ice-lined cave around the underground nest so it does not look like a flat stone box.
+     */
+    private static void carveOrganicCavern(ServerLevel level) {
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int x = -19; x <= 19; x++) {
+            for (int z = -19; z <= 19; z++) {
+                double angle = Math.atan2(z, x);
+                double wallNoise = 1.8 * Math.sin(angle * 3.0) + 1.2 * Math.cos(angle * 5.0 + 0.7);
+                double maxHoriz = 15.5 + wallNoise;
+                double horizDist = Math.sqrt(x * x + z * z);
+
+                int ceilingNoise = (int) Math.round(1.6 * Math.sin(x * 0.35) + 1.4 * Math.cos(z * 0.35));
+                int maxCaveY = 39 + ceilingNoise;
+
+                for (int y = 23; y <= 44; y++) {
+                    double dy = Math.max(0.0, (y - 24.0) / Math.max(1.0, maxCaveY - 24.0));
+                    double radialFactor = horizDist / maxHoriz;
+                    double dome = radialFactor * radialFactor + dy * dy * 0.85;
+
+                    pos.set(x, y, z);
+                    if (dome <= 0.88) {
+                        if (y >= 24) {
+                            level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                        }
+                    } else if (dome <= 1.12) {
+                        int hash = Math.abs(x * 73856093 ^ y * 19349663 ^ z * 83492791);
+                        BlockState shell;
+                        if (hash % 5 == 0) shell = Blocks.PACKED_ICE.defaultBlockState();
+                        else if (hash % 11 == 0) shell = Blocks.BLUE_ICE.defaultBlockState();
+                        else if (y <= 28 && hash % 4 == 0) shell = Blocks.DEEPSLATE.defaultBlockState();
+                        else shell = Blocks.STONE.defaultBlockState();
+                        level.setBlock(pos, shell, Block.UPDATE_CLIENTS);
+                    }
+                }
+
+                // Hanging ice stalactites from the organic cave ceiling
+                if (horizDist >= 4.0 && horizDist <= maxHoriz - 2.0) {
+                    int hash = Math.abs(x * 31 + z * 97);
+                    if (hash % 19 == 0) {
+                        for (int y = maxCaveY; y >= 24; y--) {
+                            pos.set(x, y, z);
+                            if (level.getBlockState(pos).isAir() && !level.getBlockState(pos.above()).isAir()) {
+                                int len = 2 + (hash % 3);
+                                for (int k = 0; k < len; k++) {
+                                    BlockPos spikePos = new BlockPos(x, y - k, z);
+                                    if (spikePos.getY() >= 29 && level.getBlockState(spikePos).isAir()) {
+                                        level.setBlock(spikePos,
+                                                (k == len - 1) ? Blocks.BLUE_ICE.defaultBlockState() : Blocks.PACKED_ICE.defaultBlockState(),
+                                                Block.UPDATE_CLIENTS);
+                                    }
+                                }
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private static void buildHugeIgloo(ServerLevel level) {
+        final int radius = 22;
+        final int domeHeight = 17;
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+
+        // 1. Clear interior & build large snow/ice dome
+        for (int x = -radius - 1; x <= radius + 1; x++) {
+            for (int z = -radius - 1; z <= radius + 1; z++) {
+                double horizDist = Math.sqrt(x * x + z * z);
+
+                // Floor (y = 63)
+                if (horizDist <= radius) {
+                    pos.set(x, 63, z);
+                    boolean isRunner = Math.abs(x) <= 1 && z >= -14 && z <= 21;
+                    boolean isBorder = horizDist >= radius - 1.5;
+                    BlockState floor = isBorder ? Blocks.DEEPSLATE_TILES.defaultBlockState()
+                            : (isRunner ? Blocks.BLUE_ICE.defaultBlockState() : Blocks.PACKED_ICE.defaultBlockState());
+                    level.setBlock(pos, floor, Block.UPDATE_CLIENTS);
+
+                    pos.set(x, 64, z);
+                    level.setBlock(pos, isRunner ? Blocks.RED_CARPET.defaultBlockState() : Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                }
+
+                // Dome shell
+                for (int dy = 0; dy <= domeHeight; dy++) {
+                    int y = SURFACE_Y + dy;
+                    double ny = (double) dy / domeHeight;
+                    double rx = (x * x) / (double) (radius * radius);
+                    double rz = (z * z) / (double) (radius * radius);
+                    double ellip = rx + rz + ny * ny;
+
+                    if (ellip <= 1.0 && ellip >= 0.76) {
+                        pos.set(x, y, z);
+                        boolean isRib = (Math.abs(x) <= 1 || Math.abs(z) <= 1) && dy >= 2;
+                        BlockState wall;
+                        if (dy <= 1) {
+                            wall = Blocks.DEEPSLATE_BRICKS.defaultBlockState();
+                        } else if (isRib) {
+                            wall = Blocks.BLUE_ICE.defaultBlockState();
+                        } else if ((x + z + dy) % 5 == 0) {
+                            wall = Blocks.PACKED_ICE.defaultBlockState();
+                        } else {
+                            wall = Blocks.SNOW_BLOCK.defaultBlockState();
+                        }
+                        level.setBlock(pos, wall, Block.UPDATE_CLIENTS);
+                    } else if (ellip < 0.76 && dy >= 1) {
+                        pos.set(x, y, z);
+                        level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                    }
+                }
+            }
+        }
+
+        // 2. Grand South Entrance Tunnel (z = +20 .. +25)
+        for (int z = 20; z <= 25; z++) {
+            for (int x = -3; x <= 3; x++) {
+                level.setBlock(new BlockPos(x, 63, z),
+                        Math.abs(x) <= 1 ? Blocks.DEEPSLATE_TILES.defaultBlockState() : Blocks.PACKED_ICE.defaultBlockState(),
+                        Block.UPDATE_CLIENTS);
+                for (int y = 64; y <= 68; y++) {
+                    boolean isFrame = Math.abs(x) == 3 || y == 68;
+                    BlockState state = isFrame
+                            ? (y == 68 ? Blocks.BLUE_ICE.defaultBlockState() : Blocks.SNOW_BLOCK.defaultBlockState())
+                            : Blocks.AIR.defaultBlockState();
+                    level.setBlock(new BlockPos(x, y, z), state, Block.UPDATE_CLIENTS);
+                }
+            }
+        }
+        placeBlock(level, -2, 64, 24, BlockRegistry.BRAZIER_SOUL.get().defaultBlockState());
+        placeBlock(level, 2, 64, 24, BlockRegistry.BRAZIER_SOUL.get().defaultBlockState());
+        placeBlock(level, -2, 64, 20, BlockRegistry.BRAZIER_SOUL.get().defaultBlockState());
+        placeBlock(level, 2, 64, 20, BlockRegistry.BRAZIER_SOUL.get().defaultBlockState());
+
+        // 3. Ice Throne at the far North end of the igloo (z = -17..-15), leaving the center open for the bossfight
+        for (int x = -3; x <= 3; x++) {
+            for (int z = -18; z <= -15; z++) {
+                level.setBlock(new BlockPos(x, 64, z),
+                        (Math.abs(x) <= 1 && z <= -16) ? Blocks.BLUE_ICE.defaultBlockState() : Blocks.PACKED_ICE.defaultBlockState(),
+                        Block.UPDATE_CLIENTS);
+            }
+        }
+        // Throne seat & ice backrest (defaultBlockState so WATERLOGGED = false!)
+        placeBlock(level, 0, 65, -16, Blocks.DARK_PRISMARINE_STAIRS.defaultBlockState()
+                .setValue(StairBlock.FACING, Direction.NORTH));
+        placeBlock(level, -1, 65, -16, Blocks.PACKED_ICE.defaultBlockState());
+        placeBlock(level, 1, 65, -16, Blocks.PACKED_ICE.defaultBlockState());
+        placeBlock(level, -1, 66, -17, Blocks.BLUE_ICE.defaultBlockState());
+        placeBlock(level, 0, 66, -17, Blocks.BLUE_ICE.defaultBlockState());
+        placeBlock(level, 1, 66, -17, Blocks.BLUE_ICE.defaultBlockState());
+        placeBlock(level, 0, 67, -17, Blocks.PACKED_ICE.defaultBlockState());
+        placeBlock(level, -1, 66, -16, Blocks.SOUL_LANTERN.defaultBlockState());
+        placeBlock(level, 1, 66, -16, Blocks.SOUL_LANTERN.defaultBlockState());
+
+        // 4. West Bookshelf & Inscribing Study Wall (along x = -18)
+        placeBlock(level, -18, 64, -4, BlockRegistry.WISEWOOD_BOOKSHELF.get().defaultBlockState());
+        placeBlock(level, -18, 64, -3, BlockRegistry.WISEWOOD_CHISELLED_BOOKSHELF.get().defaultBlockState());
+        placeBlock(level, -18, 64, -2, BlockRegistry.WISEWOOD_BOOKSHELF.get().defaultBlockState());
+        placeBlock(level, -18, 65, -2, BlockRegistry.BOOK_STACK.get().defaultBlockState());
+        BlockState inscriptionBase = BlockRegistry.INSCRIPTION_TABLE_BLOCK.get().defaultBlockState()
+                .setValue(InscriptionTableBlock.FACING, Direction.EAST);
+        placeBlock(level, -18, 64, -1, inscriptionBase.setValue(InscriptionTableBlock.PART, ChestType.RIGHT));
+        placeBlock(level, -18, 64, 0, inscriptionBase.setValue(InscriptionTableBlock.PART, ChestType.LEFT));
+        placeBlock(level, -18, 64, 1, BlockRegistry.WISEWOOD_BOOKSHELF.get().defaultBlockState());
+        placeBlock(level, -18, 65, 1, BlockRegistry.BOOK_STACK.get().defaultBlockState());
+        placeBlock(level, -18, 64, 2, BlockRegistry.WISEWOOD_CHISELLED_BOOKSHELF.get().defaultBlockState());
+        placeBlock(level, -18, 64, 3, BlockRegistry.WISEWOOD_BOOKSHELF.get().defaultBlockState());
+        placeBlock(level, -17, 64, -6, BlockRegistry.BRAZIER_SOUL.get().defaultBlockState());
+        placeBlock(level, -17, 64, 6, BlockRegistry.BRAZIER_SOUL.get().defaultBlockState());
+
+        // 5. East Cauldron & Alchemy Wall (along x = +18)
+        placeBlock(level, 18, 64, -3, BlockRegistry.WISEWOOD_BOOKSHELF.get().defaultBlockState());
+        placeBlock(level, 18, 65, -3, Blocks.SKELETON_SKULL.defaultBlockState().setValue(SkullBlock.ROTATION, 11));
+        placeBlock(level, 18, 64, -2, BlockRegistry.WISEWOOD_CHISELLED_BOOKSHELF.get().defaultBlockState());
+        placeBlock(level, 18, 64, -1, Blocks.BREWING_STAND.defaultBlockState());
+        BlockState fullBloodCauldron = BlockRegistry.BLOOD_CAULDRON_BLOCK.get().defaultBlockState()
+                .setValue(LayeredCauldronBlock.LEVEL, 3);
+        placeBlock(level, 18, 64, 0, fullBloodCauldron);
+        placeBlock(level, 18, 64, 1, fullBloodCauldron);
+        placeBlock(level, 18, 64, 2, BlockRegistry.WISEWOOD_BOOKSHELF.get().defaultBlockState());
+        placeBlock(level, 18, 65, 2, Blocks.WITHER_SKELETON_SKULL.defaultBlockState().setValue(SkullBlock.ROTATION, 13));
+        placeBlock(level, 18, 64, 3, BlockRegistry.WISEWOOD_CHISELLED_BOOKSHELF.get().defaultBlockState());
+        placeBlock(level, 17, 64, -5, BlockRegistry.BRAZIER_SOUL.get().defaultBlockState());
+        placeBlock(level, 17, 64, 5, BlockRegistry.BRAZIER_SOUL.get().defaultBlockState());
+
+        // 6. Hanging soul lanterns from dome ceiling
+        int[][] lanternCoords = {{-9, -9}, {9, -9}, {-9, 9}, {9, 9}, {0, -9}, {0, 9}};
+        for (int[] c : lanternCoords) {
+            int lx = c[0], lz = c[1];
+            for (int y = 77; y >= 74; y--) {
+                if (level.getBlockState(new BlockPos(lx, y, lz)).isAir()) {
+                    level.setBlock(new BlockPos(lx, y, lz),
+                            y == 74
+                                    ? Blocks.SOUL_LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true)
+                                    : Blocks.CHAIN.defaultBlockState(),
+                            Block.UPDATE_CLIENTS);
+                }
+            }
+        }
+    }
+
+    private static void buildHiddenConnection(ServerLevel level) {
+        // Hidden trapdoor concealed right behind the North Ice Throne at (0, 64, -18)
+        for (int x = -1; x <= 1; x++) {
+            for (int z = -19; z <= -17; z++) {
+                for (int y = 24; y <= 63; y++) {
+                    boolean isWall = (x == -1 || x == 1 || z == -19 || z == -17);
+                    boolean isCavernExit = (x == 0 && z == -17 && y >= 24 && y <= 26);
+                    if (isCavernExit) {
+                        level.setBlock(new BlockPos(x, y, z), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                    } else if (isWall) {
+                        level.setBlock(new BlockPos(x, y, z),
+                                (y % 3 == 0) ? Blocks.PACKED_ICE.defaultBlockState() : Blocks.DEEPSLATE_BRICKS.defaultBlockState(),
+                                Block.UPDATE_CLIENTS);
+                    } else {
+                        level.setBlock(new BlockPos(x, y, z),
+                                Blocks.LADDER.defaultBlockState().setValue(LadderBlock.FACING, Direction.SOUTH),
+                                Block.UPDATE_CLIENTS);
+                    }
+                }
+            }
+        }
+
+        // Hidden trapdoor flush on the back of the North Ice Throne dais
+        level.setBlock(new BlockPos(0, 64, -18),
+                Blocks.SPRUCE_TRAPDOOR.defaultBlockState()
+                        .setValue(TrapDoorBlock.FACING, Direction.SOUTH)
+                        .setValue(TrapDoorBlock.HALF, Half.TOP),
+                Block.UPDATE_CLIENTS);
+
+        // Ensure clear passage from bottom of shaft (0, 24..26, -17) into the cavern
+        for (int z = -17; z <= -12; z++) {
+            for (int y = 24; y <= 26; y++) {
+                level.setBlock(new BlockPos(0, y, z), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+            }
+            level.setBlock(new BlockPos(0, 23, z), Blocks.DEEPSLATE_TILES.defaultBlockState(), Block.UPDATE_CLIENTS);
+        }
+        level.setBlock(new BlockPos(0, 23, -18), Blocks.DEEPSLATE_TILES.defaultBlockState(), Block.UPDATE_CLIENTS);
+    }
+
+    private static void buildFrozenGraves(ServerLevel level) {
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+
+        // 1. Remove any spider eggs or spawners from the cavern template
+        for (int x = -18; x <= 18; x++) {
+            for (int z = -18; z <= 18; z++) {
+                for (int y = 20; y <= 42; y++) {
+                    pos.set(x, y, z);
+                    Block block = level.getBlockState(pos).getBlock();
+                    if (block == BlockRegistry.ICE_SPIDER_EGG.get() || block == Blocks.SPAWNER) {
+                        level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                    }
+                }
+            }
+        }
+
+        // 2. Collect tomb & altar positions to bias Blood Ice around the graves while varying with normal ice
+        int[][] tombAnchors = {
+                {0, 0},
+                {0, -6}, {0, -7},
+                {-3, -5}, {-3, -6}, {3, -5}, {3, -6},
+                {-4, -2}, {-5, -2}, {4, -2}, {5, -2},
+                {-4, 2}, {-5, 2}, {4, 2}, {5, 2},
+                {-3, 5}, {-3, 6}, {0, 5}, {0, 6}, {3, 5}, {3, 6},
+                {-7, -4}, {-8, -4}, {7, -4}, {8, -4},
+                {-7, 0}, {-8, 0}, {7, 0}, {8, 0},
+                {-7, 4}, {-8, 4}, {7, 4}, {8, 4},
+                {-5, 7}, {-5, 8}, {5, 7}, {5, 8}
+        };
+
+        // Transform cavern floor into a varied mix of Packed/Blue Ice and Blood Ice biased around the tombs
+        BlockState redIce = MRBlocks.RED_ICE.get().defaultBlockState();
+        for (int x = -13; x <= 13; x++) {
+            for (int z = -13; z <= 13; z++) {
+                double dist = Math.sqrt(x * x + z * z);
+                if (dist <= 13.0) {
+                    double minTombDist = Double.MAX_VALUE;
+                    for (int[] t : tombAnchors) {
+                        double d = Math.hypot(x - t[0], z - t[1]);
+                        if (d < minTombDist) minTombDist = d;
+                    }
+
+                    int hash = Math.abs(x * 73856093 ^ z * 83492791);
+                    int roll = hash % 100;
+                    int redChance = minTombDist <= 1.6 ? 80 : (minTombDist <= 3.0 ? 45 : 15);
+
+                    BlockState topIce;
+                    if (roll < redChance) {
+                        topIce = redIce;
+                    } else if (hash % 7 == 0) {
+                        topIce = Blocks.BLUE_ICE.defaultBlockState();
+                    } else {
+                        topIce = Blocks.PACKED_ICE.defaultBlockState();
+                    }
+
+                    BlockState subIce = (roll < redChance + 15) ? redIce : Blocks.PACKED_ICE.defaultBlockState();
+
+                    level.setBlock(new BlockPos(x, 21, z), Blocks.DEEPSLATE.defaultBlockState(), Block.UPDATE_CLIENTS);
+                    level.setBlock(new BlockPos(x, 22, z), subIce, Block.UPDATE_CLIENTS);
+                    level.setBlock(new BlockPos(x, 23, z), topIce, Block.UPDATE_CLIENTS);
+
+                    for (int y = 24; y <= 29; y++) {
+                        pos.set(x, y, z);
+                        if (!level.getBlockState(pos).isAir()) {
+                            level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                        }
+                    }
+                }
+            }
+        }
+
+        // 3. Single Central Altar of Frozen Blood (0, 24, 0)
+        for (int x = -1; x <= 1; x++) {
+            for (int z = -1; z <= 1; z++) {
+                level.setBlock(new BlockPos(x, 24, z),
+                        (x == 0 && z == 0) ? redIce : Blocks.DEEPSLATE_TILES.defaultBlockState(),
+                        Block.UPDATE_CLIENTS);
+            }
+        }
+        placeIcePedestal(level, 0, 25, 0, Direction.SOUTH);
+        placeBlock(level, -2, 24, 0, BlockRegistry.BRAZIER_SOUL.get().defaultBlockState());
+        placeBlock(level, 2, 24, 0, BlockRegistry.BRAZIER_SOUL.get().defaultBlockState());
+
+        // 4. Headless Ice Tombs & Lila's Hatted Ice Tomb around the altar (the massacred village)
+        // Lila's Hat Tomb at the North focal point facing South toward the altar
+        placeIceTomb(level, 0, 24, -6, Direction.SOUTH, true);
+
+        // Inner ring of skeleton tombs surrounding the altar
+        placeIceTomb(level, -3, 24, -5, Direction.SOUTH, false);
+        placeIceTomb(level, 3, 24, -5, Direction.SOUTH, false);
+        placeIceTomb(level, -4, 24, -2, Direction.EAST, false);
+        placeIceTomb(level, 4, 24, -2, Direction.WEST, false);
+        placeIceTomb(level, -4, 24, 2, Direction.EAST, false);
+        placeIceTomb(level, 4, 24, 2, Direction.WEST, false);
+        placeIceTomb(level, -3, 24, 5, Direction.NORTH, false);
+        placeIceTomb(level, 0, 24, 5, Direction.NORTH, false);
+        placeIceTomb(level, 3, 24, 5, Direction.NORTH, false);
+
+        // Outer ring of skeleton tombs across the Blood Ice lake
+        placeIceTomb(level, -7, 24, -4, Direction.EAST, false);
+        placeIceTomb(level, 7, 24, -4, Direction.WEST, false);
+        placeIceTomb(level, -7, 24, 0, Direction.EAST, false);
+        placeIceTomb(level, 7, 24, 0, Direction.WEST, false);
+        placeIceTomb(level, -7, 24, 4, Direction.EAST, false);
+        placeIceTomb(level, 7, 24, 4, Direction.WEST, false);
+        placeIceTomb(level, -5, 24, 7, Direction.NORTH, false);
+        placeIceTomb(level, 5, 24, 7, Direction.NORTH, false);
+
+        // 5. Butchered spider remains & frost around outer edges
+        int[][] remains = {{-9, -2}, {9, -2}, {-9, 2}, {9, 2}, {-2, 9}, {2, 9}};
+        for (int[] r : remains) {
+            level.setBlock(new BlockPos(r[0], 24, r[1]), Blocks.BONE_BLOCK.defaultBlockState(), Block.UPDATE_CLIENTS);
+            level.setBlock(new BlockPos(r[0], 25, r[1]), Blocks.COBWEB.defaultBlockState(), Block.UPDATE_CLIENTS);
+        }
+    }
+
+    private static void placeBlock(ServerLevel level, int x, int y, int z, BlockState state) {
+        level.setBlock(new BlockPos(x, y, z), state, Block.UPDATE_CLIENTS);
+    }
+
+    private static void placeIcePedestal(ServerLevel level, int x, int y, int z, Direction facing) {
+        level.setBlock(new BlockPos(x, y, z),
+                MRBlocks.ICE_PEDESTAL.get().defaultBlockState().setValue(IcePedestalBlock.FACING, facing),
+                Block.UPDATE_CLIENTS);
+    }
+
+    private static void placeIceTomb(ServerLevel level, int footX, int y, int footZ, Direction facing, boolean withHat) {
+        Block tombBlock = withHat ? MRBlocks.ICE_TOMB_WITH_HAT.get() : MRBlocks.ICE_TOMB.get();
+        BlockPos footPos = new BlockPos(footX, y, footZ);
+        BlockPos headPos = footPos.relative(facing.getOpposite());
+        BlockState base = tombBlock.defaultBlockState().setValue(IceTombBlock.FACING, facing);
+        level.setBlock(footPos, base.setValue(IceTombBlock.PART, BedPart.FOOT), Block.UPDATE_CLIENTS);
+        level.setBlock(headPos, base.setValue(IceTombBlock.PART, BedPart.HEAD), Block.UPDATE_CLIENTS);
+    }
+}

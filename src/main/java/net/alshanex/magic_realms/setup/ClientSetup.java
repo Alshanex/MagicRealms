@@ -1,6 +1,7 @@
 package net.alshanex.magic_realms.setup;
 
 import net.alshanex.magic_realms.MagicRealms;
+import net.alshanex.magic_realms.block.client.GeoDecorBlockRenderer;
 import net.alshanex.magic_realms.entity.chimera.ChimeraGeoRenderer;
 import net.alshanex.magic_realms.entity.creeper.MagicCreeperEntityRenderer;
 import net.alshanex.magic_realms.entity.enderman.WizardEndermanRenderer;
@@ -17,6 +18,7 @@ import net.alshanex.magic_realms.entity.humans.HostileRandomHumanEntityRenderer;
 import net.alshanex.magic_realms.entity.slime.MagicSlimeEntityRenderer;
 import net.alshanex.magic_realms.entity.tavernkeep.TavernKeeperEntityRenderer;
 import net.alshanex.magic_realms.entity.tim.TimEntityRenderer;
+import net.alshanex.magic_realms.registry.MRBlockEntities;
 import net.alshanex.magic_realms.registry.MRBlocks;
 import net.alshanex.magic_realms.screens.ContractHumanInfoScreen;
 import net.alshanex.magic_realms.entity.humans.RandomHumanEntityRenderer;
@@ -59,8 +61,16 @@ public class ClientSetup {
 
         ItemBlockRenderTypes.setRenderLayer(MRBlocks.WOODEN_CHAIR_SIMPLE.get() , RenderType.cutout());
         ItemBlockRenderTypes.setRenderLayer(MRBlocks.WOODEN_CHAIR.get() , RenderType.cutout());
+        ItemBlockRenderTypes.setRenderLayer(MRBlocks.RED_ICE.get(), RenderType.translucent());
 
         event.registerEntityRenderer(MREntityRegistry.FLOATING_ARROW.get(), FloatingArrowEntityRenderer::new);
+
+        event.registerBlockEntityRenderer(MRBlockEntities.ICE_PEDESTAL.get(),
+                ctx -> new GeoDecorBlockRenderer("geo/ice_pedestal.geo.json", "textures/block/ice_pedestal.png", null));
+        event.registerBlockEntityRenderer(MRBlockEntities.ICE_TOMB.get(),
+                ctx -> new GeoDecorBlockRenderer("geo/ice_tomb.geo.json", "textures/block/ice_tomb_skeleton.png", "skeleton"));
+        event.registerBlockEntityRenderer(MRBlockEntities.ICE_TOMB_WITH_HAT.get(),
+                ctx -> new GeoDecorBlockRenderer("geo/ice_tomb_with_hat.geo.json", "textures/block/ice_tomb_hat.png", "hat"));
     }
 
     @SubscribeEvent

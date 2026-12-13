@@ -1,0 +1,58 @@
+package net.alshanex.magic_realms.block.client;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.alshanex.magic_realms.block.GeoDecorBlockEntity;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.core.Direction;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.phys.AABB;
+import org.jetbrains.annotations.Nullable;
+import software.bernie.geckolib.cache.object.BakedGeoModel;
+import software.bernie.geckolib.renderer.GeoBlockRenderer;
+
+public class GeoDecorBlockRenderer extends GeoBlockRenderer<GeoDecorBlockEntity> {
+    @Nullable
+    private final String innerBoneName;
+
+    public GeoDecorBlockRenderer(String modelPath, String texturePath, @Nullable String innerBoneName) {
+        super(new GeoDecorBlockModel<>(modelPath, texturePath));
+        this.innerBoneName = innerBoneName;
+        if (innerBoneName != null) {
+            this.addRenderLayer(new IceShellRenderLayer<>(this, innerBoneName));
+        }
+    }
+
+    @Override
+    public RenderType getRenderType(GeoDecorBlockEntity animatable, ResourceLocation texture,
+                                    @Nullable MultiBufferSource bufferSource, float partialTick) {
+        return RenderType.entityCutoutNoCull(texture);
+    }
+
+    @Override
+    public AABB getRenderBoundingBox(GeoDecorBlockEntity blockEntity) {
+        return new AABB(blockEntity.getBlockPos()).inflate(1.5);
+    }
+
+    @Override
+    protected void rotateBlock(Direction facing, PoseStack poseStack) {
+        super.rotateBlock(facing, poseStack);
+        if (innerBoneName != null) {
+            poseStack.translate(0.0, 0.0, 0.5);
+            poseStack.scale(1.0f, 1.0f, 32.0f / 34.0f);
+            poseStack.translate(0.0, 0.0, -0.5);
+        }
+    }
+
+    @Override
+    public void preRender(PoseStack poseStack, GeoDecorBlockEntity animatable, BakedGeoModel model,
+                          @Nullable MultiBufferSource bufferSource, @Nullable VertexConsumer buffer,
+                          boolean isReRender, float partialTick, int packedLight, int packedOverlay, int colour) {
+        if (innerBoneName != null && !isReRender) {
+            model.getBone("bb_main").ifPresent(b -> b.setHidden(true));
+            model.getBone(innerBoneName).ifPresent(b -> b.setHidden(false));
+        }
+        super.preRender(poseStack, animatable, model, bufferSource, buffer, isReRender, partialTick, packedLight, packedOverlay, colour);
+    }
+}

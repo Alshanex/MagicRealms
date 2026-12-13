@@ -3,10 +3,15 @@ package net.alshanex.magic_realms.screens;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.alshanex.magic_realms.MagicRealms;
 import net.alshanex.magic_realms.data.PlayerLoreProgress;
+import net.alshanex.magic_realms.network.EnterMarcusSanctuaryPacket;
+import net.alshanex.magic_realms.network.ExitMarcusSanctuaryPacket;
+import net.alshanex.magic_realms.registry.MRBossStoryRegistry;
 import net.alshanex.magic_realms.registry.MRDataAttachments;
 import net.alshanex.magic_realms.registry.MRRegistries;
 import net.alshanex.magic_realms.story.BossStory;
 import net.alshanex.magic_realms.util.chimera.EntityAttributeHelper;
+import net.alshanex.magic_realms.world.dimension.MRDimensions;
+import net.neoforged.neoforge.network.PacketDistributor;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -116,6 +121,12 @@ public class LostPagesBookScreen extends Screen {
     private final int[] openBtnX = new int[2];
     private final int[] openBtnY = new int[2];
     private final boolean[] openBtnVisible = {false, false};
+
+    // "Enter Sanctuary" button hit areas (only shown on completed Marcus Thorpan story)
+    private static final int ENTER_BTN_WIDTH = 96;
+    private final int[] enterBtnX = new int[2];
+    private final int[] enterBtnY = new int[2];
+    private final boolean[] enterBtnVisible = {false, false};
 
     private record StoryEntry(ResourceLocation id, BossStory story, int collected, boolean complete) {}
 
@@ -256,7 +267,7 @@ public class LostPagesBookScreen extends Screen {
     private boolean hasNextPage() {
         return switch (viewMode) {
             case STORY_LIST -> spreadStartIndex + 2 < stories.size();
-            case CHAPTER_VIEW -> selectedStory != null && spreadStartIndex + 2 < selectedStory.story().totalChapters();
+            case CHAPTER_VIEW -> selectedStory != null && spreadStartIndex + 2 < getChapterViewSlotCount();
             case PAGE_VIEW -> {
                 if (selectedStory == null) yield false;
                 BossStory.Chapter chapter = selectedStory.story().getChapter(selectedChapterIndex);
@@ -277,6 +288,8 @@ public class LostPagesBookScreen extends Screen {
 
         openBtnVisible[0] = false;
         openBtnVisible[1] = false;
+        enterBtnVisible[0] = false;
+        enterBtnVisible[1] = false;
 
         if (spreadStartIndex < stories.size()) {
             renderStoryOnPage(graphics, 0, stories.get(spreadStartIndex), mouseX, mouseY);
@@ -354,26 +367,46 @@ public class LostPagesBookScreen extends Screen {
 
     //  Chapter View — two chapters per spread
 
+    private boolean hasMarcusSanctuarySlot() {
+        return selectedStory != null && selectedStory.id().equals(MRBossStoryRegistry.MARCUS_THORPAN.getId());
+    }
+
+    private int getChapterViewSlotCount() {
+        if (selectedStory == null) return 0;
+        return selectedStory.story().totalChapters() + (hasMarcusSanctuarySlot() ? 1 : 0);
+    }
+
     private void renderChapterView(GuiGraphics graphics, int mouseX, int mouseY) {
         if (selectedStory == null) return;
 
         openBtnVisible[0] = false;
         openBtnVisible[1] = false;
+        enterBtnVisible[0] = false;
+        enterBtnVisible[1] = false;
 
-        int totalChapters = selectedStory.story().totalChapters();
+        int totalSlots = getChapterViewSlotCount();
 
-        if (spreadStartIndex < totalChapters) {
+        if (spreadStartIndex < totalSlots) {
             renderChapterOnPage(graphics, 0, spreadStartIndex, mouseX, mouseY);
         }
-        if (spreadStartIndex + 1 < totalChapters) {
+        if (spreadStartIndex + 1 < totalSlots) {
             renderChapterOnPage(graphics, 1, spreadStartIndex + 1, mouseX, mouseY);
         }
     }
 
-    private void renderChapterOnPage(GuiGraphics graphics, int side, int chapterIdx, int mouseX, int mouseY) {
+    private void renderChapterOnPage(GuiGraphics graphics, int side, int slotIdx, int mouseX, int mouseY) {
         int cx = pageCenterX(side);
         int pw = pageWidth(side);
         int y = pageContentTop;
+
+        if (hasMarcusSanctuarySlot() && slotIdx == selectedStory.story().totalMainChapters()) {
+            renderSanctuaryChapterOnPage(graphics, side, cx, pw, y, mouseX, mouseY);
+            return;
+        }
+
+        int chapterIdx = (hasMarcusSanctuarySlot() && slotIdx > selectedStory.story().totalMainChapters())
+                ? slotIdx - 1
+                : slotIdx;
 
         boolean unlocked = progress.hasPage(selectedStory.id(), chapterIdx);
 
@@ -453,6 +486,8 @@ public class LostPagesBookScreen extends Screen {
 
         openBtnVisible[0] = false;
         openBtnVisible[1] = false;
+        enterBtnVisible[0] = false;
+        enterBtnVisible[1] = false;
 
         // Render left side content
         if (contentSpreadStart < totalContent) {
@@ -551,6 +586,21 @@ public class LostPagesBookScreen extends Screen {
         int mx = (int) mouseX;
         int my = (int) mouseY;
 
+        // Check "Enter/Exit Sanctuary" buttons
+        for (int side = 0; side < 2; side++) {
+            if (enterBtnVisible[side] && mx >= enterBtnX[side] && mx <= enterBtnX[side] + ENTER_BTN_WIDTH
+                    && my >= enterBtnY[side] && my <= enterBtnY[side] + BTN_HEIGHT) {
+                Player player = Minecraft.getInstance().player;
+                if (player != null && player.level().dimension().equals(MRDimensions.MARCUS_SANCTUARY)) {
+                    PacketDistributor.sendToServer(new ExitMarcusSanctuaryPacket());
+                } else {
+                    PacketDistributor.sendToServer(new EnterMarcusSanctuaryPacket());
+                }
+                this.onClose();
+                return true;
+            }
+        }
+
         // Check "Open" buttons first
         for (int side = 0; side < 2; side++) {
             if (openBtnVisible[side] && mx >= openBtnX[side] && mx <= openBtnX[side] + BTN_WIDTH
@@ -600,8 +650,13 @@ public class LostPagesBookScreen extends Screen {
                 }
             }
             case CHAPTER_VIEW -> {
-                int chapterIdx = spreadStartIndex + side;
-                if (selectedStory != null && selectedStory.story().isValidChapter(chapterIdx)) {
+                int slotIdx = spreadStartIndex + side;
+                if (selectedStory == null) return;
+                if (hasMarcusSanctuarySlot() && slotIdx == selectedStory.story().totalMainChapters()) return;
+                int chapterIdx = (hasMarcusSanctuarySlot() && slotIdx > selectedStory.story().totalMainChapters())
+                        ? slotIdx - 1
+                        : slotIdx;
+                if (selectedStory.story().isValidChapter(chapterIdx)) {
                     if (progress.hasPage(selectedStory.id(), chapterIdx)) {
                         selectedChapterIndex = chapterIdx;
                         contentSpreadStart = 0;
@@ -614,6 +669,59 @@ public class LostPagesBookScreen extends Screen {
         }
     }
 
+    private void renderSanctuaryChapterOnPage(GuiGraphics graphics, int side, int cx, int pw, int y, int mouseX, int mouseY) {
+        boolean unlocked = selectedStory != null && selectedStory.complete();
+        Component title = unlocked
+                ? Component.translatable("screen.magic_realms.book.sanctuary_title")
+                : Component.literal("???: ???");
+        drawCenteredNoShadow(graphics, title.copy().withStyle(Style.EMPTY.withBold(true)), cx, y, 0x4A3728);
+        y += 16;
+
+        int imgW = pw - 8;
+        int imgH = (int) (imgW * 0.7f);
+        int imgX = cx - imgW / 2;
+
+        if (!unlocked) {
+            graphics.fill(imgX, y, imgX + imgW, y + imgH, 0x80000000);
+            String questionMark = "?";
+            float scale = 3.0f;
+            int textW = this.font.width(questionMark);
+            float drawX = cx - (textW * scale) / 2f;
+            float drawY = y + imgH / 2f - (font.lineHeight * scale) / 2f;
+            graphics.pose().pushPose();
+            graphics.pose().translate(drawX, drawY, 0);
+            graphics.pose().scale(scale, scale, 1.0f);
+            graphics.drawString(this.font, questionMark, 0, 0, 0x8B0000, false);
+            graphics.pose().popPose();
+            return;
+        }
+
+        ResourceLocation cover = ResourceLocation.fromNamespaceAndPath(
+                MagicRealms.MODID, "textures/gui/stories/marcus_thorpan/chapter_4.png");
+        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+        graphics.blit(cover, imgX, y, 0, 0, imgW, imgH, imgW, imgH);
+        y += imgH + 6;
+
+        Player player = Minecraft.getInstance().player;
+        boolean inSanctuary = player != null && player.level().dimension().equals(MRDimensions.MARCUS_SANCTUARY);
+        Component btnText = Component.translatable(
+                inSanctuary ? "screen.magic_realms.book.exit_sanctuary" : "screen.magic_realms.book.enter_sanctuary");
+
+        int eBtnX = cx - ENTER_BTN_WIDTH / 2;
+        enterBtnX[side] = eBtnX;
+        enterBtnY[side] = y;
+        enterBtnVisible[side] = true;
+
+        boolean hovered = mouseX >= eBtnX && mouseX <= eBtnX + ENTER_BTN_WIDTH && mouseY >= y && mouseY <= y + BTN_HEIGHT;
+        int fill = inSanctuary
+                ? (hovered ? 0xD07A2E2E : 0xB05A1F1F)
+                : (hovered ? 0xD02A4B6E : 0xB01C334D);
+        int border = inSanctuary ? 0xFFE06666 : 0xFF6FA8DC;
+        graphics.fill(eBtnX, y, eBtnX + ENTER_BTN_WIDTH, y + BTN_HEIGHT, fill);
+        drawBorder(graphics, eBtnX, y, ENTER_BTN_WIDTH, BTN_HEIGHT, border);
+        drawCenteredNoShadow(graphics, btnText, cx, y + 4, 0xFFFFFF);
+    }
+
     private void handleBackButton() {
         switch (viewMode) {
             case CHAPTER_VIEW -> {
@@ -623,7 +731,10 @@ public class LostPagesBookScreen extends Screen {
             }
             case PAGE_VIEW -> {
                 viewMode = ViewMode.CHAPTER_VIEW;
-                spreadStartIndex = (selectedChapterIndex / 2) * 2;
+                int slotIdx = (hasMarcusSanctuarySlot() && selectedChapterIndex >= selectedStory.story().totalMainChapters())
+                        ? selectedChapterIndex + 1
+                        : selectedChapterIndex;
+                spreadStartIndex = (slotIdx / 2) * 2;
                 contentSpreadStart = 0;
                 textScroll[0] = 0;
                 textScroll[1] = 0;

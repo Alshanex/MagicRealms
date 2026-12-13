@@ -3,8 +3,11 @@ package net.alshanex.magic_realms.registry;
 import net.alshanex.magic_realms.MagicRealms;
 import net.alshanex.magic_realms.block.ChairBlock;
 import net.alshanex.magic_realms.block.ChairBlockSimple;
+import net.alshanex.magic_realms.block.IcePedestalBlock;
+import net.alshanex.magic_realms.block.IceTombBlock;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.HalfTransparentBlock;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
@@ -31,6 +34,41 @@ public class MRBlocks {
                     .mapColor(MapColor.WOOD)
                     .strength(2.0F, 3.0F)
                     .sound(SoundType.WOOD)
+                    .noOcclusion()
+            ));
+
+    public static final Supplier<Block> ICE_PEDESTAL = BLOCKS.register("ice_pedestal", () ->
+            new IcePedestalBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.ICE)
+                    .strength(1.5F, 3.0F)
+                    .sound(SoundType.GLASS)
+                    .noOcclusion()
+            ));
+
+    public static final Supplier<Block> ICE_TOMB = BLOCKS.register("ice_tomb", () ->
+            new IceTombBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.ICE)
+                    .strength(2.5F, 6.0F)
+                    .sound(SoundType.GLASS)
+                    .noOcclusion(),
+                    false
+            ));
+
+    public static final Supplier<Block> ICE_TOMB_WITH_HAT = BLOCKS.register("ice_tomb_with_hat", () ->
+            new IceTombBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.ICE)
+                    .strength(2.5F, 6.0F)
+                    .sound(SoundType.GLASS)
+                    .noOcclusion(),
+                    true
+            ));
+
+    public static final Supplier<Block> RED_ICE = BLOCKS.register("red_ice", () ->
+            new HalfTransparentBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_RED)
+                    .friction(0.98F)
+                    .strength(0.5F)
+                    .sound(SoundType.GLASS)
                     .noOcclusion()
             ));
 

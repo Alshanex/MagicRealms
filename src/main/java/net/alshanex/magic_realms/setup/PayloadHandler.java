@@ -22,6 +22,8 @@ public class PayloadHandler {
         payloadRegistrar.playToServer(FloatingArrowModePacket.TYPE, FloatingArrowModePacket.STREAM_CODEC, FloatingArrowModePacket::handle);
         payloadRegistrar.playToServer(SetDisplayedTitlePacket.TYPE, SetDisplayedTitlePacket.STREAM_CODEC, SetDisplayedTitlePacket::handle);
         payloadRegistrar.playToServer(ToggleMercenarySpellPacket.TYPE, ToggleMercenarySpellPacket.STREAM_CODEC, ToggleMercenarySpellPacket::handle);
+        payloadRegistrar.playToServer(EnterMarcusSanctuaryPacket.TYPE, EnterMarcusSanctuaryPacket.STREAM_CODEC, EnterMarcusSanctuaryPacket::handle);
+        payloadRegistrar.playToServer(ExitMarcusSanctuaryPacket.TYPE, ExitMarcusSanctuaryPacket.STREAM_CODEC, ExitMarcusSanctuaryPacket::handle);
         payloadRegistrar.playToServer(SaveBlueprintPayload.TYPE, SaveBlueprintPayload.STREAM_CODEC, SaveBlueprintPayload::handle);
         payloadRegistrar.playToServer(TeleportMercenaryPacket.TYPE, TeleportMercenaryPacket.STREAM_CODEC, TeleportMercenaryPacket::handle);
 

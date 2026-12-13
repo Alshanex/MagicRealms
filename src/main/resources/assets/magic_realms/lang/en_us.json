@@ -1,6 +1,10 @@
 {
   "block.magic_realms.wisewood_chair": "Wisewood Chair",
   "block.magic_realms.wisewood_chair_inert": "Wisewood Chair",
+  "block.magic_realms.ice_pedestal": "Ice Pedestal",
+  "block.magic_realms.ice_tomb": "Ice Tomb",
+  "block.magic_realms.ice_tomb_with_hat": "Hatted Ice Tomb",
+  "block.magic_realms.red_ice": "Blood Ice",
 
   "entity.magic_realms.aliana_mercenary": "Aliana",
   "entity.magic_realms.alshanex_mercenary": "Alshanex",
@@ -34,6 +38,10 @@
   "screen.magic_realms.book.read_chapter": "Read Chapter",
   "screen.magic_realms.book.page_count": "%1$s pages",
   "screen.magic_realms.book.open_story": "Open",
+  "screen.magic_realms.book.sanctuary_title": "The Frozen Sanctuary",
+  "screen.magic_realms.book.enter_sanctuary": "Enter Sanctuary",
+  "screen.magic_realms.book.exit_sanctuary": "Exit Sanctuary",
+  "message.magic_realms.sanctuary_locked": "You must unlock all of Marcus's story chapters first.",
   "screen.magic_realms.book.no_stories": "No stories found...",
   "screen.magic_realms.stone_tablet": "Stone Tablet",
 

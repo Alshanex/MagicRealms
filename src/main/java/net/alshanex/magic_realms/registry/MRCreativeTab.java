@@ -44,6 +44,10 @@ public class MRCreativeTab {
                 entries.accept(MRItems.LOST_PAGE.get());
                 entries.accept(MRItems.ANCIENT_TABLET.get());
                 entries.accept(MRItems.RESONANCE_CRYSTAL.get());
+                entries.accept(MRItems.ICE_PEDESTAL.get());
+                entries.accept(MRItems.ICE_TOMB.get());
+                entries.accept(MRItems.ICE_TOMB_WITH_HAT.get());
+                entries.accept(MRItems.RED_ICE.get());
             })
             .withTabsBefore(CreativeTabRegistry.EQUIPMENT_TAB.getId())
             .build());

@@ -1,0 +1,988 @@
+package net.alshanex.magic_realms.entity.marcus;
+
+import io.redspace.ironsspellbooks.api.registry.AttributeRegistry;
+import io.redspace.ironsspellbooks.api.registry.SchoolRegistry;
+import io.redspace.ironsspellbooks.api.spells.AbstractSpell;
+import io.redspace.ironsspellbooks.api.util.Utils;
+import io.redspace.ironsspellbooks.capabilities.magic.MagicManager;
+import io.redspace.ironsspellbooks.damage.ISSDamageTypes;
+import io.redspace.ironsspellbooks.entity.mobs.abstract_spell_casting_mob.AbstractSpellCastingMob;
+import io.redspace.ironsspellbooks.entity.mobs.frozen_humanoid.FrozenHumanoid;
+import io.redspace.ironsspellbooks.entity.mobs.goals.WizardAttackGoal;
+import io.redspace.ironsspellbooks.particle.BlastwaveParticleOptions;
+import io.redspace.ironsspellbooks.registries.ItemRegistry;
+import io.redspace.ironsspellbooks.registries.MobEffectRegistry;
+import io.redspace.ironsspellbooks.registries.SoundRegistry;
+import io.redspace.ironsspellbooks.util.ParticleHelper;
+import net.alshanex.magic_realms.MagicRealms;
+import net.alshanex.magic_realms.entity.chimera.ChimeraEntity;
+import net.alshanex.magic_realms.registry.MREntityRegistry;
+import net.alshanex.magic_realms.registry.MRItems;
+import net.alshanex.magic_realms.registry.MRSpellRegistry;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerBossEvent;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.world.BossEvent;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.goal.FloatGoal;
+import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
+import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
+import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
+import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
+import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
+import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+import net.pixeldreamstudios.rpgdialogue.murmur.MurmurManager;
+import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.animation.AnimatableManager;
+import software.bernie.geckolib.animation.AnimationController;
+import software.bernie.geckolib.animation.AnimationState;
+import software.bernie.geckolib.animation.PlayState;
+import software.bernie.geckolib.animation.RawAnimation;
+import software.bernie.geckolib.util.GeckoLibUtil;
+
+import javax.annotation.Nullable;
+import java.util.List;
+
+public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
+    private static final EntityDataAccessor<Integer> DATA_PHASE =
+            SynchedEntityData.defineId(MarcusEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Boolean> DATA_TRANSITIONING =
+            SynchedEntityData.defineId(MarcusEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> DATA_STUNNED =
+            SynchedEntityData.defineId(MarcusEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> DATA_FRENZY =
+            SynchedEntityData.defineId(MarcusEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Float> DATA_ICE_COAT =
+            SynchedEntityData.defineId(MarcusEntity.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Boolean> DATA_DYING =
+            SynchedEntityData.defineId(MarcusEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Integer> DATA_INTRO_STATE =
+            SynchedEntityData.defineId(MarcusEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<CompoundTag> DATA_SCATTERED_PARTS =
+            SynchedEntityData.defineId(MarcusEntity.class, EntityDataSerializers.COMPOUND_TAG);
+    private static final EntityDataAccessor<Integer> DATA_DEATH_TICKS =
+            SynchedEntityData.defineId(MarcusEntity.class, EntityDataSerializers.INT);
+
+    public static final int INTRO_SITTING = 0;
+    public static final int INTRO_PREPARING = 1;
+    public static final int INTRO_SLAM = 2;
+    public static final int INTRO_ACTIVE = 3;
+
+    private static final ResourceLocation PHASE_2_BLOOD_MOD = ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "marcus_p2_blood");
+    private static final ResourceLocation PHASE_3_BLOOD_MOD = ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "marcus_p3_blood");
+    private static final ResourceLocation PHASE_3_SPEED_MOD = ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "marcus_p3_speed");
+    private static final ResourceLocation PHASE_3_CAST_MOD = ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "marcus_p3_cast");
+
+    private static final int TRANSITION_TICKS = 60;
+    private static final int FRENZY_DURATION_TICKS = 300; // 15 seconds
+    private static final int STUN_DURATION_TICKS = 200; // 10 seconds
+    private static final int DEATH_DURATION_TICKS = 600; // 30 seconds (waits for final murmur + vanish)
+
+    private final AnimatableInstanceCache marcusCache = GeckoLibUtil.createInstanceCache(this);
+    private final ServerBossEvent bossEvent = new ServerBossEvent(
+            Component.translatable("entity.magic_realms.marcus"),
+            BossEvent.BossBarColor.BLUE,
+            BossEvent.BossBarOverlay.NOTCHED_10
+    );
+
+    private WizardAttackGoal spellAttackGoal;
+    private int transitionTimer = 0;
+    private int phaseMurmurWaitTicks = 0;
+    private float lockedPhaseYaw = 0.0f;
+    private int pendingPhaseAfterTransition = 1;
+    private int frenzyTimer = 0;
+    private int stunTimer = 0;
+    private int customDeathTicks = 0;
+    private int introTimer = 0;
+    private boolean hasSpokenIntro = false;
+    private boolean killedByTupilaq = false;
+    private DamageSource pendingDeathSource = null;
+    private LivingEntity lastAttackerEntity = null;
+    private int lastAttackerTicks = 0;
+    private final java.util.List<ResourceLocation> scatteredPartPool = new java.util.ArrayList<>();
+    private final java.util.List<Vec3> scatteredPartPositions = new java.util.ArrayList<>();
+
+    public MarcusEntity(EntityType<? extends PathfinderMob> entityType, Level level) {
+        super(entityType, level);
+        this.xpReward = 250;
+    }
+
+    public static AttributeSupplier.Builder createAttributes() {
+        return AbstractSpellCastingMob.createMobAttributes()
+                .add(Attributes.MAX_HEALTH, 450.0)
+                .add(Attributes.ATTACK_DAMAGE, 10.0)
+                .add(Attributes.ARMOR, 8.0)
+                .add(Attributes.ARMOR_TOUGHNESS, 4.0)
+                .add(Attributes.KNOCKBACK_RESISTANCE, 0.75)
+                .add(Attributes.MOVEMENT_SPEED, 0.32)
+                .add(Attributes.FOLLOW_RANGE, 48.0)
+                .add(AttributeRegistry.MAX_MANA, 2000.0)
+                .add(AttributeRegistry.ICE_SPELL_POWER, 1.2)
+                .add(AttributeRegistry.BLOOD_SPELL_POWER, 1.0)
+                .add(AttributeRegistry.ICE_MAGIC_RESIST, 0.50)
+                .add(AttributeRegistry.BLOOD_MAGIC_RESIST, 0.50);
+    }
+
+    @Override
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_PHASE, 1);
+        builder.define(DATA_TRANSITIONING, false);
+        builder.define(DATA_STUNNED, false);
+        builder.define(DATA_FRENZY, false);
+        builder.define(DATA_ICE_COAT, 0.70f);
+        builder.define(DATA_DYING, false);
+        builder.define(DATA_INTRO_STATE, INTRO_ACTIVE);
+        builder.define(DATA_SCATTERED_PARTS, new CompoundTag());
+        builder.define(DATA_DEATH_TICKS, 0);
+    }
+
+    @Override
+    protected void registerGoals() {
+        this.goalSelector.addGoal(0, new FloatGoal(this));
+        this.spellAttackGoal = new WizardAttackGoal(this, 1.10f, 65, 110) {
+            @Override
+            public boolean canUse() {
+                return getIntroState() == INTRO_ACTIVE && !isTransitioning() && !isStunned() && super.canUse();
+            }
+
+            @Override
+            public boolean canContinueToUse() {
+                return getIntroState() == INTRO_ACTIVE && !isTransitioning() && !isStunned() && super.canContinueToUse();
+            }
+        };
+        applyPhaseSpells(1);
+        this.goalSelector.addGoal(2, this.spellAttackGoal);
+        this.goalSelector.addGoal(7, new WaterAvoidingRandomStrollGoal(this, 0.9));
+        this.goalSelector.addGoal(8, new LookAtPlayerGoal(this, Player.class, 12.0F));
+        this.goalSelector.addGoal(9, new RandomLookAroundGoal(this));
+
+        this.targetSelector.addGoal(1, new HurtByTargetGoal(this));
+        this.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, true));
+    }
+
+    private void applyPhaseSpells(int phase) {
+        if (this.spellAttackGoal == null) return;
+        switch (phase) {
+            case 1 -> this.spellAttackGoal.setSpells(
+                    List.of(MRSpellRegistry.ICE_SPIKE.get(), MRSpellRegistry.ICE_SNAKE.get(), MRSpellRegistry.GLACIER_BREAKDOWN.get()),
+                    List.of(MRSpellRegistry.SPIKE_BARRAGE.get()),
+                    List.of(),
+                    List.of()
+            );
+            case 2 -> this.spellAttackGoal.setSpells(
+                    List.of(MRSpellRegistry.BLOODY_ICE_SPIKE.get(), MRSpellRegistry.BLOODY_GLACIER_BREAKDOWN.get(),
+                            MRSpellRegistry.BLOOD_SAMPLE.get(), MRSpellRegistry.ICE_SPIKE.get(), MRSpellRegistry.ICE_SNAKE.get()),
+                    List.of(MRSpellRegistry.BLOOD_WAVE.get()),
+                    List.of(),
+                    List.of(MRSpellRegistry.BLOOD_TRANSFUSION.get(), MRSpellRegistry.AWAKENING.get())
+            );
+            case 3 -> this.spellAttackGoal.setSpells(
+                    List.of(MRSpellRegistry.BLOODY_ICE_SPIKE.get(), MRSpellRegistry.BLOODY_GLACIER_BREAKDOWN.get(),
+                            MRSpellRegistry.BLOODY_ICE_SERPENT.get(), MRSpellRegistry.BLOOD_SAMPLE.get()),
+                    List.of(MRSpellRegistry.BLOOD_WAVE.get()),
+                    List.of(),
+                    List.of()
+            );
+        }
+    }
+
+    // Phase & State Getters/Setters
+
+    public int getPhase() { return this.entityData.get(DATA_PHASE); }
+    public void setPhase(int phase) { this.entityData.set(DATA_PHASE, phase); }
+    public boolean isTransitioning() { return this.entityData.get(DATA_TRANSITIONING); }
+    public boolean isStunned() { return this.entityData.get(DATA_STUNNED); }
+    public boolean isPhase3Frenzy() { return getPhase() == 3 && this.entityData.get(DATA_FRENZY); }
+    public boolean isDying() { return this.entityData.get(DATA_DYING); }
+    public float getIceCoat() { return this.entityData.get(DATA_ICE_COAT); }
+
+    public LivingEntity getLastAttackerEntity() {
+        return (this.lastAttackerEntity != null && this.lastAttackerEntity.isAlive() && this.lastAttackerTicks > 0)
+                ? this.lastAttackerEntity : null;
+    }
+
+    public float getDeathFadeAlpha(float partialTicks) {
+        if (!isDying()) return 1.0f;
+        float progress = (this.entityData.get(DATA_DEATH_TICKS) + partialTicks) / (float) DEATH_DURATION_TICKS;
+        return net.minecraft.util.Mth.clamp(1.0f - progress, 0.0f, 1.0f);
+    }
+    public int getIntroState() { return this.entityData.get(DATA_INTRO_STATE); }
+    public void setIntroState(int state) {
+        this.entityData.set(DATA_INTRO_STATE, state);
+        this.bossEvent.setVisible(state == INTRO_ACTIVE);
+    }
+
+    @Override
+    public boolean isAlliedTo(net.minecraft.world.entity.Entity other) {
+        if (other instanceof ChimeraEntity chimera && this.getUUID().equals(chimera.getMasterUUID().orElse(null))) {
+            return !chimera.hasBetrayedMaster() && !this.isStunned();
+        }
+        return super.isAlliedTo(other);
+    }
+
+    @Override
+    public boolean isPickable() {
+        return getIntroState() == INTRO_ACTIVE && super.isPickable();
+    }
+
+    @Override
+    public boolean isPushable() {
+        return getIntroState() == INTRO_ACTIVE && !isTransitioning() && !isStunned() && super.isPushable();
+    }
+
+    @Override
+    public boolean isInvulnerable() {
+        return getIntroState() != INTRO_ACTIVE || super.isInvulnerable();
+    }
+
+    @Override
+    protected boolean isImmobile() {
+        return getIntroState() != INTRO_ACTIVE || isTransitioning() || isStunned() || isDying() || super.isImmobile();
+    }
+
+    @Override
+    public boolean removeWhenFarAway(double distanceToClosestPlayer) {
+        return false;
+    }
+
+    // Tick & Boss AI
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (level().isClientSide) return;
+
+        if (this.lastAttackerTicks > 0) {
+            this.lastAttackerTicks--;
+            if (this.lastAttackerTicks == 0) {
+                this.lastAttackerEntity = null;
+            }
+        }
+        int intro = getIntroState();
+        if (level() instanceof ServerLevel sl && sl.dimension().equals(net.alshanex.magic_realms.world.dimension.MRDimensions.MARCUS_SANCTUARY)) {
+            if (intro != INTRO_SITTING || getPhase() > 1 || getHealth() < getMaxHealth()) {
+                net.alshanex.magic_realms.world.dimension.MarcusSanctuarySavedData.get(sl).setArenaDirty(true);
+            }
+        }
+        if (intro != INTRO_ACTIVE) {
+            this.getNavigation().stop();
+            this.setTarget(null);
+            cancelCast();
+            this.bossEvent.setVisible(false);
+            if (intro == INTRO_SITTING) {
+                this.setYRot(0.0f);
+                this.setYHeadRot(0.0f);
+                this.yBodyRot = 0.0f;
+                Player nearest = level().getNearestPlayer(this, 5.0);
+                if (nearest != null && !nearest.isSpectator()) {
+                    setIntroState(INTRO_PREPARING);
+                    this.introTimer = 166;
+                    this.hasSpokenIntro = true;
+                    MurmurManager.speak(this, Component.translatable("murmur.magic_realms.marcus.phase_1_intro"), MurmurManager.EARSHOT);
+                }
+            } else if (intro == INTRO_PREPARING) {
+                introTimer--;
+                if (introTimer == 11) {
+                    triggerIntroPushbackSlam();
+                }
+                if (introTimer <= 0) {
+                    setIntroState(INTRO_ACTIVE);
+                    this.setPos(0.5, 65.0, -13.5);
+                }
+            }
+            return;
+        }
+
+        if (isDying()) {
+            this.getNavigation().stop();
+            cancelCast();
+            return;
+        }
+
+        if (phaseMurmurWaitTicks > 0) {
+            this.getNavigation().stop();
+            this.setTarget(null);
+            cancelCast();
+            this.setYRot(lockedPhaseYaw);
+            this.setYHeadRot(lockedPhaseYaw);
+            this.yBodyRot = lockedPhaseYaw;
+            this.yRotO = lockedPhaseYaw;
+            this.yHeadRotO = lockedPhaseYaw;
+            this.yBodyRotO = lockedPhaseYaw;
+            phaseMurmurWaitTicks--;
+            if (phaseMurmurWaitTicks == 0) {
+                this.transitionTimer = TRANSITION_TICKS;
+                this.entityData.set(DATA_TRANSITIONING, true);
+                level().playSound(null, getX(), getY(), getZ(), SoundRegistry.BLOOD_EXPLOSION.get(), SoundSource.HOSTILE, 2.0f, 0.7f);
+            }
+            return;
+        }
+
+        if (isTransitioning()) {
+            this.getNavigation().stop();
+            cancelCast();
+            this.setYRot(lockedPhaseYaw);
+            this.setYHeadRot(lockedPhaseYaw);
+            this.yBodyRot = lockedPhaseYaw;
+            this.yRotO = lockedPhaseYaw;
+            this.yHeadRotO = lockedPhaseYaw;
+            this.yBodyRotO = lockedPhaseYaw;
+            transitionTimer--;
+            if (this.tickCount % 4 == 0 && level() instanceof ServerLevel sl) {
+                MagicManager.spawnParticles(sl, ParticleHelper.BLOOD, getX(), getY() + 1.2, getZ(), 12, 0.6, 0.8, 0.6, 0.12, false);
+            }
+            if (transitionTimer <= 0) {
+                finishTransition();
+            }
+        } else if (isPhase3Frenzy()) {
+            this.setHealth(1.0f);
+            frenzyTimer--;
+            if (this.tickCount % 5 == 0 && level() instanceof ServerLevel sl) {
+                MagicManager.spawnParticles(sl, ParticleHelper.BLOOD, getX(), getY() + 1.0, getZ(), 8, 0.5, 0.6, 0.5, 0.08, false);
+            }
+            if (frenzyTimer <= 0) {
+                enterStunnedState();
+            }
+        } else if (isStunned()) {
+            this.getNavigation().stop();
+            this.setTarget(null);
+            cancelCast();
+            this.setHealth(1.0f);
+            stunTimer--;
+            if (stunTimer <= 0) {
+                resumePhase3Frenzy();
+            }
+        }
+    }
+
+    @Override
+    public void customServerAiStep() {
+        super.customServerAiStep();
+
+        if (!hasSpokenIntro && getTarget() instanceof Player) {
+            hasSpokenIntro = true;
+            MurmurManager.speak(this, Component.translatable("murmur.magic_realms.marcus.phase_1_intro"), MurmurManager.EARSHOT);
+        }
+
+        if (getIntroState() == INTRO_ACTIVE && !isTransitioning() && getPhase() == 1) {
+            tickPhase1FreezeAura();
+        }
+        if (getIntroState() == INTRO_ACTIVE && getPhase() == 2 && !isTransitioning()) {
+            tryCreateMixedTupilaqFromParts();
+        }
+        if (this.tickCount % 10 == 0 && !scatteredPartPositions.isEmpty() && level() instanceof ServerLevel sl) {
+            for (Vec3 p : scatteredPartPositions) {
+                MagicManager.spawnParticles(sl, ParticleHelper.BLOOD, p.x, p.y + 0.25, p.z, 4, 0.25, 0.1, 0.25, 0.02, false);
+            }
+        }
+
+        // Update boss bar
+        this.bossEvent.setVisible(getIntroState() == INTRO_ACTIVE && !isDying());
+        this.bossEvent.setProgress(getHealth() / getMaxHealth());
+        this.bossEvent.setColor(getPhase() == 1 ? BossEvent.BossBarColor.BLUE : BossEvent.BossBarColor.RED);
+    }
+
+    private void tickPhase1FreezeAura() {
+        if (this.tickCount % 10 != 0) return;
+        double auraRadius = 8.0;
+        List<LivingEntity> nearby = level().getEntitiesOfClass(LivingEntity.class,
+                getBoundingBox().inflate(auraRadius),
+                e -> e != this && e.isAlive() && !(e instanceof ChimeraEntity) && !(e instanceof FrozenHumanoid) && !this.isAlliedTo(e));
+
+        for (LivingEntity target : nearby) {
+            double dist = this.distanceTo(target);
+            if (dist > auraRadius) continue;
+            double factor = 1.0 - (dist / auraRadius);
+            int freezeAdd = (int) (15 + 45 * factor);
+            target.setTicksFrozen(Math.min(target.getTicksRequiredToFreeze() + 120, target.getTicksFrozen() + freezeAdd));
+            target.addEffect(new MobEffectInstance(MobEffectRegistry.CHILLED, 40, dist < 4.0 ? 1 : 0));
+
+            if (!(target instanceof Player) && dist <= 3.5 && target.isFullyFrozen()) {
+                FrozenHumanoid statue = new FrozenHumanoid(level(), target);
+                statue.setPos(target.getX(), target.getY(), target.getZ());
+                statue.setYRot(target.getYRot());
+                statue.setSummoner(this);
+                statue.setDeathTimer(200);
+                level().addFreshEntity(statue);
+                target.discard();
+                level().playSound(null, statue.getX(), statue.getY(), statue.getZ(),
+                        SoundEvents.GLASS_PLACE, SoundSource.HOSTILE, 1.0f, 0.8f);
+            }
+        }
+    }
+
+    @Override
+    public void castComplete() {
+        if (!level().isClientSide && getPhase() == 1) {
+            AbstractSpell spell = getMagicData().getCastingSpell().getSpell();
+            if (spell != null && spell.getSchoolType().equals(SchoolRegistry.ICE.get())) {
+                float current = getIceCoat();
+                this.entityData.set(DATA_ICE_COAT, Math.min(0.70f, current + 0.05f));
+            }
+        }
+        super.castComplete();
+    }
+
+    // Damage & Phase Transitions
+
+    @Override
+    public boolean hurt(DamageSource source, float amount) {
+        if (level().isClientSide) return super.hurt(source, amount);
+        if (getIntroState() != INTRO_ACTIVE || isTransitioning() || phaseMurmurWaitTicks > 0 || isPhase3Frenzy() || isDying()) {
+            return false;
+        }
+        if (source.getEntity() instanceof LivingEntity attacker && attacker != this
+                && !(attacker instanceof ChimeraEntity c && this.getUUID().equals(c.getMasterUUID().orElse(null)) && !c.hasBetrayedMaster())) {
+            this.lastAttackerEntity = attacker;
+            this.lastAttackerTicks = 200;
+        }
+        if (source.getEntity() instanceof ChimeraEntity chimera && this.getUUID().equals(chimera.getMasterUUID().orElse(null))
+                && !chimera.hasBetrayedMaster() && !isStunned() && !(getHealth() / getMaxHealth() < 0.10f && getPhase() != 3)) {
+            return false;
+        }
+        if (isStunned()) {
+            if (!killedByTupilaq) {
+                return false; // Only an awakened Tupilaq's strike can finish Marcus in stunned state
+            }
+            return super.hurt(source, amount);
+        }
+
+        int phase = getPhase();
+        float effectiveAmount = amount;
+
+        if (phase == 1) {
+            float iceCoat = getIceCoat();
+            if (source.is(DamageTypeTags.IS_FIRE) || source.is(ISSDamageTypes.FIRE_MAGIC)) {
+                this.entityData.set(DATA_ICE_COAT, Math.max(0.0f, iceCoat - 0.10f));
+            }
+            effectiveAmount *= (1.0f - iceCoat);
+
+            if (getHealth() - effectiveAmount <= getMaxHealth() * 0.25f) {
+                this.setHealth(getMaxHealth() * 0.25f);
+                startPhaseTransition(2);
+                return true;
+            }
+        } else if (phase == 2) {
+            int aliveTupilaqs = countAliveTupilaqs();
+            float dr = Math.min(0.95f, aliveTupilaqs * 0.20f);
+            effectiveAmount *= (1.0f - dr);
+
+            if (getHealth() - effectiveAmount <= getMaxHealth() * 0.01f) {
+                this.setHealth(Math.max(1.0f, getMaxHealth() * 0.01f));
+                startPhaseTransition(3);
+                return true;
+            }
+        }
+
+        return super.hurt(source, effectiveAmount);
+    }
+
+    public void killByTupilaq(ChimeraEntity tupilaq) {
+        if (level().isClientSide || !isAlive()) return;
+        this.killedByTupilaq = true;
+        this.setHealth(1.0f);
+        super.hurt(tupilaq.damageSources().mobAttack(tupilaq), 1000.0f);
+    }
+
+    private void startPhaseTransition(int nextPhase) {
+        if (this.phaseMurmurWaitTicks > 0 || isTransitioning()) return;
+        this.pendingPhaseAfterTransition = nextPhase;
+        this.lockedPhaseYaw = this.getYRot();
+        this.phaseMurmurWaitTicks = 140; // 7s wait for phase murmur to finish before transition animation
+        cancelCast();
+        this.getNavigation().stop();
+        String key = nextPhase == 2 ? "murmur.magic_realms.marcus.phase_2_intro" : "murmur.magic_realms.marcus.phase_3_intro";
+        MurmurManager.speak(this, Component.translatable(key), MurmurManager.EARSHOT);
+    }
+
+    private void finishTransition() {
+        this.entityData.set(DATA_TRANSITIONING, false);
+        int nextPhase = this.pendingPhaseAfterTransition;
+        setPhase(nextPhase);
+        applyPhaseSpells(nextPhase);
+
+        if (nextPhase == 2) {
+            this.entityData.set(DATA_ICE_COAT, 0.0f);
+            this.setHealth(this.getMaxHealth());
+            triggerBloodShockwave();
+            spawnTupilaqs(4);
+            addPhase2Modifiers();
+        } else if (nextPhase == 3) {
+            for (ChimeraEntity tupilaq : getOwnedTupilaqs()) {
+                if (!tupilaq.isDowned() && !tupilaq.isScattering()) {
+                    tupilaq.forceDowned();
+                }
+            }
+            this.setHealth(1.0f);
+            this.frenzyTimer = FRENZY_DURATION_TICKS;
+            this.entityData.set(DATA_FRENZY, true);
+            triggerBloodShockwave();
+            addPhase3Modifiers();
+        }
+    }
+
+    private void enterStunnedState() {
+        this.entityData.set(DATA_FRENZY, false);
+        this.entityData.set(DATA_STUNNED, true);
+        this.stunTimer = STUN_DURATION_TICKS;
+        this.setHealth(1.0f);
+        cancelCast();
+    }
+
+    private void resumePhase3Frenzy() {
+        this.entityData.set(DATA_STUNNED, false);
+        this.entityData.set(DATA_FRENZY, true);
+        this.frenzyTimer = FRENZY_DURATION_TICKS;
+        this.setHealth(1.0f);
+        for (ChimeraEntity tupilaq : getOwnedTupilaqs()) {
+            if (!tupilaq.isDowned() && !tupilaq.isScattering()) {
+                tupilaq.setBetrayedMaster(false);
+                tupilaq.forceDowned();
+            }
+        }
+        triggerBloodShockwave();
+    }
+
+    public void resetToPhaseOne() {
+        if (level().isClientSide) return;
+        this.entityData.set(DATA_FRENZY, false);
+        this.entityData.set(DATA_STUNNED, false);
+        this.entityData.set(DATA_TRANSITIONING, false);
+        this.entityData.set(DATA_ICE_COAT, 0.70f);
+        setPhase(1);
+        applyPhaseSpells(1);
+        this.setHealth(this.getMaxHealth());
+        removePhaseModifiers();
+        for (ChimeraEntity tupilaq : getOwnedTupilaqs()) {
+            tupilaq.discard();
+        }
+    }
+
+    private void triggerBloodShockwave() {
+        if (!(level() instanceof ServerLevel sl)) return;
+        io.redspace.ironsspellbooks.api.util.CameraShakeManager.addCameraShake(
+                new io.redspace.ironsspellbooks.api.util.CameraShakeData(level(), 30, this.position(), 40.0f));
+        MagicManager.spawnParticles(sl, new BlastwaveParticleOptions(SchoolRegistry.BLOOD.get().getTargetingColor(), 8.0f),
+                getX(), getY() + 0.25, getZ(), 1, 0, 0, 0, 0, true);
+        MagicManager.spawnParticles(sl, ParticleHelper.BLOOD, getX(), getY() + 1.0, getZ(), 80, 2.5, 0.8, 2.5, 0.3, false);
+        level().playSound(null, getX(), getY(), getZ(), SoundRegistry.BLOOD_EXPLOSION.get(), SoundSource.HOSTILE, 2.0f, 0.6f);
+
+        for (LivingEntity target : level().getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(7.5),
+                e -> e != this && !(e instanceof ChimeraEntity))) {
+            target.hurt(this.damageSources().magic(), 10.0f);
+            Vec3 push = target.position().subtract(this.position()).multiply(1, 0, 1);
+            if (push.lengthSqr() < 0.001) push = new Vec3(0, 0, 1);
+            push = push.normalize().scale(1.8);
+            target.push(push.x, 0.6, push.z);
+            target.hurtMarked = true;
+        }
+    }
+
+    private void spawnTupilaqs(int count) {
+        if (!(level() instanceof ServerLevel sl)) return;
+        io.redspace.ironsspellbooks.api.util.CameraShakeManager.addCameraShake(
+                new io.redspace.ironsspellbooks.api.util.CameraShakeData(level(), 28, this.position(), 40.0f));
+        for (int i = 0; i < count; i++) {
+            double angle = (Math.PI * 2.0 * i) / count;
+            double x = Math.max(-11.0, Math.min(11.0, getX() + Math.cos(angle) * 4.5));
+            double z = Math.max(-12.0, Math.min(14.0, getZ() + Math.sin(angle) * 4.5));
+
+            ChimeraEntity tupilaq = new ChimeraEntity(MREntityRegistry.CHIMERA_ENTITY.get(), level());
+            tupilaq.setPos(x, 65.0, z);
+            tupilaq.setMasterUUID(this.getUUID());
+            tupilaq.setAssembly(ChimeraEntity.createRandomTupilaqAssembly(this.random, sl.registryAccess()));
+            tupilaq.triggerSpawnAnimation();
+            tupilaq.setHealth(tupilaq.getMaxHealth());
+            level().addFreshEntity(tupilaq);
+        }
+    }
+
+    private void addPhase2Modifiers() {
+        var blood = getAttribute(AttributeRegistry.BLOOD_SPELL_POWER);
+        if (blood != null && !blood.hasModifier(PHASE_2_BLOOD_MOD)) {
+            blood.addTransientModifier(new AttributeModifier(PHASE_2_BLOOD_MOD, 0.50, AttributeModifier.Operation.ADD_VALUE));
+        }
+    }
+
+    private void addPhase3Modifiers() {
+        var blood = getAttribute(AttributeRegistry.BLOOD_SPELL_POWER);
+        if (blood != null && !blood.hasModifier(PHASE_3_BLOOD_MOD)) {
+            blood.addTransientModifier(new AttributeModifier(PHASE_3_BLOOD_MOD, 0.75, AttributeModifier.Operation.ADD_VALUE));
+        }
+        var speed = getAttribute(Attributes.MOVEMENT_SPEED);
+        if (speed != null && !speed.hasModifier(PHASE_3_SPEED_MOD)) {
+            speed.addTransientModifier(new AttributeModifier(PHASE_3_SPEED_MOD, 0.08, AttributeModifier.Operation.ADD_VALUE));
+        }
+        var cast = getAttribute(AttributeRegistry.CAST_TIME_REDUCTION);
+        if (cast != null && !cast.hasModifier(PHASE_3_CAST_MOD)) {
+            cast.addTransientModifier(new AttributeModifier(PHASE_3_CAST_MOD, 0.35, AttributeModifier.Operation.ADD_VALUE));
+        }
+    }
+
+    private void removePhaseModifiers() {
+        var blood = getAttribute(AttributeRegistry.BLOOD_SPELL_POWER);
+        if (blood != null) {
+            blood.removeModifier(PHASE_2_BLOOD_MOD);
+            blood.removeModifier(PHASE_3_BLOOD_MOD);
+        }
+        var speed = getAttribute(Attributes.MOVEMENT_SPEED);
+        if (speed != null) speed.removeModifier(PHASE_3_SPEED_MOD);
+        var cast = getAttribute(AttributeRegistry.CAST_TIME_REDUCTION);
+        if (cast != null) cast.removeModifier(PHASE_3_CAST_MOD);
+    }
+
+    public List<ChimeraEntity> getOwnedTupilaqs() {
+        return level().getEntitiesOfClass(ChimeraEntity.class, getBoundingBox().inflate(64),
+                c -> this.getUUID().equals(c.getMasterUUID().orElse(null)));
+    }
+
+    public int countAliveTupilaqs() {
+        int count = 0;
+        for (ChimeraEntity c : getOwnedTupilaqs()) {
+            if (c.isAlive() && !c.isDowned() && !c.isScattering()) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    // Death & Drops
+
+    @Override
+    public void die(DamageSource damageSource) {
+        if (!level().isClientSide && !isDying() && getPhase() < 3) {
+            int nextPhase = getPhase() + 1;
+            this.setHealth(Math.max(1.0f, getMaxHealth() * (nextPhase == 2 ? 0.25f : 0.01f)));
+            this.dead = false;
+            startPhaseTransition(nextPhase);
+            return;
+        }
+        if (!level().isClientSide && !isDying()) {
+            this.entityData.set(DATA_DYING, true);
+            this.entityData.set(DATA_STUNNED, false);
+            this.entityData.set(DATA_FRENZY, false);
+            this.entityData.set(DATA_TRANSITIONING, false);
+            this.customDeathTicks = 0;
+            this.pendingDeathSource = damageSource;
+            this.bossEvent.removeAllPlayers();
+            MurmurManager.speak(this, Component.translatable("murmur.magic_realms.marcus.defeat_1"), MurmurManager.EARSHOT);
+            for (ChimeraEntity tupilaq : getOwnedTupilaqs()) {
+                tupilaq.discard();
+            }
+        }
+        super.die(damageSource);
+    }
+
+    @Override
+    protected void dropAllDeathLoot(ServerLevel level, DamageSource damageSource) {
+        if (this.customDeathTicks < DEATH_DURATION_TICKS) {
+            return;
+        }
+        super.dropAllDeathLoot(level, damageSource);
+    }
+
+    @Override
+    protected void tickDeath() {
+        this.customDeathTicks++;
+        if (!level().isClientSide) {
+            this.entityData.set(DATA_DEATH_TICKS, this.customDeathTicks);
+        }
+        this.deathTime = 0;
+        this.hurtTime = 0;
+        if (!level().isClientSide && level() instanceof ServerLevel sl) {
+            if (this.customDeathTicks == 135) {
+                MurmurManager.speak(this, Component.translatable("murmur.magic_realms.marcus.defeat_2"), MurmurManager.EARSHOT);
+            } else if (this.customDeathTicks == 270) {
+                MurmurManager.speak(this, Component.translatable("murmur.magic_realms.marcus.defeat_3"), MurmurManager.EARSHOT);
+            } else if (this.customDeathTicks == 405) {
+                MurmurManager.speak(this, Component.translatable("murmur.magic_realms.marcus.defeat_4"), MurmurManager.EARSHOT);
+            }
+            if (this.customDeathTicks >= 560) {
+                MagicManager.spawnParticles(sl, ParticleHelper.BLOOD, getX(), getY() + 0.9, getZ(), 10, 0.45, 0.7, 0.45, 0.08, false);
+                MagicManager.spawnParticles(sl, ParticleHelper.SNOWFLAKE, getX(), getY() + 0.9, getZ(), 10, 0.45, 0.7, 0.45, 0.08, false);
+            } else if (this.customDeathTicks % 6 == 0) {
+                MagicManager.spawnParticles(sl, ParticleHelper.SNOWFLAKE, getX(), getY() + 0.8, getZ(), 6, 0.4, 0.4, 0.4, 0.03, false);
+                MagicManager.spawnParticles(sl, ParticleHelper.BLOOD, getX(), getY() + 0.6, getZ(), 5, 0.35, 0.3, 0.35, 0.02, false);
+            }
+            if (this.customDeathTicks >= DEATH_DURATION_TICKS) {
+                DamageSource src = this.pendingDeathSource != null ? this.pendingDeathSource : this.damageSources().generic();
+                super.dropAllDeathLoot(sl, src);
+                MagicManager.spawnParticles(sl, ParticleHelper.SNOWFLAKE, getX(), getY() + 1.0, getZ(), 50, 0.7, 0.8, 0.7, 0.12, false);
+                MagicManager.spawnParticles(sl, ParticleHelper.BLOOD, getX(), getY() + 1.0, getZ(), 35, 0.6, 0.6, 0.6, 0.12, false);
+                this.level().broadcastEntityEvent(this, (byte) 60);
+                this.remove(Entity.RemovalReason.KILLED);
+            }
+        }
+    }
+
+    @Override
+    public void travel(Vec3 travelVector) {
+        super.travel(travelVector);
+        if (this.onGround()) {
+            BlockPos below = this.getBlockPosBelowThatAffectsMyMovement();
+            if (this.level().getBlockState(below).getFriction(this.level(), below, this) > 0.65f) {
+                Vec3 dm = this.getDeltaMovement();
+                this.setDeltaMovement(dm.x * 0.78, dm.y, dm.z * 0.78);
+            }
+        }
+    }
+
+    @Override
+    protected void dropCustomDeathLoot(ServerLevel level, DamageSource damageSource, boolean recentlyHit) {
+        super.dropCustomDeathLoot(level, damageSource, recentlyHit);
+        this.spawnAtLocation(new ItemStack(MRItems.MARCUS_DRUM.get()));
+        this.spawnAtLocation(new ItemStack(MRItems.DEN_KEY.get()));
+        this.spawnAtLocation(new ItemStack(MRItems.ILISIITSOQ_HELMET.get()));
+        this.spawnAtLocation(new ItemStack(MRItems.ILISIITSOQ_CHESTPLATE.get()));
+        this.spawnAtLocation(new ItemStack(MRItems.ILISIITSOQ_LEGGINGS.get()));
+        this.spawnAtLocation(new ItemStack(MRItems.ILISIITSOQ_BOOTS.get()));
+        this.spawnAtLocation(new ItemStack(Items.BLUE_ORCHID, 18));
+        this.spawnAtLocation(new ItemStack(ItemRegistry.ICE_CRYSTAL.get(), 4 + Utils.random.nextInt(4)));
+        this.spawnAtLocation(new ItemStack(ItemRegistry.FROZEN_BONE_SHARD.get(), 3 + Utils.random.nextInt(4)));
+        this.spawnAtLocation(new ItemStack(ItemRegistry.BLOOD_VIAL.get(), 2 + Utils.random.nextInt(3)));
+        if (Utils.random.nextFloat() < 0.15f) {
+            this.spawnAtLocation(new ItemStack(MRItems.BLOOD_PACT.get()));
+        }
+    }
+
+    // Boss Bar
+
+    @Override
+    public void startSeenByPlayer(ServerPlayer player) {
+        super.startSeenByPlayer(player);
+        this.bossEvent.addPlayer(player);
+    }
+
+    @Override
+    public void stopSeenByPlayer(ServerPlayer player) {
+        super.stopSeenByPlayer(player);
+        this.bossEvent.removePlayer(player);
+    }
+
+    // NBT Persistence
+
+    @Override
+    public void addAdditionalSaveData(CompoundTag tag) {
+        super.addAdditionalSaveData(tag);
+        tag.putInt("MarcusPhase", getPhase());
+        tag.putBoolean("MarcusTransitioning", isTransitioning());
+        tag.putBoolean("MarcusStunned", isStunned());
+        tag.putBoolean("MarcusFrenzy", isPhase3Frenzy());
+        tag.putFloat("MarcusIceCoat", getIceCoat());
+        tag.putInt("MarcusTransitionTimer", transitionTimer);
+        tag.putInt("MarcusPendingPhase", pendingPhaseAfterTransition);
+        tag.putInt("MarcusFrenzyTimer", frenzyTimer);
+        tag.putInt("MarcusIntroState", getIntroState());
+        tag.putInt("MarcusIntroTimer", introTimer);
+        tag.putBoolean("MarcusSpokenIntro", hasSpokenIntro);
+        ListTag partsTag = new ListTag();
+        for (ResourceLocation id : scatteredPartPool) {
+            partsTag.add(StringTag.valueOf(id.toString()));
+        }
+        tag.put("MarcusScatteredParts", partsTag);
+    }
+
+    @Override
+    public void readAdditionalSaveData(CompoundTag tag) {
+        super.readAdditionalSaveData(tag);
+        if (tag.contains("MarcusPhase")) {
+            int phase = tag.getInt("MarcusPhase");
+            setPhase(phase);
+            applyPhaseSpells(phase);
+        }
+        this.entityData.set(DATA_TRANSITIONING, tag.getBoolean("MarcusTransitioning"));
+        this.entityData.set(DATA_STUNNED, tag.getBoolean("MarcusStunned"));
+        this.entityData.set(DATA_FRENZY, tag.getBoolean("MarcusFrenzy"));
+        if (tag.contains("MarcusIceCoat")) this.entityData.set(DATA_ICE_COAT, tag.getFloat("MarcusIceCoat"));
+        if (tag.contains("MarcusIntroState")) setIntroState(tag.getInt("MarcusIntroState"));
+        this.transitionTimer = tag.getInt("MarcusTransitionTimer");
+        this.pendingPhaseAfterTransition = tag.getInt("MarcusPendingPhase");
+        this.frenzyTimer = tag.getInt("MarcusFrenzyTimer");
+        this.introTimer = tag.getInt("MarcusIntroTimer");
+        this.hasSpokenIntro = tag.getBoolean("MarcusSpokenIntro");
+        this.scatteredPartPool.clear();
+        if (tag.contains("MarcusScatteredParts", Tag.TAG_LIST)) {
+            ListTag partsTag = tag.getList("MarcusScatteredParts", Tag.TAG_STRING);
+            for (int i = 0; i < partsTag.size(); i++) {
+                ResourceLocation id = ResourceLocation.tryParse(partsTag.getString(i));
+                if (id != null) scatteredPartPool.add(id);
+            }
+        }
+    }
+
+    private void triggerIntroPushbackSlam() {
+        if (!(level() instanceof ServerLevel sl)) return;
+        io.redspace.ironsspellbooks.api.util.CameraShakeManager.addCameraShake(
+                new io.redspace.ironsspellbooks.api.util.CameraShakeData(level(), 30, this.position(), 40.0f));
+        MagicManager.spawnParticles(sl, new BlastwaveParticleOptions(SchoolRegistry.ICE.get().getTargetingColor(), 6.0f),
+                getX(), getY() + 0.25, getZ(), 1, 0, 0, 0, 0, true);
+        MagicManager.spawnParticles(sl, ParticleHelper.SNOWFLAKE, getX(), getY() + 1.0, getZ(), 60, 2.0, 0.6, 2.0, 0.25, false);
+        level().playSound(null, getX(), getY(), getZ(), SoundRegistry.ICE_CAST.get(), SoundSource.HOSTILE, 2.0f, 0.7f);
+        for (LivingEntity target : level().getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(5.5),
+                e -> e != this && !(e instanceof ChimeraEntity))) {
+            Vec3 push = target.position().subtract(this.position()).multiply(1, 0, 1);
+            if (push.lengthSqr() < 0.001) push = new Vec3(0, 0, 1);
+            push = push.normalize().scale(2.4);
+            target.push(push.x, 0.65, push.z);
+            target.hurtMarked = true;
+        }
+    }
+
+    public CompoundTag getScatteredPartsTag() {
+        return this.entityData.get(DATA_SCATTERED_PARTS);
+    }
+
+    private void syncScatteredPartsToClients() {
+        CompoundTag root = new CompoundTag();
+        ListTag list = new ListTag();
+        int count = Math.min(this.scatteredPartPool.size(), this.scatteredPartPositions.size());
+        for (int i = 0; i < count; i++) {
+            CompoundTag entry = new CompoundTag();
+            Vec3 p = this.scatteredPartPositions.get(i);
+            entry.putDouble("x", p.x);
+            entry.putDouble("y", p.y);
+            entry.putDouble("z", p.z);
+            entry.putString("id", this.scatteredPartPool.get(i).toString());
+            list.add(entry);
+        }
+        root.put("Parts", list);
+        this.entityData.set(DATA_SCATTERED_PARTS, root);
+    }
+
+    public void recordScatteredPart(Vec3 pos, ResourceLocation entityId) {
+        if (!level().isClientSide && entityId != null) {
+            this.scatteredPartPool.add(entityId);
+            this.scatteredPartPositions.add(pos != null ? pos : this.position());
+            syncScatteredPartsToClients();
+        }
+    }
+
+    public void tryCreateMixedTupilaqFromParts() {
+        if (!(level() instanceof ServerLevel sl)) return;
+        boolean changed = false;
+        while (countAliveTupilaqs() < 5) {
+            java.util.List<ResourceLocation> distinct = this.scatteredPartPool.stream().distinct().toList();
+            if (distinct.size() < 2) break;
+
+            ResourceLocation first = distinct.get(0);
+            ResourceLocation second = distinct.get(1);
+            int idx1 = this.scatteredPartPool.indexOf(first);
+            if (idx1 >= 0) {
+                this.scatteredPartPool.remove(idx1);
+                if (idx1 < this.scatteredPartPositions.size()) this.scatteredPartPositions.remove(idx1);
+            }
+            int idx2 = this.scatteredPartPool.indexOf(second);
+            if (idx2 >= 0) {
+                this.scatteredPartPool.remove(idx2);
+                if (idx2 < this.scatteredPartPositions.size()) this.scatteredPartPositions.remove(idx2);
+            }
+
+            ChimeraEntity tupilaq = new ChimeraEntity(MREntityRegistry.CHIMERA_ENTITY.get(), level());
+            double angle = this.random.nextDouble() * Math.PI * 2.0;
+            double sx = Math.max(-11.0, Math.min(11.0, getX() + Math.cos(angle) * 4.0));
+            double sz = Math.max(-12.0, Math.min(14.0, getZ() + Math.sin(angle) * 4.0));
+            tupilaq.setPos(sx, 65.0, sz);
+            tupilaq.setMasterUUID(this.getUUID());
+            tupilaq.setAssembly(ChimeraEntity.createMixedAssemblyFromPool(distinct, this.random));
+            tupilaq.triggerSpawnAnimation();
+            tupilaq.setHealth(tupilaq.getMaxHealth());
+            level().addFreshEntity(tupilaq);
+            MagicManager.spawnParticles(sl, ParticleHelper.BLOOD, tupilaq.getX(), tupilaq.getY() + 1.0, tupilaq.getZ(), 45, 0.6, 0.6, 0.6, 0.15, false);
+            changed = true;
+        }
+        if (changed) {
+            syncScatteredPartsToClients();
+        }
+    }
+
+    // GeckoLib Animations
+
+    @Override
+    public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
+        controllers.add(new AnimationController<>(this, "marcus_main", 4, this::mainPredicate));
+    }
+
+    private PlayState mainPredicate(AnimationState<MarcusEntity> state) {
+        if (this.lastAttackerTicks > 0) {
+            this.lastAttackerTicks--;
+            if (this.lastAttackerTicks == 0) {
+                this.lastAttackerEntity = null;
+            }
+        }
+        int intro = getIntroState();
+        if (intro == INTRO_SITTING) {
+            state.getController().setAnimationSpeed(1.0);
+            state.getController().setAnimation(RawAnimation.begin().thenLoop("animation.inuit_mage.throne_sit"));
+            return PlayState.CONTINUE;
+        }
+        if (intro == INTRO_PREPARING) {
+            state.getController().setAnimationSpeed(1.0);
+            state.getController().setAnimation(RawAnimation.begin().thenPlay("animation.inuit_mage.intro_sequence"));
+            return PlayState.CONTINUE;
+        }
+        if (isDying()) {
+            state.getController().setAnimationSpeed(1.0);
+            state.getController().setAnimation(RawAnimation.begin().thenPlayAndHold("animation.inuit_mage.death"));
+            return PlayState.CONTINUE;
+        }
+        if (isTransitioning()) {
+            state.getController().setAnimationSpeed(1.0);
+            state.getController().setAnimation(RawAnimation.begin().thenPlay("animation.inuit_mage.phase_transition"));
+            return PlayState.CONTINUE;
+        }
+        if (isStunned()) {
+            state.getController().setAnimationSpeed(1.0);
+            state.getController().setAnimation(RawAnimation.begin().thenLoop("animation.inuit_mage.stunned"));
+            return PlayState.CONTINUE;
+        }
+        if (isCasting()) {
+            int castDuration = Math.max(10, getMagicData().getCastDuration());
+            double speed = 67.0 / castDuration;
+            state.getController().setAnimationSpeed(speed);
+            state.getController().setAnimation(RawAnimation.begin().thenPlay("golpe_tambor"));
+            return PlayState.CONTINUE;
+        }
+        state.getController().setAnimationSpeed(1.0);
+        boolean moving = state.isMoving()
+                || getDeltaMovement().horizontalDistanceSqr() > 0.0004
+                || this.walkAnimation.speed() > 0.05f;
+        if (moving) {
+            state.getController().setAnimation(RawAnimation.begin().thenLoop("animation.inuit_mage.walk"));
+            return PlayState.CONTINUE;
+        }
+        state.getController().setAnimation(RawAnimation.begin().thenLoop("animation.inuit_mage.idle"));
+        return PlayState.CONTINUE;
+    }
+
+    @Override
+    public AnimatableInstanceCache getAnimatableInstanceCache() {
+        return this.marcusCache;
+    }
+}

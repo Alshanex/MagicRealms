@@ -162,6 +162,15 @@ public class ServerEvents {
                 if(!nearbyChimeras.isEmpty()){
                     for(ChimeraEntity chimera : nearbyChimeras){
                         if (chimera.isDowned()) {
+                            if (chimera.getMasterUUID().isPresent() && player.level() instanceof net.minecraft.server.level.ServerLevel sl) {
+                                var master = sl.getEntity(chimera.getMasterUUID().get());
+                                if (master instanceof net.alshanex.magic_realms.entity.marcus.MarcusEntity marcus && marcus.getPhase() == 3) {
+                                    if (!marcus.isStunned()) {
+                                        continue;
+                                    }
+                                    chimera.setBetrayedMaster(true);
+                                }
+                            }
                             event.setCanceled(true);
                             chimera.reassemble();
                             BloodSiphonManager.startSiphon(player, chimera);

@@ -24,7 +24,7 @@ public class MRBossStoryRegistry {
     public static final DeferredHolder<BossStory, BossStory> MARCUS_THORPAN =
             BOSS_STORIES.register("marcus_thorpan", () ->
                     BossStory.builder(
-                                    ResourceLocation.fromNamespaceAndPath("minecraft", "zombie")
+                                    ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "marcus")
                             )
                             // Chapter 0: "Angakkuq"
                             .chapter(ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "textures/gui/stories/marcus_thorpan/chapter_0.png"))

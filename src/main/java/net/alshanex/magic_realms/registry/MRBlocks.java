@@ -40,16 +40,19 @@ public class MRBlocks {
     public static final Supplier<Block> ICE_PEDESTAL = BLOCKS.register("ice_pedestal", () ->
             new IcePedestalBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.ICE)
-                    .strength(1.5F, 3.0F)
+                    .strength(-1.0F, 3600000.0F)
                     .sound(SoundType.GLASS)
+                    .noLootTable()
                     .noOcclusion()
             ));
 
     public static final Supplier<Block> ICE_TOMB = BLOCKS.register("ice_tomb", () ->
             new IceTombBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.ICE)
-                    .strength(2.5F, 6.0F)
+                    .friction(0.98F)
+                    .strength(-1.0F, 3600000.0F)
                     .sound(SoundType.GLASS)
+                    .noLootTable()
                     .noOcclusion(),
                     false
             ));
@@ -57,8 +60,10 @@ public class MRBlocks {
     public static final Supplier<Block> ICE_TOMB_WITH_HAT = BLOCKS.register("ice_tomb_with_hat", () ->
             new IceTombBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.ICE)
-                    .strength(2.5F, 6.0F)
+                    .friction(0.98F)
+                    .strength(-1.0F, 3600000.0F)
                     .sound(SoundType.GLASS)
+                    .noLootTable()
                     .noOcclusion(),
                     true
             ));

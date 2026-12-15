@@ -650,5 +650,49 @@
 
   "subtitles.magic_realms.order_lore_1": "The Order of the Veiled Eye: Log 1",
   "subtitles.magic_realms.order_lore_2": "The Order of the Veiled Eye: Log 2",
-  "subtitles.magic_realms.order_lore_3": "The Order of the Veiled Eye: Log 3"
+  "subtitles.magic_realms.order_lore_3": "The Order of the Veiled Eye: Log 3",
+
+  "entity.magic_realms.marcus": "Marcus Thorpan, the Ilisiitsoq",
+
+  "item.magic_realms.marcus_drum": "Marcus's Drum",
+  "item.magic_realms.ilisiitsoq_helmet": "Ilisiitsoq Hood",
+  "item.magic_realms.ilisiitsoq_chestplate": "Ilisiitsoq Coat",
+  "item.magic_realms.ilisiitsoq_leggings": "Ilisiitsoq Trousers",
+  "item.magic_realms.ilisiitsoq_boots": "Ilisiitsoq Boots",
+  "item.magic_realms.den_key": "Key to the Den",
+  "item.magic_realms.permafrost_shard": "Permafrost Shard",
+
+  "message.magic_realms.den_trapdoor_locked": "This trapdoor is sealed. You need the Key to the Den.",
+  "message.magic_realms.den_trapdoor_unlocked": "Unlocked the passage to the Frozen Graves.",
+  "message.magic_realms.igloo_locked_bossfight": "You cannot leave the igloo while Marcus still stands!",
+
+  "spell.magic_realms.spike_barrage": "Spike Barrage",
+  "spell.magic_realms.spike_barrage.guide": "Erupts a ring of ice spikes around the caster, knocking back and freezing nearby foes.",
+  "spell.magic_realms.ice_spike": "Ice Spike",
+  "spell.magic_realms.ice_spike.guide": "Summons a jagged spire of ice beneath the target.",
+  "spell.magic_realms.glacier_breakdown": "Glacier Breakdown",
+  "spell.magic_realms.glacier_breakdown.guide": "Calls down massive blocks of glacial ice over the target.",
+  "spell.magic_realms.bloody_ice_spike": "Bloody Ice Spike",
+  "spell.magic_realms.bloody_ice_spike.guide": "Summons a blood-tainted ice spike that pierces and freezes the target.",
+  "spell.magic_realms.bloody_glacier_breakdown": "Bloody Glacier Breakdown",
+  "spell.magic_realms.bloody_glacier_breakdown.guide": "Rains down blood-infused glacier blocks that crush and freeze foes.",
+  "spell.magic_realms.bloody_ice_serpent": "Bloody Ice Serpent",
+  "spell.magic_realms.bloody_ice_serpent.guide": "Unleashes a pursuing trail of blood-stained ice spikes that freeze on impact.",
+  "spell.magic_realms.blood_transfusion": "Blood Transfusion",
+  "spell.magic_realms.blood_transfusion.guide": "Sacrifices a portion of health to empower and shield allied Tupilaqs.",
+  "spell.magic_realms.awakening": "Awakening",
+  "spell.magic_realms.awakening.guide": "Sacrifices health to reassemble a fallen Tupilaq.",
+  "spell.magic_realms.blood_wave": "Blood Wave",
+  "spell.magic_realms.blood_wave.guide": "Releases a violent wave of blood that damages and hurls back nearby enemies.",
+  "spell.magic_realms.blood_sample": "Blood Sample",
+  "spell.magic_realms.blood_sample.guide": "Siphons blood from a target, stealing one of their beneficial effects.",
+
+  "murmur.magic_realms.marcus.phase_1_intro": "I knew you would return to the altar! Soulless abomination... I will drown you in the blood you spilled!",
+  "murmur.magic_realms.marcus.phase_2_intro": "My frost alone is not enough... it failed my people, and it fails me now! Witness why they branded me an Ilisiitsoq! Rise, my sentinels!",
+  "murmur.magic_realms.marcus.phase_3_intro": "No! I refuse to be weak! If I must surrender my soul to the Necronomicon to fulfill my vow, so be it! Blood of my blood, consume me!",
+  "murmur.magic_realms.marcus.defeat": "All this sacrifice... for nothing. My fury blinded me... you are not the monster I awaited. My fate was sealed the moment I embraced that cursed mark. Stranger... heed my dying words. Flee from the symbol, and cast away the Necronomicon. Death is no one's servant... it always claims the master. A final plea to a fading soul... please honor my fallen comrades. Their tombs lie beyond the throne. I spent so long hunting... I forgot how to mourn…",
+  "murmur.magic_realms.marcus.defeat_1": "All this sacrifice... for nothing. My fury blinded me... you are not the monster I awaited.",
+  "murmur.magic_realms.marcus.defeat_2": "My fate was sealed the moment I embraced that cursed mark. Stranger... heed my dying words.",
+  "murmur.magic_realms.marcus.defeat_3": "Flee from the symbol, and cast away the Necronomicon. Death is no one's servant... it always claims the master.",
+  "murmur.magic_realms.marcus.defeat_4": "A final plea to a fading soul... please honor my fallen comrades. Their tombs lie beyond the throne. I spent so long hunting... I forgot how to mourn…"
 }

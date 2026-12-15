@@ -5,7 +5,9 @@ import io.redspace.ironsspellbooks.registries.BlockRegistry;
 import net.alshanex.magic_realms.MagicRealms;
 import net.alshanex.magic_realms.block.IcePedestalBlock;
 import net.alshanex.magic_realms.block.IceTombBlock;
+import net.alshanex.magic_realms.entity.marcus.MarcusEntity;
 import net.alshanex.magic_realms.registry.MRBlocks;
+import net.alshanex.magic_realms.registry.MREntityRegistry;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
@@ -61,6 +63,22 @@ public final class MarcusSanctuaryGenerator {
         }
     }
 
+    public static boolean needsReset(ServerLevel level) {
+        AABB bounds = new AABB(-200, -64, -200, 200, 320, 200);
+        if (!level.getEntitiesOfClass(net.alshanex.magic_realms.entity.chimera.ChimeraEntity.class, bounds).isEmpty()) {
+            return true;
+        }
+        var marcuses = level.getEntitiesOfClass(MarcusEntity.class, bounds);
+        if (marcuses.size() != 1) {
+            return true;
+        }
+        MarcusEntity m = marcuses.get(0);
+        return !m.isAlive()
+                || m.getIntroState() != MarcusEntity.INTRO_SITTING
+                || m.getPhase() != 1
+                || m.getHealth() < m.getMaxHealth();
+    }
+
     public static void resetIfNeeded(ServerLevel level) {
         if (!level.players().isEmpty()) return;
         MarcusSanctuarySavedData data = MarcusSanctuarySavedData.get(level);
@@ -76,6 +94,12 @@ public final class MarcusSanctuaryGenerator {
         level.getWorldBorder().setCenter(0.0, 0.0);
         level.getWorldBorder().setSize(400.0);
 
+        for (int cx = -2; cx <= 2; cx++) {
+            for (int cz = -2; cz <= 2; cz++) {
+                level.getChunk(cx, cz);
+            }
+        }
+
         clearNonPlayerEntities(level);
         restoreBaselineTerrain(level);
         placeUndergroundNest(level);
@@ -83,11 +107,33 @@ public final class MarcusSanctuaryGenerator {
         buildHugeIgloo(level);
         buildHiddenConnection(level);
         buildFrozenGraves(level);
+        clearNonPlayerEntities(level);
+        spawnMarcusBoss(level);
+    }
+
+    private static void spawnMarcusBoss(ServerLevel level) {
+        AABB bounds = new AABB(-200, -64, -200, 200, 320, 200);
+        for (MarcusEntity existing : level.getEntitiesOfClass(MarcusEntity.class, bounds)) {
+            existing.discard();
+        }
+        MarcusEntity marcus = new MarcusEntity(MREntityRegistry.MARCUS.get(), level);
+        marcus.setPos(0.5, SURFACE_Y + 2.0, -15.6);
+        marcus.setYRot(0.0f);
+        marcus.setYHeadRot(0.0f);
+        marcus.yBodyRot = 0.0f;
+        marcus.setHealth(marcus.getMaxHealth());
+        marcus.setIntroState(MarcusEntity.INTRO_SITTING);
+        level.addFreshEntity(marcus);
     }
 
     private static void clearNonPlayerEntities(ServerLevel level) {
-        AABB bounds = new AABB(-200, -64, -200, 200, 320, 200);
-        for (Entity entity : level.getEntitiesOfClass(Entity.class, bounds, e -> !(e instanceof Player))) {
+        java.util.List<Entity> toDiscard = new java.util.ArrayList<>();
+        for (Entity entity : level.getAllEntities()) {
+            if (!(entity instanceof Player)) {
+                toDiscard.add(entity);
+            }
+        }
+        for (Entity entity : toDiscard) {
             entity.discard();
         }
     }
@@ -264,15 +310,14 @@ public final class MarcusSanctuaryGenerator {
 
         // 3. Ice Throne at the far North end of the igloo (z = -17..-15), leaving the center open for the bossfight
         for (int x = -3; x <= 3; x++) {
-            for (int z = -18; z <= -15; z++) {
+            for (int z = -19; z <= -15; z++) {
                 level.setBlock(new BlockPos(x, 64, z),
-                        (Math.abs(x) <= 1 && z <= -16) ? Blocks.BLUE_ICE.defaultBlockState() : Blocks.PACKED_ICE.defaultBlockState(),
+                        (Math.abs(x) <= 1 && z <= -16 && z >= -18) ? Blocks.BLUE_ICE.defaultBlockState() : Blocks.PACKED_ICE.defaultBlockState(),
                         Block.UPDATE_CLIENTS);
             }
         }
-        // Throne seat & ice backrest (defaultBlockState so WATERLOGGED = false!)
-        placeBlock(level, 0, 65, -16, Blocks.DARK_PRISMARINE_STAIRS.defaultBlockState()
-                .setValue(StairBlock.FACING, Direction.NORTH));
+        // Throne seat (full Blue Ice block so Marcus sits cleanly without stair clipping) & ice backrest
+        placeBlock(level, 0, 65, -16, Blocks.BLUE_ICE.defaultBlockState());
         placeBlock(level, -1, 65, -16, Blocks.PACKED_ICE.defaultBlockState());
         placeBlock(level, 1, 65, -16, Blocks.PACKED_ICE.defaultBlockState());
         placeBlock(level, -1, 66, -17, Blocks.BLUE_ICE.defaultBlockState());
@@ -313,17 +358,20 @@ public final class MarcusSanctuaryGenerator {
         placeBlock(level, 17, 64, -5, BlockRegistry.BRAZIER_SOUL.get().defaultBlockState());
         placeBlock(level, 17, 64, 5, BlockRegistry.BRAZIER_SOUL.get().defaultBlockState());
 
-        // 6. Hanging soul lanterns from dome ceiling
+        // 6. Hanging soul lanterns from dome ceiling (only place lantern if block above is solid/chain)
         int[][] lanternCoords = {{-9, -9}, {9, -9}, {-9, 9}, {9, 9}, {0, -9}, {0, 9}};
         for (int[] c : lanternCoords) {
             int lx = c[0], lz = c[1];
-            for (int y = 77; y >= 74; y--) {
-                if (level.getBlockState(new BlockPos(lx, y, lz)).isAir()) {
-                    level.setBlock(new BlockPos(lx, y, lz),
-                            y == 74
-                                    ? Blocks.SOUL_LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true)
-                                    : Blocks.CHAIN.defaultBlockState(),
-                            Block.UPDATE_CLIENTS);
+            for (int y = 79; y >= 74; y--) {
+                BlockPos p = new BlockPos(lx, y, lz);
+                if (level.getBlockState(p).isAir()) {
+                    if (y == 74) {
+                        if (!level.getBlockState(p.above()).isAir()) {
+                            level.setBlock(p, Blocks.SOUL_LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true), Block.UPDATE_CLIENTS);
+                        }
+                    } else {
+                        level.setBlock(p, Blocks.CHAIN.defaultBlockState(), Block.UPDATE_CLIENTS);
+                    }
                 }
             }
         }
@@ -351,9 +399,9 @@ public final class MarcusSanctuaryGenerator {
             }
         }
 
-        // Hidden trapdoor flush on the back of the North Ice Throne dais
+        // Hidden iron trapdoor flush on the back of the North Ice Throne dais (unlocked with Key to the Den)
         level.setBlock(new BlockPos(0, 64, -18),
-                Blocks.SPRUCE_TRAPDOOR.defaultBlockState()
+                Blocks.IRON_TRAPDOOR.defaultBlockState()
                         .setValue(TrapDoorBlock.FACING, Direction.SOUTH)
                         .setValue(TrapDoorBlock.HALF, Half.TOP),
                 Block.UPDATE_CLIENTS);
@@ -451,30 +499,30 @@ public final class MarcusSanctuaryGenerator {
         placeBlock(level, -2, 24, 0, BlockRegistry.BRAZIER_SOUL.get().defaultBlockState());
         placeBlock(level, 2, 24, 0, BlockRegistry.BRAZIER_SOUL.get().defaultBlockState());
 
-        // 4. Headless Ice Tombs & Lila's Hatted Ice Tomb around the altar (the massacred village)
+        // 4. Headless Ice Tombs & Lila's Hatted Ice Tomb embedded at ground level (y = 23) around the altar
         // Lila's Hat Tomb at the North focal point facing South toward the altar
-        placeIceTomb(level, 0, 24, -6, Direction.SOUTH, true);
+        placeIceTomb(level, 0, 23, -6, Direction.SOUTH, true);
 
         // Inner ring of skeleton tombs surrounding the altar
-        placeIceTomb(level, -3, 24, -5, Direction.SOUTH, false);
-        placeIceTomb(level, 3, 24, -5, Direction.SOUTH, false);
-        placeIceTomb(level, -4, 24, -2, Direction.EAST, false);
-        placeIceTomb(level, 4, 24, -2, Direction.WEST, false);
-        placeIceTomb(level, -4, 24, 2, Direction.EAST, false);
-        placeIceTomb(level, 4, 24, 2, Direction.WEST, false);
-        placeIceTomb(level, -3, 24, 5, Direction.NORTH, false);
-        placeIceTomb(level, 0, 24, 5, Direction.NORTH, false);
-        placeIceTomb(level, 3, 24, 5, Direction.NORTH, false);
+        placeIceTomb(level, -3, 23, -5, Direction.SOUTH, false);
+        placeIceTomb(level, 3, 23, -5, Direction.SOUTH, false);
+        placeIceTomb(level, -4, 23, -2, Direction.EAST, false);
+        placeIceTomb(level, 4, 23, -2, Direction.WEST, false);
+        placeIceTomb(level, -4, 23, 2, Direction.EAST, false);
+        placeIceTomb(level, 4, 23, 2, Direction.WEST, false);
+        placeIceTomb(level, -3, 23, 5, Direction.NORTH, false);
+        placeIceTomb(level, 0, 23, 5, Direction.NORTH, false);
+        placeIceTomb(level, 3, 23, 5, Direction.NORTH, false);
 
         // Outer ring of skeleton tombs across the Blood Ice lake
-        placeIceTomb(level, -7, 24, -4, Direction.EAST, false);
-        placeIceTomb(level, 7, 24, -4, Direction.WEST, false);
-        placeIceTomb(level, -7, 24, 0, Direction.EAST, false);
-        placeIceTomb(level, 7, 24, 0, Direction.WEST, false);
-        placeIceTomb(level, -7, 24, 4, Direction.EAST, false);
-        placeIceTomb(level, 7, 24, 4, Direction.WEST, false);
-        placeIceTomb(level, -5, 24, 7, Direction.NORTH, false);
-        placeIceTomb(level, 5, 24, 7, Direction.NORTH, false);
+        placeIceTomb(level, -7, 23, -4, Direction.EAST, false);
+        placeIceTomb(level, 7, 23, -4, Direction.WEST, false);
+        placeIceTomb(level, -7, 23, 0, Direction.EAST, false);
+        placeIceTomb(level, 7, 23, 0, Direction.WEST, false);
+        placeIceTomb(level, -7, 23, 4, Direction.EAST, false);
+        placeIceTomb(level, 7, 23, 4, Direction.WEST, false);
+        placeIceTomb(level, -5, 23, 7, Direction.NORTH, false);
+        placeIceTomb(level, 5, 23, 7, Direction.NORTH, false);
 
         // 5. Butchered spider remains & frost around outer edges
         int[][] remains = {{-9, -2}, {9, -2}, {-9, 2}, {9, 2}, {-2, 9}, {2, 9}};

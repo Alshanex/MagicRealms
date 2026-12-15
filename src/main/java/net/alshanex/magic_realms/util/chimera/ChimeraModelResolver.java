@@ -148,9 +148,9 @@ public final class ChimeraModelResolver {
         if (slot.isLeg() && entry.legHeight().isEmpty() && !resolvedBones.isEmpty()) {
             // No explicit leg_height in JSON -> auto-measure from geometry
             legHeight = measureGeoBoneHeight(resolvedBones.get(0));
-            MagicRealms.LOGGER.debug(
-                    "Auto-measured leg height for {} slot {}: {}px",
-                    entityId, slot.getSerializedName(), legHeight);
+            // MagicRealms.LOGGER.debug(
+            //         "Auto-measured leg height for {} slot {}: {}px",
+            //         entityId, slot.getSerializedName(), legHeight);
         }
 
         return Optional.of(ChimeraPartSource.geckoLib(

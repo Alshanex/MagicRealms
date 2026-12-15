@@ -4,21 +4,28 @@ import io.redspace.ironsspellbooks.api.registry.SchoolRegistry;
 import io.redspace.ironsspellbooks.api.util.CameraShakeData;
 import io.redspace.ironsspellbooks.api.util.CameraShakeManager;
 import io.redspace.ironsspellbooks.capabilities.magic.MagicManager;
+import io.redspace.ironsspellbooks.entity.mobs.IMagicSummon;
 import io.redspace.ironsspellbooks.particle.BlastwaveParticleOptions;
 import io.redspace.ironsspellbooks.registries.SoundRegistry;
 import io.redspace.ironsspellbooks.util.ParticleHelper;
 import net.alshanex.magic_realms.data.ChimeraMobDefinition;
 import net.alshanex.magic_realms.data.ChimeraSlot;
+import net.alshanex.magic_realms.entity.marcus.MarcusEntity;
 import net.alshanex.magic_realms.network.SyncChimeraAssemblyPayload;
 import net.alshanex.magic_realms.registry.ChimeraPartRegistry;
+import net.alshanex.magic_realms.util.ModTags;
 import net.alshanex.magic_realms.util.chimera.ChimeraAssembly;
+import net.minecraft.core.Holder;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
@@ -29,6 +36,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
@@ -74,6 +82,8 @@ public class ChimeraEntity extends PathfinderMob implements GeoEntity {
             SynchedEntityData.defineId(ChimeraEntity.class, EntityDataSerializers.BYTE);
     private static final EntityDataAccessor<Float> DATA_ENTITY_SCALE =
             SynchedEntityData.defineId(ChimeraEntity.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Boolean> DATA_RUSHING_MASTER =
+            SynchedEntityData.defineId(ChimeraEntity.class, EntityDataSerializers.BOOLEAN);
 
     // Animation state enum encoded as byte
     public static final byte STATE_NORMAL = 0;
@@ -110,6 +120,13 @@ public class ChimeraEntity extends PathfinderMob implements GeoEntity {
 
     // Flags
     private boolean suppressPacketSync = false;
+
+    // Marcus Bossfight (Tupilaq) state
+    @Nullable
+    private java.util.UUID masterUUID;
+    private boolean betrayedMaster = false;
+    private int bloodTransfusionInvulnTicks = 0;
+    private int directMeleeCooldown = 0;
 
     public ChimeraEntity(EntityType<? extends ChimeraEntity> type, Level level) {
         super(type, level);
@@ -150,8 +167,9 @@ public class ChimeraEntity extends PathfinderMob implements GeoEntity {
             default -> {
                 // STATE_NORMAL
                 if (state.isMoving()) {
+                    String walkAnim = isRushingMaster() ? "animation.chimera.frenzy_rush" : "animation.chimera.walk";
                     state.getController().setAnimation(
-                            RawAnimation.begin().thenLoop("animation.chimera.walk"));
+                            RawAnimation.begin().thenLoop(walkAnim));
                     return PlayState.CONTINUE;
                 }
                 state.getController().setAnimation(
@@ -280,16 +298,30 @@ public class ChimeraEntity extends PathfinderMob implements GeoEntity {
 
     @Override
     public boolean hurt(DamageSource source, float amount) {
-        // Invulnerable during any animation state or when downed
-        if (isInAnimationState()) {
+        // Invulnerable during any animation state, when downed, or during Blood Transfusion
+        if (isInAnimationState() || bloodTransfusionInvulnTicks > 0) {
             return false;
         }
-        return super.hurt(source, amount);
+        // No friendly fire from Marcus unless Tupilaq has betrayed him
+        if (!betrayedMaster && masterUUID != null && source.getEntity() instanceof MarcusEntity marcus
+                && masterUUID.equals(marcus.getUUID())) {
+            return false;
+        }
+        boolean hurt = super.hurt(source, amount);
+        if (hurt && !level().isClientSide && source.getEntity() instanceof LivingEntity attacker && attacker.isAlive()) {
+            boolean isAlly = attacker instanceof MarcusEntity m && masterUUID != null && masterUUID.equals(m.getUUID()) && !betrayedMaster;
+            boolean isSibling = attacker instanceof ChimeraEntity c && masterUUID != null && masterUUID.equals(c.getMasterUUID().orElse(null)) && !betrayedMaster;
+            if (!isAlly && !isSibling && !(attacker instanceof Player p && (p.isCreative() || p.isSpectator()))) {
+                this.setLastHurtByMob(attacker);
+                this.setTarget(attacker);
+            }
+        }
+        return hurt;
     }
 
     @Override
     public boolean isInvulnerable() {
-        return isInAnimationState() || super.isInvulnerable();
+        return isInAnimationState() || bloodTransfusionInvulnTicks > 0 || super.isInvulnerable();
     }
 
     @Override
@@ -329,8 +361,45 @@ public class ChimeraEntity extends PathfinderMob implements GeoEntity {
             protected int getAttackInterval() {
                 return 40; // 2 seconds between attacks — full anim + cooldown
             }
+
+            @Override
+            public boolean canContinueToUse() {
+                LivingEntity target = this.mob.getTarget();
+                if (target == null || !target.isAlive()) return false;
+                if (target instanceof Player p && (p.isCreative() || p.isSpectator())) return false;
+                return this.mob.isWithinRestriction(target.blockPosition());
+            }
         });
-        this.targetSelector.addGoal(7, new NearestAttackableTargetGoal<>(this, Mob.class, false));
+        this.targetSelector.addGoal(1, new net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal(this) {
+            @Override
+            public boolean canUse() {
+                LivingEntity attacker = this.mob.getLastHurtByMob();
+                if (attacker == null || !attacker.isAlive()) return false;
+                if (attacker instanceof Player p && (p.isCreative() || p.isSpectator())) return false;
+                if (attacker instanceof MarcusEntity && !betrayedMaster) return false;
+                if (attacker instanceof ChimeraEntity) return false;
+                return super.canUse();
+            }
+        });
+        this.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, false) {
+            @Override
+            public boolean canUse() {
+                return masterUUID != null && !betrayedMaster && super.canUse();
+            }
+        });
+        this.targetSelector.addGoal(3, new NearestAttackableTargetGoal<>(this, Mob.class, 10, false, false,
+                mob -> !(mob instanceof MarcusEntity) && !(mob instanceof ChimeraEntity)) {
+            @Override
+            public boolean canUse() {
+                return masterUUID != null && !betrayedMaster && super.canUse();
+            }
+        });
+        this.targetSelector.addGoal(7, new NearestAttackableTargetGoal<>(this, Mob.class, false) {
+            @Override
+            public boolean canUse() {
+                return masterUUID == null && super.canUse();
+            }
+        });
     }
 
     public static AttributeSupplier.Builder createAttributes() {
@@ -347,6 +416,9 @@ public class ChimeraEntity extends PathfinderMob implements GeoEntity {
     public void aiStep() {
         super.aiStep();
 
+        if (!level().isClientSide && directMeleeCooldown > 0) {
+            directMeleeCooldown--;
+        }
         // Attack animation countdown
         if (this.attackAnimationTick > 0) {
             --this.attackAnimationTick;
@@ -360,7 +432,68 @@ public class ChimeraEntity extends PathfinderMob implements GeoEntity {
                 pendingAttackTarget = null;
                 pendingAttackTick = 0;
                 if (target.isAlive() && distanceToSqr(target) < (getBbWidth() * 2.0 + target.getBbWidth() + 1.0) * (getBbWidth() * 2.0 + target.getBbWidth() + 1.0)) {
-                    super.doHurtTarget(target);
+                    if (target instanceof MarcusEntity marcus && (betrayedMaster || marcus.isStunned() || (marcus.getHealth() / marcus.getMaxHealth() < 0.10f && marcus.getPhase() != 3))) {
+                        marcus.killByTupilaq(this);
+                    } else if (masterUUID != null && !betrayedMaster && target instanceof IMagicSummon && target instanceof LivingEntity summonLiving) {
+                        // Consume Iron's Spellbooks summon and heal fully
+                        summonLiving.hurt(this.damageSources().mobAttack(this), Float.MAX_VALUE);
+                        this.setHealth(this.getMaxHealth());
+                        if (level() instanceof ServerLevel sl) {
+                            MagicManager.spawnParticles(sl, ParticleHelper.BLOOD, summonLiving.getX(), summonLiving.getY() + 0.8, summonLiving.getZ(), 35, 0.4, 0.5, 0.4, 0.15, false);
+                        }
+                    } else {
+                        super.doHurtTarget(target);
+                    }
+                }
+            }
+        }
+
+        if (!level().isClientSide && bloodTransfusionInvulnTicks > 0) {
+            bloodTransfusionInvulnTicks--;
+        }
+
+        if (!level().isClientSide && getAnimState() == STATE_NORMAL && masterUUID != null && level() instanceof ServerLevel sl) {
+            Entity master = sl.getEntity(masterUUID);
+            if (master instanceof MarcusEntity marcus && marcus.isAlive()) {
+                boolean shouldAttackMaster = (betrayedMaster && !marcus.isPhase3Frenzy())
+                        || marcus.isStunned()
+                        || (marcus.getHealth() / marcus.getMaxHealth() < 0.10f && marcus.getPhase() != 3);
+                this.entityData.set(DATA_RUSHING_MASTER, shouldAttackMaster);
+                if (shouldAttackMaster) {
+                    this.setTarget(marcus);
+                    this.getNavigation().moveTo(marcus, 2.35);
+                } else {
+                    LivingEntity curTarget = this.getTarget();
+                    if (curTarget == marcus || (curTarget instanceof Player p && (p.isCreative() || p.isSpectator()))) {
+                        this.setTarget(null);
+                        curTarget = null;
+                    }
+                    if (!betrayedMaster && (curTarget == null || !curTarget.isAlive())) {
+                        LivingEntity best = sl.getEntitiesOfClass(LivingEntity.class, this.getBoundingBox().inflate(32),
+                                        e -> e.isAlive()
+                                                && !(e instanceof MarcusEntity)
+                                                && !(e instanceof ChimeraEntity)
+                                                && (e instanceof Mob || (e instanceof Player p && !p.isCreative() && !p.isSpectator())))
+                                .stream()
+                                .min(java.util.Comparator.comparingDouble(this::distanceToSqr))
+                                .orElse(null);
+                        if (best != null) {
+                            this.setTarget(best);
+                            curTarget = best;
+                        }
+                    }
+                    if (!betrayedMaster && curTarget != null && curTarget.isAlive()) {
+                        if (this.getNavigation().isDone() || this.tickCount % 10 == 0) {
+                            this.getNavigation().moveTo(curTarget, 1.2);
+                        }
+                        double reach = this.getBbWidth() * 0.5 + curTarget.getBbWidth() * 0.5 + 1.5;
+                        if (this.pendingAttackTarget == null && this.attackAnimationTick == 0 && this.directMeleeCooldown <= 0
+                                && this.distanceToSqr(curTarget) <= reach * reach) {
+                            this.getLookControl().setLookAt(curTarget, 30.0f, 30.0f);
+                            this.doHurtTarget(curTarget);
+                            this.directMeleeCooldown = 40;
+                        }
+                    }
                 }
             }
         }
@@ -467,6 +600,7 @@ public class ChimeraEntity extends PathfinderMob implements GeoEntity {
         builder.define(DATA_ASSEMBLY, new CompoundTag());
         builder.define(DATA_ANIM_STATE, STATE_NORMAL);
         builder.define(DATA_ENTITY_SCALE, 1.5f);
+        builder.define(DATA_RUSHING_MASTER, false);
     }
 
     //  Assembly Management
@@ -604,6 +738,9 @@ public class ChimeraEntity extends PathfinderMob implements GeoEntity {
         compound.putBoolean("HasFinishedSpawn", hasFinishedSpawn);
         compound.putFloat("EntityScale", getEntityScale());
         compound.putByte("AnimState", getAnimState());
+        if (masterUUID != null) compound.putUUID("MasterUUID", masterUUID);
+        compound.putBoolean("BetrayedMaster", betrayedMaster);
+        compound.putInt("BloodTransfusionInvuln", bloodTransfusionInvulnTicks);
     }
 
     @Override
@@ -624,6 +761,9 @@ public class ChimeraEntity extends PathfinderMob implements GeoEntity {
             }
         }
         this.hasFinishedSpawn = compound.getBoolean("HasFinishedSpawn");
+        if (compound.hasUUID("MasterUUID")) this.masterUUID = compound.getUUID("MasterUUID");
+        this.betrayedMaster = compound.getBoolean("BetrayedMaster");
+        this.bloodTransfusionInvulnTicks = compound.getInt("BloodTransfusionInvuln");
         if (compound.contains("EntityScale")) {
             this.entityData.set(DATA_ENTITY_SCALE, compound.getFloat("EntityScale"));
         }
@@ -658,8 +798,112 @@ public class ChimeraEntity extends PathfinderMob implements GeoEntity {
     }
 
     @Override
+    public void travel(net.minecraft.world.phys.Vec3 travelVector) {
+        super.travel(travelVector);
+        if (masterUUID != null && this.onGround()) {
+            net.minecraft.core.BlockPos below = this.getBlockPosBelowThatAffectsMyMovement();
+            if (this.level().getBlockState(below).getFriction(this.level(), below, this) > 0.65f) {
+                net.minecraft.world.phys.Vec3 dm = this.getDeltaMovement();
+                this.setDeltaMovement(dm.x * 0.62, dm.y, dm.z * 0.62);
+            }
+        }
+    }
+
+    @Override
     public boolean isPushable() {
         // Can't be pushed while downed or in animations
         return getAnimState() == STATE_NORMAL;
+    }
+
+    public java.util.Optional<java.util.UUID> getMasterUUID() {
+        return java.util.Optional.ofNullable(masterUUID);
+    }
+
+    public void setMasterUUID(@Nullable java.util.UUID masterUUID) {
+        this.masterUUID = masterUUID;
+    }
+
+    public void setBetrayedMaster(boolean betrayedMaster) {
+        this.betrayedMaster = betrayedMaster;
+    }
+
+    public boolean hasBetrayedMaster() {
+        return betrayedMaster;
+    }
+
+    public boolean isRushingMaster() {
+        return this.entityData.get(DATA_RUSHING_MASTER);
+    }
+
+    public void setBloodTransfusionInvulnerableTicks(int ticks) {
+        this.bloodTransfusionInvulnTicks = ticks;
+    }
+
+    public void forceDowned() {
+        if (!level().isClientSide && getAnimState() != STATE_DOWNED) {
+            this.animationTick = SCATTER_ANIM_LENGTH_TICKS;
+            setAnimState(STATE_SCATTERING);
+            this.setHealth(this.getMaxHealth());
+            this.getNavigation().stop();
+            this.setTarget(null);
+        }
+    }
+
+    public static ChimeraAssembly createRandomTupilaqAssembly(RandomSource random, HolderLookup.Provider registries) {
+        ChimeraAssembly assembly = new ChimeraAssembly();
+        ChimeraPartRegistry partReg = ChimeraPartRegistry.getInstance();
+        java.util.List<ResourceLocation> candidates = new java.util.ArrayList<>();
+        BuiltInRegistries.ENTITY_TYPE.getTag(ModTags.TUPILAQ_PARTS).ifPresent(tag -> {
+            for (Holder<EntityType<?>> holder : tag) {
+                ResourceLocation id = BuiltInRegistries.ENTITY_TYPE.getKey(holder.value());
+                if (partReg != null && partReg.getDefinition(id).isPresent()) {
+                    candidates.add(id);
+                }
+            }
+        });
+        if (candidates.isEmpty() && partReg != null) {
+            candidates.addAll(partReg.getRegisteredEntities());
+        }
+        if (candidates.isEmpty()) {
+            ResourceLocation fallback = ResourceLocation.fromNamespaceAndPath("minecraft", "skeleton");
+            for (ChimeraSlot slot : ChimeraSlot.values()) assembly.setSlot(slot, fallback);
+            return assembly;
+        }
+        for (ChimeraSlot slot : ChimeraSlot.values()) {
+            java.util.List<ResourceLocation> valid = new java.util.ArrayList<>();
+            for (ResourceLocation id : candidates) {
+                if (partReg.getDefinition(id).map(def -> def.hasSlot(slot)).orElse(false)) {
+                    valid.add(id);
+                }
+            }
+            ResourceLocation chosen = valid.isEmpty()
+                    ? candidates.get(random.nextInt(candidates.size()))
+                    : valid.get(random.nextInt(valid.size()));
+            assembly.setSlot(slot, chosen);
+        }
+        return assembly;
+    }
+
+    public static ChimeraAssembly createMixedAssemblyFromPool(java.util.List<ResourceLocation> distinctEntities, RandomSource random) {
+        ChimeraAssembly assembly = new ChimeraAssembly();
+        ChimeraPartRegistry partReg = ChimeraPartRegistry.getInstance();
+        java.util.List<ResourceLocation> shuffled = new java.util.ArrayList<>(distinctEntities);
+        java.util.Collections.shuffle(shuffled, new java.util.Random(random.nextLong()));
+        ChimeraSlot[] slots = ChimeraSlot.values();
+        for (int i = 0; i < slots.length; i++) {
+            ChimeraSlot slot = slots[i];
+            // Round-robin through distinct entities so no single entity dominates the mixed Tupilaq
+            ResourceLocation chosen = shuffled.get(i % shuffled.size());
+            if (partReg != null && !partReg.getDefinition(chosen).map(d -> d.hasSlot(slot)).orElse(false)) {
+                for (ResourceLocation candidate : shuffled) {
+                    if (partReg.getDefinition(candidate).map(d -> d.hasSlot(slot)).orElse(false)) {
+                        chosen = candidate;
+                        break;
+                    }
+                }
+            }
+            assembly.setSlot(slot, chosen);
+        }
+        return assembly;
     }
 }

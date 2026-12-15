@@ -16,6 +16,9 @@ import net.alshanex.magic_realms.entity.humans.exclusive.lilac.LilacEntityRender
 import net.alshanex.magic_realms.entity.flying_arrow.FloatingArrowEntityRenderer;
 import net.alshanex.magic_realms.entity.humans.HostileRandomHumanEntityRenderer;
 import net.alshanex.magic_realms.entity.slime.MagicSlimeEntityRenderer;
+import net.alshanex.magic_realms.entity.marcus.MarcusRenderer;
+import net.alshanex.magic_realms.entity.spells.BloodIceBlockRenderer;
+import net.alshanex.magic_realms.entity.spells.BloodIceSpikeRenderer;
 import net.alshanex.magic_realms.entity.tavernkeep.TavernKeeperEntityRenderer;
 import net.alshanex.magic_realms.entity.tim.TimEntityRenderer;
 import net.alshanex.magic_realms.registry.MRBlockEntities;
@@ -56,6 +59,9 @@ public class ClientSetup {
         event.registerEntityRenderer(MREntityRegistry.WIZARD_ENDERMAN.get(), WizardEndermanRenderer::new);
         event.registerEntityRenderer(MREntityRegistry.CHIMERA_ENTITY.get(), ChimeraGeoRenderer::new);
         event.registerEntityRenderer(MREntityRegistry.HOMING_ICE_SPIKE_RUNNER.get(), NoopRenderer::new);
+        event.registerEntityRenderer(MREntityRegistry.BLOOD_ICE_SPIKE.get(), BloodIceSpikeRenderer::new);
+        event.registerEntityRenderer(MREntityRegistry.BLOOD_ICE_BLOCK.get(), BloodIceBlockRenderer::new);
+        event.registerEntityRenderer(MREntityRegistry.MARCUS.get(), MarcusRenderer::new);
 
         event.registerEntityRenderer(MREntityRegistry.SEAT.get(), NoopRenderer::new);
 

@@ -1,0 +1,73 @@
+﻿{
+    "entity":  "irons_spellbooks:catacombs_zombie",
+    "parts":  {
+                  "head":  {
+                               "offset":  [
+                                              0,
+                                              0,
+                                              0
+                                          ],
+                               "scale":  1,
+                               "bones":  [
+                                             "head"
+                                         ]
+                           },
+                  "torso":  {
+                                "offset":  [
+                                               0,
+                                               0,
+                                               0
+                                           ],
+                                "scale":  1,
+                                "bones":  [
+                                              "body"
+                                          ]
+                            },
+                  "left_arm":  {
+                                   "offset":  [
+                                                  0,
+                                                  0,
+                                                  0
+                                              ],
+                                   "scale":  1,
+                                   "bones":  [
+                                                 "left_arm"
+                                             ]
+                               },
+                  "right_arm":  {
+                                    "offset":  [
+                                                   0,
+                                                   0,
+                                                   0
+                                               ],
+                                    "scale":  1,
+                                    "bones":  [
+                                                  "right_arm"
+                                              ]
+                                },
+                  "left_leg":  {
+                                   "offset":  [
+                                                  0,
+                                                  0,
+                                                  0
+                                              ],
+                                   "scale":  1,
+                                   "bones":  [
+                                                 "left_leg"
+                                             ]
+                               },
+                  "right_leg":  {
+                                    "offset":  [
+                                                   0,
+                                                   0,
+                                                   0
+                                               ],
+                                    "scale":  1,
+                                    "bones":  [
+                                                  "right_leg"
+                                              ]
+                                }
+              },
+    "texture":  "minecraft:textures/entity/zombie/zombie.png",
+    "model_layer":  "minecraft:zombie"
+}

@@ -39,6 +39,7 @@ public class HomingIceSpikeRunnerEntity extends Entity {
     private int spikeSpawnInterval = 3;    // spawn a spike every N ticks
     private Vec3 currentDirection = Vec3.ZERO;
     private boolean hasInitializedDirection = false;
+    private boolean bloody = false;
 
     // Spike size config
 
@@ -95,6 +96,10 @@ public class HomingIceSpikeRunnerEntity extends Entity {
 
     public void setMaxSpikes(int maxSpikes) {
         this.maxSpikes = maxSpikes;
+    }
+
+    public void setBloody(boolean bloody) {
+        this.bloody = bloody;
     }
 
     public void setSpeed(float speed) {
@@ -190,7 +195,7 @@ public class HomingIceSpikeRunnerEntity extends Entity {
             return; // no solid ground — skip this spike
         }
 
-        IceSpikeEntity spike = new IceSpikeEntity(level(), caster);
+        IceSpikeEntity spike = bloody ? new BloodIceSpikeEntity(level(), caster) : new IceSpikeEntity(level(), caster);
         // Scale interpolates from small to large as more spikes are spawned
         float scale;
         if (isFinal) {
@@ -268,6 +273,7 @@ public class HomingIceSpikeRunnerEntity extends Entity {
     private static final String TAG_SPAWN_INTERVAL = "SpikeSpawnInterval";
     private static final String TAG_DIRECTION_X = "DirX";
     private static final String TAG_DIRECTION_Z = "DirZ";
+    private static final String TAG_BLOODY = "Bloody";
 
     @Override
     protected void readAdditionalSaveData(CompoundTag tag) {
@@ -281,6 +287,7 @@ public class HomingIceSpikeRunnerEntity extends Entity {
         this.ticksAlive = tag.getInt(TAG_TICKS_ALIVE);
         this.spikesSpawned = tag.getInt(TAG_SPIKES_SPAWNED);
         this.spikeSpawnInterval = tag.getInt(TAG_SPAWN_INTERVAL);
+        this.bloody = tag.getBoolean(TAG_BLOODY);
 
         if (tag.contains(TAG_DIRECTION_X)) {
             this.currentDirection = new Vec3(tag.getDouble(TAG_DIRECTION_X), 0, tag.getDouble(TAG_DIRECTION_Z));
@@ -300,6 +307,7 @@ public class HomingIceSpikeRunnerEntity extends Entity {
         tag.putInt(TAG_TICKS_ALIVE, ticksAlive);
         tag.putInt(TAG_SPIKES_SPAWNED, spikesSpawned);
         tag.putInt(TAG_SPAWN_INTERVAL, spikeSpawnInterval);
+        tag.putBoolean(TAG_BLOODY, bloody);
 
         if (hasInitializedDirection) {
             tag.putDouble(TAG_DIRECTION_X, currentDirection.x);

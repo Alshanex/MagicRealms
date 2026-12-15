@@ -327,6 +327,8 @@ public class LostPagesBookScreen extends Screen {
         int previewBottom = (this.height / 2) + (previewSize / 2);
 
         if (entityInstance != null) {
+            entityInstance.tickCount = (int) (net.minecraft.Util.getMillis() / 50L);
+            entityInstance.walkAnimation.setSpeed(0.0f);
             int entityScale = getEntityRenderScale(entityInstance) * 2;
             graphics.enableScissor(previewLeft, previewTop, previewRight, previewBottom);
             try {

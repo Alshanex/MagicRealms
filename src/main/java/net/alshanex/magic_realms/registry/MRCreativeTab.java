@@ -48,6 +48,12 @@ public class MRCreativeTab {
                 entries.accept(MRItems.ICE_TOMB.get());
                 entries.accept(MRItems.ICE_TOMB_WITH_HAT.get());
                 entries.accept(MRItems.RED_ICE.get());
+                entries.accept(MRItems.MARCUS_DRUM.get());
+                entries.accept(MRItems.ILISIITSOQ_HELMET.get());
+                entries.accept(MRItems.ILISIITSOQ_CHESTPLATE.get());
+                entries.accept(MRItems.ILISIITSOQ_LEGGINGS.get());
+                entries.accept(MRItems.ILISIITSOQ_BOOTS.get());
+                entries.accept(MRItems.DEN_KEY.get());
             })
             .withTabsBefore(CreativeTabRegistry.EQUIPMENT_TAB.getId())
             .build());

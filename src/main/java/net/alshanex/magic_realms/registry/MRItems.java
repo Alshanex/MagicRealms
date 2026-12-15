@@ -200,4 +200,22 @@ public class MRItems {
 
     public static final Supplier<Item> RED_ICE = ITEMS.register("red_ice", () ->
             new BlockItem(MRBlocks.RED_ICE.get(), new Item.Properties()));
+
+    public static final DeferredHolder<Item, MarcusDrumItem> MARCUS_DRUM =
+            ITEMS.register("marcus_drum", MarcusDrumItem::new);
+
+    public static final DeferredHolder<Item, IlisiitsoqArmorItem> ILISIITSOQ_HELMET =
+            ITEMS.register("ilisiitsoq_helmet", () -> new IlisiitsoqArmorItem(ArmorItem.Type.HELMET));
+
+    public static final DeferredHolder<Item, IlisiitsoqArmorItem> ILISIITSOQ_CHESTPLATE =
+            ITEMS.register("ilisiitsoq_chestplate", () -> new IlisiitsoqArmorItem(ArmorItem.Type.CHESTPLATE));
+
+    public static final DeferredHolder<Item, IlisiitsoqArmorItem> ILISIITSOQ_LEGGINGS =
+            ITEMS.register("ilisiitsoq_leggings", () -> new IlisiitsoqArmorItem(ArmorItem.Type.LEGGINGS));
+
+    public static final DeferredHolder<Item, IlisiitsoqArmorItem> ILISIITSOQ_BOOTS =
+            ITEMS.register("ilisiitsoq_boots", () -> new IlisiitsoqArmorItem(ArmorItem.Type.BOOTS));
+
+    public static final DeferredHolder<Item, Item> DEN_KEY =
+            ITEMS.register("den_key", () -> new Item(new Item.Properties().stacksTo(1).rarity(Rarity.RARE)));
 }

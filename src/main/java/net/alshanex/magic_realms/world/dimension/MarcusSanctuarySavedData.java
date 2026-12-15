@@ -7,7 +7,7 @@ import net.minecraft.world.level.saveddata.SavedData;
 
 public class MarcusSanctuarySavedData extends SavedData {
     private static final String DATA_NAME = "magic_realms_marcus_sanctuary";
-    public static final int CURRENT_LAYOUT_VERSION = 6;
+    public static final int CURRENT_LAYOUT_VERSION = 11;
 
     private boolean initialized = false;
     private boolean dirty = false;

@@ -25,6 +25,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.phys.shapes.CollisionContext;
@@ -41,6 +42,8 @@ public class IceTombBlock extends BaseEntityBlock {
 
     public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
     public static final EnumProperty<BedPart> PART = BlockStateProperties.BED_PART;
+    public static final BooleanProperty HAS_FLOWER = BooleanProperty.create("has_flower");
+    public static final BooleanProperty LILA_FLOWER = BooleanProperty.create("lila_flower");
 
     private final boolean withHat;
 
@@ -49,7 +52,20 @@ public class IceTombBlock extends BaseEntityBlock {
         this.withHat = withHat;
         this.registerDefaultState(this.stateDefinition.any()
                 .setValue(FACING, Direction.NORTH)
-                .setValue(PART, BedPart.FOOT));
+                .setValue(PART, BedPart.FOOT)
+                .setValue(HAS_FLOWER, false)
+                .setValue(LILA_FLOWER, false));
+    }
+
+    public boolean isWithHat() {
+        return withHat;
+    }
+
+    public static BlockPos resolveFootPos(BlockPos pos, BlockState state) {
+        if (state.hasProperty(PART) && state.getValue(PART) == BedPart.HEAD) {
+            return pos.relative(getNeighbourDirection(BedPart.HEAD, state.getValue(FACING)));
+        }
+        return pos;
     }
 
     @Override
@@ -69,7 +85,7 @@ public class IceTombBlock extends BaseEntityBlock {
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(FACING, PART);
+        builder.add(FACING, PART, HAS_FLOWER, LILA_FLOWER);
     }
 
     private static Direction getNeighbourDirection(BedPart part, Direction facing) {

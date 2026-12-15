@@ -1,0 +1,16 @@
+{
+  "speaker": {
+    "translate": "story.magic_realms.marcus_thorpan.chapter_6.title"
+  },
+  "pages": [
+    {
+      "translate": "story.magic_realms.marcus_thorpan.chapter_6.page_0.text"
+    },
+    {
+      "translate": "story.magic_realms.marcus_thorpan.chapter_6.page_1.text"
+    },
+    {
+      "translate": "story.magic_realms.marcus_thorpan.chapter_6.page_2.text"
+    }
+  ]
+}

@@ -70,7 +70,7 @@ public class ChimeraAssemblyScreen extends Screen {
 
     // State
     private final ItemStack catalystStack;
-    private final boolean isMainHand;
+    private final int slotType;
     private final ChimeraAssembly assembly;
     private ChimeraSlot selectedSlot = ChimeraSlot.HEAD;
     private String customName = "";
@@ -97,10 +97,10 @@ public class ChimeraAssemblyScreen extends Screen {
     private boolean isDraggingPreview = false;
     private double lastDragX = 0;
 
-    public ChimeraAssemblyScreen(ItemStack catalystStack, boolean isMainHand, @Nullable ChimeraBlueprint existing) {
+    public ChimeraAssemblyScreen(ItemStack catalystStack, int slotType, @Nullable ChimeraBlueprint existing) {
         super(Component.translatable("screen.chimera.assembly"));
         this.catalystStack = catalystStack;
-        this.isMainHand = isMainHand;
+        this.slotType = slotType;
 
         if (existing != null && existing.assembly().isPresent()) {
             this.assembly = existing.assembly().get();
@@ -244,11 +244,15 @@ public class ChimeraAssemblyScreen extends Screen {
 
     private void refreshAvailableMobs() {
         ChimeraPartRegistry registry = ChimeraPartRegistry.getInstance();
-        if (registry == null) {
+        Minecraft mc = Minecraft.getInstance();
+        if (registry == null || mc.player == null) {
             availableMobs = Collections.emptyList();
             return;
         }
-        availableMobs = registry.getEntitiesWithSlot(selectedSlot);
+        var unlocked = mc.player.getData(net.alshanex.magic_realms.registry.MRDataAttachments.UNLOCKED_CHIMERA_PARTS);
+        availableMobs = registry.getEntitiesWithSlot(selectedSlot).stream()
+                .filter(def -> unlocked.hasEntity(def.entity()))
+                .toList();
     }
 
     private void onMobSelected(ResourceLocation entityId) {
@@ -307,7 +311,7 @@ public class ChimeraAssemblyScreen extends Screen {
     private void onSave() {
         if (!assembly.isComplete()) return;
 
-        PacketDistributor.sendToServer(new SaveBlueprintPayload(isMainHand, assembly.toNbt(), customName));
+        PacketDistributor.sendToServer(new SaveBlueprintPayload(slotType, assembly.toNbt(), customName));
         onClose();
     }
 
@@ -541,9 +545,9 @@ public class ChimeraAssemblyScreen extends Screen {
                 GUI_WIDTH - RIGHT_PANEL_X - 4, GUI_HEIGHT - BOTTOM_BTN_Y_OFFSET - 7, 0xFF555555);
 
         if (availableMobs.isEmpty()) {
-            graphics.drawCenteredString(this.font,
-                    Component.literal("No entities available").withStyle(ChatFormatting.DARK_GRAY),
-                    listX + listWidth / 2, listY + listHeight / 2 - 4, 0x888888);
+            graphics.drawWordWrap(this.font,
+                    Component.translatable("screen.magic_realms.assembly.no_unlocked_parts").withStyle(ChatFormatting.GRAY),
+                    listX + 6, listY + listHeight / 2 - 12, listWidth - 12, 0xAAAAAA);
             return;
         }
 

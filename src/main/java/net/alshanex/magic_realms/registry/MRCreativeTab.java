@@ -39,7 +39,6 @@ public class MRCreativeTab {
                 entries.accept(MRItems.TAVERNKEEPER_SPAWN_EGG.get());
                 entries.accept(MRItems.ZOMBIE_MAGE_SPAWN_EGG.get());
                 entries.accept(MRItems.MERCENARY_HORN.get());
-                entries.accept(MRItems.CHIMERA_CATALYST.get());
                 entries.accept(MRItems.LOST_PAGES_BOOK.get());
                 entries.accept(MRItems.LOST_PAGE.get());
                 entries.accept(MRItems.ANCIENT_TABLET.get());
@@ -54,6 +53,7 @@ public class MRCreativeTab {
                 entries.accept(MRItems.ILISIITSOQ_LEGGINGS.get());
                 entries.accept(MRItems.ILISIITSOQ_BOOTS.get());
                 entries.accept(MRItems.DEN_KEY.get());
+                entries.accept(MRItems.MARCUS_SPELLBOOK.get());
             })
             .withTabsBefore(CreativeTabRegistry.EQUIPMENT_TAB.getId())
             .build());

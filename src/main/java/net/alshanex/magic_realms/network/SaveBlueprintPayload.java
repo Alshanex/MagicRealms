@@ -10,14 +10,14 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
-public record SaveBlueprintPayload(boolean isMainHand, CompoundTag assemblyData, String customName) implements CustomPacketPayload {
+public record SaveBlueprintPayload(int slotType, CompoundTag assemblyData, String customName) implements CustomPacketPayload {
 
     public static final Type<SaveBlueprintPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "save_blueprint"));
 
     public static final StreamCodec<ByteBuf, SaveBlueprintPayload> STREAM_CODEC =
             StreamCodec.composite(
-                    ByteBufCodecs.BOOL, SaveBlueprintPayload::isMainHand,
+                    ByteBufCodecs.VAR_INT, SaveBlueprintPayload::slotType,
                     ByteBufCodecs.COMPOUND_TAG, SaveBlueprintPayload::assemblyData,
                     ByteBufCodecs.STRING_UTF8, SaveBlueprintPayload::customName,
                     SaveBlueprintPayload::new
@@ -30,7 +30,7 @@ public record SaveBlueprintPayload(boolean isMainHand, CompoundTag assemblyData,
 
     public static void handle(SaveBlueprintPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
-            MRUtils.handleAssemblyBlueprintPacket(context.player(), payload.isMainHand(), payload.assemblyData(), payload.customName());
+            MRUtils.handleAssemblyBlueprintPacket(context.player(), payload.slotType(), payload.assemblyData(), payload.customName());
         });
     }
 }

@@ -83,6 +83,13 @@ public class MRDataAttachments {
                     .sync(PlayerLoreProgress.STREAM_CODEC)
                     .build());
 
+    public static final Supplier<AttachmentType<UnlockedChimeraParts>> UNLOCKED_CHIMERA_PARTS =
+            ATTACHMENT_TYPES.register("unlocked_chimera_parts", () -> AttachmentType.builder(() -> UnlockedChimeraParts.EMPTY)
+                    .serialize(UnlockedChimeraParts.CODEC)
+                    .copyOnDeath()
+                    .sync(UnlockedChimeraParts.STREAM_CODEC)
+                    .build());
+
     public static void register(IEventBus eventBus) {
         ATTACHMENT_TYPES.register(eventBus);
     }

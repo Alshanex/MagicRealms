@@ -32,4 +32,5 @@ public class MRSpellRegistry {
     public static final Supplier<AbstractSpell> AWAKENING = registerSpell(new AwakeningSpell());
     public static final Supplier<AbstractSpell> BLOOD_WAVE = registerSpell(new BloodWaveSpell());
     public static final Supplier<AbstractSpell> BLOOD_SAMPLE = registerSpell(new BloodSampleSpell());
+    public static final Supplier<AbstractSpell> SUMMON_CHIMERA = registerSpell(new SummonChimeraSpell());
 }

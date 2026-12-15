@@ -1,10 +1,12 @@
 package net.alshanex.magic_realms.registry;
 
+import com.mojang.serialization.Codec;
 import net.alshanex.magic_realms.MagicRealms;
 import net.alshanex.magic_realms.data.ChimeraBlueprint;
 import net.alshanex.magic_realms.data.PageIdentifier;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredHolder;
@@ -34,6 +36,22 @@ public class MRDataComponentRegistry {
                     DataComponentType.<ResourceLocation>builder()
                             .persistent(ResourceLocation.CODEC)
                             .networkSynchronized(ResourceLocation.STREAM_CODEC)
+                            .build()
+            );
+
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Boolean>> MARCUS_TOMB_FLOWER =
+            DATA_COMPONENTS.register("marcus_tomb_flower", () ->
+                    DataComponentType.<Boolean>builder()
+                            .persistent(Codec.BOOL)
+                            .networkSynchronized(ByteBufCodecs.BOOL)
+                            .build()
+            );
+
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Boolean>> ALTAR_STORY_BOOK =
+            DATA_COMPONENTS.register("altar_story_book", () ->
+                    DataComponentType.<Boolean>builder()
+                            .persistent(Codec.BOOL)
+                            .networkSynchronized(ByteBufCodecs.BOOL)
                             .build()
             );
 

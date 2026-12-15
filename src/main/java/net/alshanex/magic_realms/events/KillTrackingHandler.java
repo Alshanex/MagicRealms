@@ -1,16 +1,27 @@
 package net.alshanex.magic_realms.events;
 
+import io.redspace.ironsspellbooks.api.util.Utils;
 import io.redspace.ironsspellbooks.entity.spells.devour_jaw.DevourJaw;
 import net.alshanex.magic_realms.MagicRealms;
+import net.alshanex.magic_realms.data.UnlockedChimeraParts;
 import net.alshanex.magic_realms.entity.humans.AbstractMercenaryEntity;
 import net.alshanex.magic_realms.entity.humans.MercenaryBowFakePlayer;
 import net.alshanex.magic_realms.entity.slime.MagicSlimeEntity;
 import net.alshanex.magic_realms.entity.tavernkeep.TavernKeeperEntity;
+import net.alshanex.magic_realms.item.MarcusSpellbookItem;
+import net.alshanex.magic_realms.registry.ChimeraPartRegistry;
+import net.alshanex.magic_realms.registry.MRDataAttachments;
 import net.alshanex.magic_realms.registry.MREntityRegistry;
 import net.alshanex.magic_realms.registry.MRItems;
 import net.alshanex.magic_realms.util.ModTags;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.Entity;
@@ -192,5 +203,35 @@ public class KillTrackingHandler {
 
         // Play knockback sound
         entity.playSound(SoundEvents.PLAYER_HURT, 0.8F, 1.2F);
+    }
+
+    @SubscribeEvent
+    public static void onEntityKilledWithSpellbook(LivingDeathEvent event) {
+        if (event.getEntity().level().isClientSide) return;
+        if (!(event.getSource().getEntity() instanceof ServerPlayer player)) return;
+
+        ItemStack spellbook = Utils.getPlayerSpellbookStack(player);
+        boolean hasSpellbook = (spellbook != null && spellbook.getItem() instanceof MarcusSpellbookItem)
+                || player.getMainHandItem().getItem() instanceof MarcusSpellbookItem
+                || player.getOffhandItem().getItem() instanceof MarcusSpellbookItem;
+        if (!hasSpellbook) return;
+
+        ChimeraPartRegistry registry = ChimeraPartRegistry.getInstance();
+        if (registry == null) return;
+
+        ResourceLocation entityId = BuiltInRegistries.ENTITY_TYPE.getKey(event.getEntity().getType());
+        if (!registry.hasDefinition(entityId)) return;
+
+        UnlockedChimeraParts unlocked = player.getData(MRDataAttachments.UNLOCKED_CHIMERA_PARTS);
+        if (!unlocked.hasEntity(entityId)) {
+            player.setData(MRDataAttachments.UNLOCKED_CHIMERA_PARTS, unlocked.withEntity(entityId));
+            player.displayClientMessage(
+                    Component.translatable("message.magic_realms.chimera_part_unlocked",
+                            event.getEntity().getType().getDescription()).withStyle(ChatFormatting.AQUA),
+                    true
+            );
+            player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
+                    SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.8f, 1.3f);
+        }
     }
 }

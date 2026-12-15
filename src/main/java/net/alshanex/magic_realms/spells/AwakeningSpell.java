@@ -68,7 +68,7 @@ public class AwakeningSpell extends AbstractSpell {
                     if (!c.isDowned()) return false;
                     if (c.getMasterUUID().isPresent() && level instanceof net.minecraft.server.level.ServerLevel sl) {
                         var master = sl.getEntity(c.getMasterUUID().get());
-                        if (master instanceof net.alshanex.magic_realms.entity.marcus.MarcusEntity marcus && marcus.getPhase() == 3) {
+                        if (master instanceof net.alshanex.magic_realms.entity.marcus.MarcusEntity marcus && marcus.isPhase3OrTransitioningTo3()) {
                             return false;
                         }
                     }

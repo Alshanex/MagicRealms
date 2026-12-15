@@ -1,5 +1,9 @@
 package net.alshanex.magic_realms.registry;
 
+import io.redspace.ironsspellbooks.api.registry.AttributeRegistry;
+import io.redspace.ironsspellbooks.api.registry.SpellDataRegistryHolder;
+import io.redspace.ironsspellbooks.item.UniqueSpellBook;
+import io.redspace.ironsspellbooks.item.weapons.AttributeContainer;
 import net.alshanex.magic_realms.MagicRealms;
 import net.alshanex.magic_realms.item.*;
 import net.alshanex.magic_realms.item.GeoDecorBlockItem;
@@ -9,6 +13,7 @@ import net.alshanex.magic_realms.item.lore.LostPagesBookItem;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.item.*;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.common.DeferredSpawnEggItem;
@@ -218,4 +223,7 @@ public class MRItems {
 
     public static final DeferredHolder<Item, Item> DEN_KEY =
             ITEMS.register("den_key", () -> new Item(new Item.Properties().stacksTo(1).rarity(Rarity.RARE)));
+
+    public static final DeferredHolder<Item, Item> MARCUS_SPELLBOOK =
+            ITEMS.register("marcus_spellbook", MarcusSpellbookItem::new);
 }

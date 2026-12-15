@@ -787,26 +787,38 @@ public class MRUtils {
         FloatingArrowItem.setModeForPlayer(serverPlayer, mode);
     }
 
-    public static void handleAssemblyBlueprintPacket(Player player, boolean isMainHand, CompoundTag assemblyData, String customName) {
+    public static void handleAssemblyBlueprintPacket(Player player, int slotType, CompoundTag assemblyData, String customName) {
         if (!(player instanceof ServerPlayer serverPlayer)) return;
 
-        InteractionHand hand = isMainHand ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND;
-        ItemStack stack = serverPlayer.getItemInHand(hand);
+        ItemStack stack = switch (slotType) {
+            case 0 -> serverPlayer.getItemInHand(InteractionHand.MAIN_HAND);
+            case 1 -> serverPlayer.getItemInHand(InteractionHand.OFF_HAND);
+            case 2 -> io.redspace.ironsspellbooks.api.util.Utils.getPlayerSpellbookStack(serverPlayer);
+            default -> ItemStack.EMPTY;
+        };
 
-        if (!(stack.getItem() instanceof ChimeraCatalystItem)) return;
+        if (stack == null || !(stack.getItem() instanceof net.alshanex.magic_realms.item.MarcusSpellbookItem)) return;
 
         try {
             ChimeraAssembly assembly = ChimeraAssembly.fromNbt(assemblyData);
 
             if (!assembly.isComplete()) return;
 
-            // Validate all slot assignments against the part registry
+            // Validate all slot assignments against the part registry and player's unlocked parts
             ChimeraPartRegistry registry = ChimeraPartRegistry.getInstance();
             if (registry == null) return;
+            var unlocked = serverPlayer.getData(MRDataAttachments.UNLOCKED_CHIMERA_PARTS);
 
             for (Map.Entry<ChimeraSlot, ResourceLocation> entry : assembly.getAllAssignments().entrySet()) {
                 ResourceLocation entityId = entry.getValue();
                 ChimeraSlot slot = entry.getKey();
+
+                if (!unlocked.hasEntity(entityId)) {
+                    MagicRealms.LOGGER.warn(
+                            "Player {} tried to assign locked entity {} to slot {}",
+                            player.getName().getString(), entityId, slot.getSerializedName());
+                    return;
+                }
 
                 // Reject if entity is not registered in chimera parts
                 if (!registry.hasDefinition(entityId)) {

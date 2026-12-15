@@ -20,9 +20,9 @@
   "entity.magic_realms.summoned_chuchu": "Summoned Chuchu",
   "entity.magic_realms.tavernkeep.name": "Tavernkeeper",
   "entity.magic_realms.floating_arrow": "Yaka Arrow",
-  "entity.magic_realms.chimera": "Chimera",
+  "entity.magic_realms.chimera": "Tupilaq",
 
-  "screen.magic_realms.assembly.title": "Chimera Assembly",
+  "screen.magic_realms.assembly.title": "Tupilaq Assembly",
   "screen.magic_realms.assembly.save": "Save",
   "screen.magic_realms.assembly.slot_assigned": "Assigned: %s",
   "screen.magic_realms.assembly.slot_empty": "Empty - click to select",
@@ -119,7 +119,7 @@
   "lore.magic_realms.order_3.title": "Log III: The Arsenal and the Plea",
   "lore.magic_realms.order_3.unlock": "You stand at the edge of our legacy. I am Vaelin, the Order's chief weaponsmith. Here in these sunless depths, we spent generations doing one thing: weaponizing mana. We forged magics designed not for men, but to rival the Gods themselves. We dedicated our entire lives to creating an arsenal against an enemy whose methods we could not even comprehend. We built it because we knew a day of reckoning would come, and a champion would be needed. But even if you reach this city, you are not inherently worthy of our life's work. I have hidden these powers in secret, guarded by trials that ensure our successor will not become the birth of a new nightmare. Find these sanctuaries. Pass our tests. Prove that you can be humanity's salvation.",
 
-  "key.magic_realms.open_assembly": "Open Chimera Assembly",
+  "key.magic_realms.open_assembly": "Open Tupilaq Assembly",
   "key.categories.magic_realms": "Magic Realms",
   "key.magic_realms.keys": "Magic Realms",
 
@@ -150,11 +150,11 @@
   "item.magic_realms.bandit_spawn_egg": "Bandit Spawn Egg",
   "item.magic_realms.zombie_mage_spawn_egg": "Tim Spawn Egg",
   "item.magic_realms.magic_slime_spawn_egg": "Chuchu Spawn Egg",
-  "item.magic_realms.chimera_catalyst": "Chimera Catalyst",
+  "item.magic_realms.chimera_catalyst": "Tupilaq Catalyst",
   "item.magic_realms.ancient_tablet": "Stone Tablet",
   "item.magic_realms.resonance_crystal": "Resonance Crystal",
-  "item.magic_realms.catalyst.no_blueprint": "No chimera blueprint configured! Press [%s] to open the assembly screen.",
-  "item.magic_realms.catalyst.spawned": "Chimera spawned!",
+  "item.magic_realms.catalyst.no_blueprint": "No Tupilaq blueprint configured! Press [%s] to open the assembly screen.",
+  "item.magic_realms.catalyst.spawned": "Tupilaq spawned!",
   "item.magic_realms.catalyst.tooltip.configured": "Blueprint configured",
   "item.magic_realms.catalyst.tooltip.empty": "No blueprint configured",
   "item.magic_realms.catalyst.tooltip.keybind_hint": "Press [%s] to configure",
@@ -686,6 +686,8 @@
   "spell.magic_realms.blood_wave.guide": "Releases a violent wave of blood that damages and hurls back nearby enemies.",
   "spell.magic_realms.blood_sample": "Blood Sample",
   "spell.magic_realms.blood_sample.guide": "Siphons blood from a target, stealing one of their beneficial effects.",
+  "spell.magic_realms.summon_chimera": "Summon Tupilaq",
+  "spell.magic_realms.summon_chimera.guide": "Manifests the custom Tupilaq configured in the Codex of Frozen Blood to fight at your side.",
 
   "murmur.magic_realms.marcus.phase_1_intro": "I knew you would return to the altar! Soulless abomination... I will drown you in the blood you spilled!",
   "murmur.magic_realms.marcus.phase_2_intro": "My frost alone is not enough... it failed my people, and it fails me now! Witness why they branded me an Ilisiitsoq! Rise, my sentinels!",
@@ -694,5 +696,15 @@
   "murmur.magic_realms.marcus.defeat_1": "All this sacrifice... for nothing. My fury blinded me... you are not the monster I awaited.",
   "murmur.magic_realms.marcus.defeat_2": "My fate was sealed the moment I embraced that cursed mark. Stranger... heed my dying words.",
   "murmur.magic_realms.marcus.defeat_3": "Flee from the symbol, and cast away the Necronomicon. Death is no one's servant... it always claims the master.",
-  "murmur.magic_realms.marcus.defeat_4": "A final plea to a fading soul... please honor my fallen comrades. Their tombs lie beyond the throne. I spent so long hunting... I forgot how to mourn…"
+  "murmur.magic_realms.marcus.defeat_4": "A final plea to a fading soul... please honor my fallen comrades. Their tombs lie beyond the throne. I spent so long hunting... I forgot how to mourn…",
+
+  "item.magic_realms.marcus_tomb_flower": "Frostbitten Blue Orchid",
+  "item.magic_realms.marcus_tomb_flower.lore": "A delicate orchid carried by Marcus, meant for the frozen graves.",
+  "item.magic_realms.marcus_spellbook": "Codex of Frozen Blood",
+  "message.magic_realms.tomb_needs_marcus_flower": "The frozen grave awaits one of Marcus's flowers.",
+  "message.magic_realms.chimera_part_unlocked": "Unlocked Tupilaq parts for: %s",
+  "screen.magic_realms.assembly.no_unlocked_parts": "No parts unlocked yet. Defeat creatures with the Codex of Frozen Blood equipped.",
+  "boss.magic_realms.marcus.damage_reduction": "Damage Reduction: %s%%",
+  "boss.magic_realms.marcus.invulnerable": "Invulnerable",
+  "message.magic_realms.altar_marcus_book_only": "Only the Codex of Frozen Blood may rest upon this altar."
 }

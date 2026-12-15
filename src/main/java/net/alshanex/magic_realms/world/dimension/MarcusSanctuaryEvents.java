@@ -5,16 +5,25 @@ import io.redspace.ironsspellbooks.api.events.SpellOnCastEvent;
 import io.redspace.ironsspellbooks.api.registry.SchoolRegistry;
 import io.redspace.ironsspellbooks.capabilities.magic.MagicManager;
 import io.redspace.ironsspellbooks.entity.mobs.frozen_humanoid.FrozenHumanoid;
+import io.redspace.ironsspellbooks.item.SpellBook;
 import io.redspace.ironsspellbooks.registries.BlockRegistry;
 import io.redspace.ironsspellbooks.util.ParticleHelper;
 import net.alshanex.magic_realms.MagicRealms;
+import net.alshanex.magic_realms.block.GeoDecorBlockEntity;
+import net.alshanex.magic_realms.block.IcePedestalBlock;
+import net.alshanex.magic_realms.block.IceTombBlock;
 import net.alshanex.magic_realms.entity.chimera.ChimeraEntity;
 import net.alshanex.magic_realms.entity.marcus.MarcusEntity;
 import net.alshanex.magic_realms.entity.tim.TimEntity;
+import net.alshanex.magic_realms.item.MarcusSpellbookItem;
+import net.alshanex.magic_realms.registry.MRDataComponentRegistry;
 import net.alshanex.magic_realms.registry.MRItems;
+import net.alshanex.magic_realms.story.BossStory;
+import net.alshanex.magic_realms.story.ChapterUnlocker;
 import net.alshanex.magic_realms.util.ModTags;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
@@ -27,15 +36,21 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.Container;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.ambient.Bat;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.LecternMenu;
+import net.minecraft.world.inventory.SimpleContainerData;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.TrapDoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -66,6 +81,11 @@ import java.util.concurrent.ConcurrentHashMap;
 public class MarcusSanctuaryEvents {
 
     private static final String RETURN_TAG = "MarcusSanctuaryReturn";
+    public static final ResourceLocation MARCUS_TOMBS_NOTE_DIALOGUE =
+            ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "marcus_tombs_note");
+    private static final ResourceLocation MARCUS_STORY_ID =
+            ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "marcus_thorpan");
+    private static final int SUBSTORY_2_CHAPTER = 6;
 
     private record SavedInventory(ListTag items, Tag curiosTag, int expLevel, int totalExp, float expProgress) {}
     private static final Map<UUID, SavedInventory> SAVED_INVENTORIES = new ConcurrentHashMap<>();
@@ -240,8 +260,223 @@ public class MarcusSanctuaryEvents {
             }
         }
 
+        if (clicked.getBlock() instanceof IceTombBlock) {
+            if (event.getEntity() instanceof ServerPlayer serverPlayer && level instanceof ServerLevel serverLevel) {
+                BlockPos footPos = IceTombBlock.resolveFootPos(event.getPos(), clicked);
+                BlockState footState = serverLevel.getBlockState(footPos);
+                if (footState.getBlock() instanceof IceTombBlock && !footState.getValue(IceTombBlock.HAS_FLOWER)) {
+                    ItemStack held = serverPlayer.getMainHandItem();
+                    if (MarcusEntity.isMarcusTombFlower(held)) {
+                        if (!serverPlayer.getAbilities().instabuild) {
+                            held.shrink(1);
+                        }
+                        serverLevel.setBlock(footPos, footState.setValue(IceTombBlock.HAS_FLOWER, true), 3);
+                        serverLevel.playSound(null, footPos, SoundEvents.GRASS_PLACE, SoundSource.BLOCKS, 0.9f, 1.15f);
+                        serverLevel.sendParticles(ParticleTypes.SNOWFLAKE,
+                                footPos.getX() + 0.5, footPos.getY() + 1.25, footPos.getZ() + 0.5,
+                                8, 0.25, 0.15, 0.25, 0.01);
+                        MarcusSanctuarySavedData.get(serverLevel).setArenaDirty(true);
+
+                        if (areAllTombsFlowered(serverLevel)) {
+                            spawnSpellbookOnAltar(serverLevel);
+                        }
+                    } else {
+                        serverPlayer.displayClientMessage(
+                                Component.translatable("message.magic_realms.tomb_needs_marcus_flower").withStyle(ChatFormatting.AQUA),
+                                true
+                        );
+                    }
+                    event.setCancellationResult(InteractionResult.SUCCESS);
+                    event.setCanceled(true);
+                    return;
+                }
+            }
+        }
+
+        if (clicked.getBlock() instanceof IcePedestalBlock) {
+            if (event.getEntity() instanceof ServerPlayer serverPlayer && level instanceof ServerLevel serverLevel) {
+                if (serverLevel.getBlockEntity(event.getPos()) instanceof GeoDecorBlockEntity pedestal) {
+                    if (!pedestal.getStoredSpellbook().isEmpty()) {
+                        openAltarLectern(serverPlayer, serverLevel, event.getPos(), pedestal);
+                        event.setCancellationResult(InteractionResult.SUCCESS);
+                        event.setCanceled(true);
+                        return;
+                    }
+                    ItemStack held = serverPlayer.getMainHandItem();
+                    if (held.getItem() instanceof MarcusSpellbookItem) {
+                        pedestal.setStoredSpellbook(held.copyWithCount(1));
+                        if (!serverPlayer.getAbilities().instabuild) {
+                            held.shrink(1);
+                        }
+                        serverLevel.playSound(null, event.getPos(), SoundEvents.BOOK_PUT, SoundSource.BLOCKS, 1.0f, 1.0f);
+                        MarcusSanctuarySavedData.get(serverLevel).setArenaDirty(true);
+                        event.setCancellationResult(InteractionResult.SUCCESS);
+                        event.setCanceled(true);
+                        return;
+                    } else if (held.getItem() instanceof SpellBook) {
+                        serverPlayer.displayClientMessage(
+                                Component.translatable("message.magic_realms.altar_marcus_book_only").withStyle(ChatFormatting.RED),
+                                true
+                        );
+                        event.setCancellationResult(InteractionResult.FAIL);
+                        event.setCanceled(true);
+                        return;
+                    }
+                }
+            }
+        }
+
         if (level instanceof ServerLevel serverLevel) {
             MarcusSanctuarySavedData.get(serverLevel).setArenaDirty(true);
+        }
+    }
+
+    private static boolean areAllTombsFlowered(ServerLevel level) {
+        int total = 0;
+        for (BlockPos pos : BlockPos.betweenClosed(-10, 22, -10, 10, 25, 10)) {
+            BlockState state = level.getBlockState(pos);
+            if (state.getBlock() instanceof IceTombBlock && state.getValue(IceTombBlock.PART) == BedPart.FOOT) {
+                total++;
+                if (!state.getValue(IceTombBlock.HAS_FLOWER)) {
+                    return false;
+                }
+            }
+        }
+        return total > 0;
+    }
+
+    private static void spawnSpellbookOnAltar(ServerLevel serverLevel) {
+        BlockPos altarPos = new BlockPos(0, 25, 0);
+        if (!(serverLevel.getBlockEntity(altarPos) instanceof GeoDecorBlockEntity pedestal)) return;
+
+        // Fancy effects from each tomb converging on the central altar
+        for (BlockPos pos : BlockPos.betweenClosed(-10, 22, -10, 10, 25, 10)) {
+            BlockState state = serverLevel.getBlockState(pos);
+            if (state.getBlock() instanceof IceTombBlock && state.getValue(IceTombBlock.PART) == BedPart.FOOT) {
+                double sx = pos.getX() + 0.5;
+                double sy = pos.getY() + 1.3;
+                double sz = pos.getZ() + 0.5;
+                serverLevel.sendParticles(ParticleTypes.END_ROD, sx, sy, sz, 10, 0.2, 0.2, 0.2, 0.02);
+                for (int step = 1; step <= 6; step++) {
+                    double t = step / 6.0;
+                    double px = sx + (0.5 - sx) * t;
+                    double py = sy + (26.2 - sy) * t + Math.sin(t * Math.PI) * 0.8;
+                    double pz = sz + (0.5 - sz) * t;
+                    serverLevel.sendParticles(ParticleTypes.ENCHANT, px, py, pz, 2, 0.05, 0.05, 0.05, 0.02);
+                }
+            }
+        }
+
+        serverLevel.sendParticles(ParticleTypes.END_ROD, 0.5, 26.3, 0.5, 35, 0.4, 0.5, 0.4, 0.04);
+        serverLevel.sendParticles(ParticleTypes.SOUL, 0.5, 26.2, 0.5, 16, 0.3, 0.3, 0.3, 0.02);
+        serverLevel.playSound(null, altarPos, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 0.9f, 1.3f);
+        serverLevel.playSound(null, altarPos, SoundEvents.ENCHANTMENT_TABLE_USE, SoundSource.BLOCKS, 1.0f, 1.1f);
+        serverLevel.playSound(null, altarPos, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 1.0f, 1.2f);
+
+        ItemStack altarBook = new ItemStack(MRItems.MARCUS_SPELLBOOK.get());
+        altarBook.set(MRDataComponentRegistry.ALTAR_STORY_BOOK.get(), true);
+        pedestal.setStoredSpellbook(altarBook);
+        pedestal.setHasStoryBook(true);
+        MarcusSanctuarySavedData.get(serverLevel).setArenaDirty(true);
+    }
+
+    private static void openAltarLectern(ServerPlayer player, ServerLevel serverLevel, BlockPos altarPos, GeoDecorBlockEntity pedestal) {
+        Container altarContainer = new Container() {
+            @Override public int getContainerSize() { return 1; }
+            @Override public boolean isEmpty() { return pedestal.getStoredSpellbook().isEmpty(); }
+            @Override public ItemStack getItem(int slot) { return slot == 0 ? pedestal.getStoredSpellbook() : ItemStack.EMPTY; }
+
+            @Override
+            public ItemStack removeItem(int slot, int amount) {
+                return slot == 0 ? removeItemNoUpdate(0) : ItemStack.EMPTY;
+            }
+
+            @Override
+            public ItemStack removeItemNoUpdate(int slot) {
+                if (slot != 0) return ItemStack.EMPTY;
+                ItemStack book = pedestal.getStoredSpellbook().copy();
+                if (book.isEmpty()) return ItemStack.EMPTY;
+
+                boolean wasStoryBook = pedestal.hasStoryBook();
+                pedestal.setStoredSpellbook(ItemStack.EMPTY);
+                pedestal.setHasStoryBook(false);
+                book.remove(MRDataComponentRegistry.ALTAR_STORY_BOOK.get());
+                serverLevel.playSound(null, altarPos, SoundEvents.ITEM_PICKUP, SoundSource.BLOCKS, 0.8f, 1.1f);
+                MarcusSanctuarySavedData.get(serverLevel).setArenaDirty(true);
+
+                if (wasStoryBook) {
+                    onAltarStoryBookTaken(player, serverLevel);
+                }
+                return book;
+            }
+
+            @Override
+            public void setItem(int slot, ItemStack stack) {
+                if (slot == 0) pedestal.setStoredSpellbook(stack);
+            }
+
+            @Override public void setChanged() { pedestal.setChanged(); }
+
+            @Override
+            public boolean stillValid(Player p) {
+                return !pedestal.isRemoved()
+                        && !pedestal.getStoredSpellbook().isEmpty()
+                        && p.distanceToSqr(altarPos.getX() + 0.5, altarPos.getY() + 0.5, altarPos.getZ() + 0.5) <= 64.0;
+            }
+
+            @Override public void clearContent() { pedestal.setStoredSpellbook(ItemStack.EMPTY); }
+        };
+
+        player.openMenu(new SimpleMenuProvider(
+                (containerId, inv, p) -> new LecternMenu(containerId, altarContainer, new SimpleContainerData(1)),
+                pedestal.getStoredSpellbook().getHoverName()
+        ));
+    }
+
+    private static void onAltarStoryBookTaken(ServerPlayer player, ServerLevel serverLevel) {
+        // Turn Lila's tomb flower (ICE_TOMB_WITH_HAT) light purple
+        for (BlockPos pos : BlockPos.betweenClosed(-10, 22, -10, 10, 25, 10)) {
+            BlockState state = serverLevel.getBlockState(pos);
+            if (state.getBlock() instanceof IceTombBlock tomb
+                    && tomb.isWithHat()
+                    && state.getValue(IceTombBlock.PART) == BedPart.FOOT
+                    && state.getValue(IceTombBlock.HAS_FLOWER)
+                    && !state.getValue(IceTombBlock.LILA_FLOWER)) {
+                serverLevel.setBlock(pos, state.setValue(IceTombBlock.LILA_FLOWER, true), 3);
+                serverLevel.sendParticles(ParticleTypes.END_ROD,
+                        pos.getX() + 0.5, pos.getY() + 1.3, pos.getZ() + 0.5,
+                        16, 0.3, 0.3, 0.3, 0.02);
+                serverLevel.playSound(null, pos, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 1.0f, 1.3f);
+            }
+        }
+
+        // Unlock Substory 2 ("The Last Grave") in the same style as discovery unlocks
+        Component unlockMsg = Component.translatable("message.magic_realms.structure_memory_unlocked",
+                        BossStory.chapterTitleComponent(MARCUS_STORY_ID, SUBSTORY_2_CHAPTER)
+                                .withStyle(ChatFormatting.GOLD))
+                .withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.ITALIC);
+
+        ChapterUnlocker.Result result = ChapterUnlocker.tryUnlock(
+                player, MARCUS_STORY_ID, SUBSTORY_2_CHAPTER, unlockMsg, null
+        );
+        if (result.isUnlocked()) {
+            player.giveExperiencePoints(200);
+            double x = player.getX();
+            double y = player.getY();
+            double z = player.getZ();
+            for (int i = 0; i < 40; i++) {
+                double angle = (Math.PI * 2.0 / 40) * i;
+                double spread = 1.5 + serverLevel.random.nextDouble();
+                serverLevel.sendParticles(ParticleTypes.ENCHANT, x, y + 1.0, z, 0,
+                        Math.cos(angle) * spread,
+                        (serverLevel.random.nextDouble() - 0.25) * spread,
+                        Math.sin(angle) * spread,
+                        1.0);
+            }
+            serverLevel.sendParticles(ParticleTypes.END_ROD, x, y + 0.1, z, 14, 0.2, 0.4, 0.2, 0.02);
+            serverLevel.sendParticles(ParticleTypes.SOUL, x, y + 0.1, z, 6, 0.3, 0.05, 0.3, 0.01);
+            serverLevel.playSound(null, x, y, z, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.9F, 1.2F);
+            serverLevel.playSound(null, x, y, z, SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 0.3F, 1.7F);
         }
     }
 
@@ -272,7 +507,7 @@ public class MarcusSanctuaryEvents {
         return chimera.getMasterUUID()
                 .map(level::getEntity)
                 .filter(e -> e instanceof MarcusEntity)
-                .map(e -> ((MarcusEntity) e).getPhase() == 3)
+                .map(e -> ((MarcusEntity) e).isPhase3OrTransitioningTo3())
                 .orElse(false);
     }
 

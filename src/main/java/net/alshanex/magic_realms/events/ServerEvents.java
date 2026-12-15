@@ -164,8 +164,8 @@ public class ServerEvents {
                         if (chimera.isDowned()) {
                             if (chimera.getMasterUUID().isPresent() && player.level() instanceof net.minecraft.server.level.ServerLevel sl) {
                                 var master = sl.getEntity(chimera.getMasterUUID().get());
-                                if (master instanceof net.alshanex.magic_realms.entity.marcus.MarcusEntity marcus && marcus.getPhase() == 3) {
-                                    if (!marcus.isStunned()) {
+                                if (master instanceof net.alshanex.magic_realms.entity.marcus.MarcusEntity marcus && marcus.isPhase3OrTransitioningTo3()) {
+                                    if (marcus.getPhase() != 3 || !marcus.isStunned()) {
                                         continue;
                                     }
                                     chimera.setBetrayedMaster(true);

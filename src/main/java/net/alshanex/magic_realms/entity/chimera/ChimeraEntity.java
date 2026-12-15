@@ -5,6 +5,10 @@ import io.redspace.ironsspellbooks.api.util.CameraShakeData;
 import io.redspace.ironsspellbooks.api.util.CameraShakeManager;
 import io.redspace.ironsspellbooks.capabilities.magic.MagicManager;
 import io.redspace.ironsspellbooks.entity.mobs.IMagicSummon;
+import io.redspace.ironsspellbooks.entity.mobs.goals.GenericCopyOwnerTargetGoal;
+import io.redspace.ironsspellbooks.entity.mobs.goals.GenericFollowOwnerGoal;
+import io.redspace.ironsspellbooks.entity.mobs.goals.GenericOwnerHurtByTargetGoal;
+import io.redspace.ironsspellbooks.entity.mobs.goals.GenericOwnerHurtTargetGoal;
 import io.redspace.ironsspellbooks.particle.BlastwaveParticleOptions;
 import io.redspace.ironsspellbooks.registries.SoundRegistry;
 import io.redspace.ironsspellbooks.util.ParticleHelper;
@@ -62,7 +66,7 @@ import software.bernie.geckolib.util.GeckoLibUtil;
  * - DOWNED: parts lie scattered on ground (invulnerable, waiting for interaction)
  * - REASSEMBLING: parts float back up (invulnerable, triggered by right-click)
  */
-public class ChimeraEntity extends PathfinderMob implements GeoEntity {
+public class ChimeraEntity extends PathfinderMob implements GeoEntity, IMagicSummon {
 
     // GeckoLib
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
@@ -275,7 +279,32 @@ public class ChimeraEntity extends PathfinderMob implements GeoEntity {
     }
 
     @Override
+    public void onUnSummon() {
+        if (!this.level().isClientSide) {
+            MagicManager.spawnParticles(this.level(), ParticleTypes.POOF, this.getX(), this.getY() + 0.5, this.getZ(),
+                    25, 0.4, 0.4, 0.4, 0.02, false);
+            this.discard();
+        }
+    }
+
+    @Override
+    public void onRemovedFromLevel() {
+        this.onRemovedHelper(this);
+        super.onRemovedFromLevel();
+    }
+
+    @Override
+    public boolean isAlliedTo(Entity entity) {
+        return super.isAlliedTo(entity) || this.isAlliedHelper(entity);
+    }
+
+    @Override
     public void die(DamageSource damageSource) {
+        if (this.masterUUID == null && this.getSummoner() != null) {
+            this.onDeathHelper();
+            super.die(damageSource);
+            return;
+        }
         // Instead of dying, enter the scatter/downed state
         if (!level().isClientSide && getAnimState() == STATE_NORMAL) {
             this.animationTick = SCATTER_ANIM_LENGTH_TICKS;
@@ -299,7 +328,7 @@ public class ChimeraEntity extends PathfinderMob implements GeoEntity {
     @Override
     public boolean hurt(DamageSource source, float amount) {
         // Invulnerable during any animation state, when downed, or during Blood Transfusion
-        if (isInAnimationState() || bloodTransfusionInvulnTicks > 0) {
+        if (isInAnimationState() || bloodTransfusionInvulnTicks > 0 || shouldIgnoreDamage(source)) {
             return false;
         }
         // No friendly fire from Marcus unless Tupilaq has betrayed him
@@ -356,6 +385,7 @@ public class ChimeraEntity extends PathfinderMob implements GeoEntity {
     @Override
     protected void registerGoals() {
         this.goalSelector.addGoal(0, new FloatGoal(this));
+        this.goalSelector.addGoal(2, new GenericFollowOwnerGoal(this, this::getSummoner, 0.9f, 15, 5, false, 25));
         this.goalSelector.addGoal(1, new MeleeAttackGoal(this, 1.2f, true) {
             @Override
             protected int getAttackInterval() {
@@ -370,7 +400,10 @@ public class ChimeraEntity extends PathfinderMob implements GeoEntity {
                 return this.mob.isWithinRestriction(target.blockPosition());
             }
         });
-        this.targetSelector.addGoal(1, new net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal(this) {
+        this.targetSelector.addGoal(1, new GenericOwnerHurtByTargetGoal(this, this::getSummoner));
+        this.targetSelector.addGoal(2, new GenericOwnerHurtTargetGoal(this, this::getSummoner));
+        this.targetSelector.addGoal(3, new GenericCopyOwnerTargetGoal(this, this::getSummoner));
+        this.targetSelector.addGoal(4, new net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal(this) {
             @Override
             public boolean canUse() {
                 LivingEntity attacker = this.mob.getLastHurtByMob();
@@ -397,7 +430,7 @@ public class ChimeraEntity extends PathfinderMob implements GeoEntity {
         this.targetSelector.addGoal(7, new NearestAttackableTargetGoal<>(this, Mob.class, false) {
             @Override
             public boolean canUse() {
-                return masterUUID == null && super.canUse();
+                return masterUUID == null && getSummoner() == null && super.canUse();
             }
         });
     }

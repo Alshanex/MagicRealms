@@ -1,8 +1,9 @@
 package net.alshanex.magic_realms.util;
 
+import io.redspace.ironsspellbooks.api.util.Utils;
 import net.alshanex.magic_realms.data.ChimeraBlueprint;
 import net.alshanex.magic_realms.entity.chimera.ChimeraEntity;
-import net.alshanex.magic_realms.item.ChimeraCatalystItem;
+import net.alshanex.magic_realms.item.MarcusSpellbookItem;
 import net.alshanex.magic_realms.registry.ChimeraPartRegistry;
 import net.alshanex.magic_realms.registry.MRDataComponentRegistry;
 import net.alshanex.magic_realms.screens.ChimeraAssemblyScreen;
@@ -44,19 +45,24 @@ public class MRClientUtils {
 
         ItemStack mainHand = player.getMainHandItem();
         ItemStack offHand = player.getOffhandItem();
+        ItemStack spellbookSlot = Utils.getPlayerSpellbookStack(player);
         ItemStack catalystStack = null;
-        boolean isMainHand = false;
+        int slotType = 0;
 
-        if (mainHand.getItem() instanceof ChimeraCatalystItem) {
+        if (mainHand.getItem() instanceof MarcusSpellbookItem) {
             catalystStack = mainHand;
-            isMainHand = true;
-        } else if (offHand.getItem() instanceof ChimeraCatalystItem) {
+            slotType = 0;
+        } else if (offHand.getItem() instanceof MarcusSpellbookItem) {
             catalystStack = offHand;
+            slotType = 1;
+        } else if (spellbookSlot != null && spellbookSlot.getItem() instanceof MarcusSpellbookItem) {
+            catalystStack = spellbookSlot;
+            slotType = 2;
         }
 
         if (catalystStack != null) {
             ChimeraBlueprint existing = catalystStack.get(MRDataComponentRegistry.CHIMERA_BLUEPRINT.get());
-            mc.setScreen(new ChimeraAssemblyScreen(catalystStack, isMainHand, existing));
+            mc.setScreen(new ChimeraAssemblyScreen(catalystStack, slotType, existing));
         }
     }
 

@@ -44,6 +44,15 @@ public class Config
             .comment("If mercenaries should attempt to use unclassified spells (set at your own risk).")
             .define("attemptCastUnclassifiedSpells", false);
 
+    // Marcus Boss Stats (mirrors Iron's Spells Tyros config: negative values nerf, positive values buff)
+    private static final ModConfigSpec.DoubleValue MARCUS_ADDITIONAL_HEALTH = BUILDER
+            .comment("Additional Health for Marcus Thorpan (can be negative to nerf)")
+            .defineInRange("marcus.additionalHealth", 0.0, -400.0, 10000.0);
+
+    private static final ModConfigSpec.DoubleValue MARCUS_ADDITIONAL_SPELL_POWER = BUILDER
+            .comment("Additional Spell Power for Marcus Thorpan (additive percent, e.g. 0.5 = +50%, -0.25 = -25%)")
+            .defineInRange("marcus.additionalSpellPower", 0.0, -0.9, 10.0);
+
     // Name configuration section
     private static final ModConfigSpec.ConfigValue<List<? extends String>> MALE_NAMES = BUILDER
             .comment("List of male names for human entities")
@@ -62,6 +71,8 @@ public class Config
     public static int maxMercenariesInRadius;
     public static boolean attemptCastUnclassifiedSpells;
     public static int maxContractedMercenaries;
+    public static double marcusAdditionalHealth;
+    public static double marcusAdditionalSpellPower;
 
     // Name lists
     public static List<String> maleNames;
@@ -77,6 +88,8 @@ public class Config
         maxMercenariesInRadius = MAX_MERCENARIES_IN_RADIUS.get();
         attemptCastUnclassifiedSpells = ATTEMPT_USE_UNCLASSIFIED_SPELLS.get();
         maxContractedMercenaries = MAX_CONTRACTED_MERCENARIES.get();
+        marcusAdditionalHealth = MARCUS_ADDITIONAL_HEALTH.get();
+        marcusAdditionalSpellPower = MARCUS_ADDITIONAL_SPELL_POWER.get();
 
         maleNames = MALE_NAMES.get().stream().map(String::valueOf).collect(Collectors.toList());
         femaleNames = FEMALE_NAMES.get().stream().map(String::valueOf).collect(Collectors.toList());

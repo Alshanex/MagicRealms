@@ -16,10 +16,13 @@ import io.redspace.ironsspellbooks.registries.SoundRegistry;
 import io.redspace.ironsspellbooks.util.ParticleHelper;
 import net.alshanex.magic_realms.MagicRealms;
 import net.alshanex.magic_realms.entity.chimera.ChimeraEntity;
+import net.alshanex.magic_realms.registry.MRDataComponentRegistry;
 import net.alshanex.magic_realms.registry.MREntityRegistry;
 import net.alshanex.magic_realms.registry.MRItems;
 import net.alshanex.magic_realms.registry.MRSpellRegistry;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
@@ -55,6 +58,7 @@ import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.pixeldreamstudios.rpgdialogue.murmur.MurmurManager;
@@ -88,6 +92,10 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
             SynchedEntityData.defineId(MarcusEntity.class, EntityDataSerializers.COMPOUND_TAG);
     private static final EntityDataAccessor<Integer> DATA_DEATH_TICKS =
             SynchedEntityData.defineId(MarcusEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<String> DATA_BOSS_BAR_ID =
+            SynchedEntityData.defineId(MarcusEntity.class, EntityDataSerializers.STRING);
+    private static final EntityDataAccessor<Float> DATA_SHIELD_BAR =
+            SynchedEntityData.defineId(MarcusEntity.class, EntityDataSerializers.FLOAT);
 
     public static final int INTRO_SITTING = 0;
     public static final int INTRO_PREPARING = 1;
@@ -98,6 +106,7 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
     private static final ResourceLocation PHASE_3_BLOOD_MOD = ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "marcus_p3_blood");
     private static final ResourceLocation PHASE_3_SPEED_MOD = ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "marcus_p3_speed");
     private static final ResourceLocation PHASE_3_CAST_MOD = ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "marcus_p3_cast");
+    private static final ResourceLocation CONFIG_MOD_ID = ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "config");
 
     private static final int TRANSITION_TICKS = 60;
     private static final int FRENZY_DURATION_TICKS = 300; // 15 seconds
@@ -131,6 +140,43 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
     public MarcusEntity(EntityType<? extends PathfinderMob> entityType, Level level) {
         super(entityType, level);
         this.xpReward = 250;
+        if (!level.isClientSide) {
+            this.entityData.set(DATA_BOSS_BAR_ID, this.bossEvent.getId().toString());
+        }
+    }
+
+    @Override
+    public void onAddedToLevel() {
+        super.onAddedToLevel();
+        if (!this.level().isClientSide) {
+            applyConfigModifiers();
+        }
+    }
+
+    private void applyConfigModifiers() {
+        double extraHealth = net.alshanex.magic_realms.Config.marcusAdditionalHealth;
+        if (extraHealth != 0.0) {
+            var healthAttr = this.getAttribute(Attributes.MAX_HEALTH);
+            if (healthAttr != null && !healthAttr.hasModifier(CONFIG_MOD_ID)) {
+                boolean wasFullHealth = this.getHealth() >= this.getMaxHealth() - 0.1f;
+                healthAttr.addPermanentModifier(new AttributeModifier(CONFIG_MOD_ID, extraHealth, AttributeModifier.Operation.ADD_VALUE));
+                if (wasFullHealth) {
+                    this.setHealth(this.getMaxHealth());
+                }
+            }
+        }
+
+        double extraPower = net.alshanex.magic_realms.Config.marcusAdditionalSpellPower;
+        if (extraPower != 0.0) {
+            var iceAttr = this.getAttribute(AttributeRegistry.ICE_SPELL_POWER);
+            if (iceAttr != null && !iceAttr.hasModifier(CONFIG_MOD_ID)) {
+                iceAttr.addPermanentModifier(new AttributeModifier(CONFIG_MOD_ID, extraPower, AttributeModifier.Operation.ADD_VALUE));
+            }
+            var bloodAttr = this.getAttribute(AttributeRegistry.BLOOD_SPELL_POWER);
+            if (bloodAttr != null && !bloodAttr.hasModifier(CONFIG_MOD_ID)) {
+                bloodAttr.addPermanentModifier(new AttributeModifier(CONFIG_MOD_ID, extraPower, AttributeModifier.Operation.ADD_VALUE));
+            }
+        }
     }
 
     public static AttributeSupplier.Builder createAttributes() {
@@ -161,6 +207,8 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
         builder.define(DATA_INTRO_STATE, INTRO_ACTIVE);
         builder.define(DATA_SCATTERED_PARTS, new CompoundTag());
         builder.define(DATA_DEATH_TICKS, 0);
+        builder.define(DATA_BOSS_BAR_ID, "");
+        builder.define(DATA_SHIELD_BAR, 0.0f);
     }
 
     @Override
@@ -403,10 +451,35 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
             }
         }
 
-        // Update boss bar
+        // Update boss bar (overlay rendered on client via DATA_SHIELD_BAR, no text suffix)
         this.bossEvent.setVisible(getIntroState() == INTRO_ACTIVE && !isDying());
         this.bossEvent.setProgress(getHealth() / getMaxHealth());
-        this.bossEvent.setColor(getPhase() == 1 ? BossEvent.BossBarColor.BLUE : BossEvent.BossBarColor.RED);
+        this.bossEvent.setName(Component.translatable("entity.magic_realms.marcus"));
+        int phase = getPhase();
+        boolean invulnerable = isTransitioning() || phaseMurmurWaitTicks > 0 || isPhase3Frenzy() || isStunned() || phase == 3;
+        if (invulnerable) {
+            this.bossEvent.setColor(BossEvent.BossBarColor.WHITE);
+            this.entityData.set(DATA_SHIELD_BAR, -1.0f);
+        } else if (phase == 1) {
+            this.bossEvent.setColor(BossEvent.BossBarColor.BLUE);
+            this.entityData.set(DATA_SHIELD_BAR, getIceCoat());
+        } else {
+            this.bossEvent.setColor(BossEvent.BossBarColor.RED);
+            this.entityData.set(DATA_SHIELD_BAR, Math.min(0.95f, countAliveTupilaqs() * 0.20f));
+        }
+    }
+
+    public String getBossBarIdString() {
+        return this.entityData.get(DATA_BOSS_BAR_ID);
+    }
+
+    public float getShieldBarValue() {
+        return this.entityData.get(DATA_SHIELD_BAR);
+    }
+
+    public boolean isPhase3OrTransitioningTo3() {
+        return getPhase() == 3
+                || ((isTransitioning() || phaseMurmurWaitTicks > 0) && pendingPhaseAfterTransition == 3);
     }
 
     private void tickPhase1FreezeAura() {
@@ -507,8 +580,12 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
     public void killByTupilaq(ChimeraEntity tupilaq) {
         if (level().isClientSide || !isAlive()) return;
         this.killedByTupilaq = true;
-        this.setHealth(1.0f);
-        super.hurt(tupilaq.damageSources().mobAttack(tupilaq), 1000.0f);
+        try {
+            this.setHealth(1.0f);
+            super.hurt(tupilaq.damageSources().mobAttack(tupilaq), 1000.0f);
+        } finally {
+            this.killedByTupilaq = false;
+        }
     }
 
     private void startPhaseTransition(int nextPhase) {
@@ -520,6 +597,13 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
         this.getNavigation().stop();
         String key = nextPhase == 2 ? "murmur.magic_realms.marcus.phase_2_intro" : "murmur.magic_realms.marcus.phase_3_intro";
         MurmurManager.speak(this, Component.translatable(key), MurmurManager.EARSHOT);
+        if (nextPhase == 3) {
+            for (ChimeraEntity tupilaq : getOwnedTupilaqs()) {
+                if (!tupilaq.isDowned() && !tupilaq.isScattering()) {
+                    tupilaq.forceDowned();
+                }
+            }
+        }
     }
 
     private void finishTransition() {
@@ -677,6 +761,11 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
 
     @Override
     public void die(DamageSource damageSource) {
+        if (!level().isClientSide && isStunned() && !killedByTupilaq && !damageSource.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+            this.setHealth(1.0f);
+            this.dead = false;
+            return;
+        }
         if (!level().isClientSide && !isDying() && getPhase() < 3) {
             int nextPhase = getPhase() + 1;
             this.setHealth(Math.max(1.0f, getMaxHealth() * (nextPhase == 2 ? 0.25f : 0.01f)));
@@ -763,13 +852,26 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
         this.spawnAtLocation(new ItemStack(MRItems.ILISIITSOQ_CHESTPLATE.get()));
         this.spawnAtLocation(new ItemStack(MRItems.ILISIITSOQ_LEGGINGS.get()));
         this.spawnAtLocation(new ItemStack(MRItems.ILISIITSOQ_BOOTS.get()));
-        this.spawnAtLocation(new ItemStack(Items.BLUE_ORCHID, 18));
+        this.spawnAtLocation(createMarcusTombFlower(18));
         this.spawnAtLocation(new ItemStack(ItemRegistry.ICE_CRYSTAL.get(), 4 + Utils.random.nextInt(4)));
         this.spawnAtLocation(new ItemStack(ItemRegistry.FROZEN_BONE_SHARD.get(), 3 + Utils.random.nextInt(4)));
         this.spawnAtLocation(new ItemStack(ItemRegistry.BLOOD_VIAL.get(), 2 + Utils.random.nextInt(3)));
-        if (Utils.random.nextFloat() < 0.15f) {
-            this.spawnAtLocation(new ItemStack(MRItems.BLOOD_PACT.get()));
-        }
+        this.spawnAtLocation(new ItemStack(MRItems.BLOOD_PACT.get()));
+    }
+
+    public static ItemStack createMarcusTombFlower(int count) {
+        ItemStack stack = new ItemStack(Items.BLUE_ORCHID, count);
+        stack.set(MRDataComponentRegistry.MARCUS_TOMB_FLOWER.get(), true);
+        stack.set(DataComponents.ITEM_NAME, Component.translatable("item.magic_realms.marcus_tomb_flower").withStyle(ChatFormatting.AQUA));
+        stack.set(DataComponents.LORE, new ItemLore(List.of(
+                Component.translatable("item.magic_realms.marcus_tomb_flower.lore").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC)
+        )));
+        stack.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+        return stack;
+    }
+
+    public static boolean isMarcusTombFlower(ItemStack stack) {
+        return stack.is(Items.BLUE_ORCHID) && Boolean.TRUE.equals(stack.get(MRDataComponentRegistry.MARCUS_TOMB_FLOWER.get()));
     }
 
     // Boss Bar

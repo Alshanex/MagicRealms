@@ -9,6 +9,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.biome.Biome;
@@ -21,6 +22,7 @@ public class ModTags {
     public static final TagKey<EntityType<?>> BOSSES_TAG = TagKey.create(Registries.ENTITY_TYPE, ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "bosses"));
     public static final TagKey<EntityType<?>> EXCLUSIVE_MERCENARIES = TagKey.create(Registries.ENTITY_TYPE, ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "exclusive_mercenaries"));
     public static final TagKey<EntityType<?>> TUPILAQ_PARTS = TagKey.create(Registries.ENTITY_TYPE, ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "tupilaq_parts"));
+    public static final TagKey<MobEffect> MARCUS_FREEZE_CLEARS = TagKey.create(Registries.MOB_EFFECT, ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "marcus_freeze_clears"));
 
     // Fears
     public static final TagKey<EntityType<?>> ALSHANEX_FEARS = TagKey.create(Registries.ENTITY_TYPE, ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "alshanex_fears"));

@@ -496,6 +496,7 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
             int freezeAdd = (int) (15 + 45 * factor);
             target.setTicksFrozen(Math.min(target.getTicksRequiredToFreeze() + 120, target.getTicksFrozen() + freezeAdd));
             target.addEffect(new MobEffectInstance(MobEffectRegistry.CHILLED, 40, dist < 4.0 ? 1 : 0));
+            clearFreezeBlockedEffects(target);
 
             if (!(target instanceof Player) && dist <= 3.5 && target.isFullyFrozen()) {
                 FrozenHumanoid statue = new FrozenHumanoid(level(), target);
@@ -508,6 +509,19 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
                 level().playSound(null, statue.getX(), statue.getY(), statue.getZ(),
                         SoundEvents.GLASS_PLACE, SoundSource.HOSTILE, 1.0f, 0.8f);
             }
+        }
+    }
+
+    public static void clearFreezeBlockedEffects(LivingEntity target) {
+        if (target == null || target.level().isClientSide) return;
+        java.util.List<net.minecraft.core.Holder<net.minecraft.world.effect.MobEffect>> toRemove = new java.util.ArrayList<>();
+        for (MobEffectInstance inst : target.getActiveEffects()) {
+            if (inst.getEffect().is(net.alshanex.magic_realms.util.ModTags.MARCUS_FREEZE_CLEARS)) {
+                toRemove.add(inst.getEffect());
+            }
+        }
+        for (var effect : toRemove) {
+            target.removeEffect(effect);
         }
     }
 

@@ -11,7 +11,8 @@
   "client": [
     "ChatComponentMixin",
     "ClientSpellCastHelperMixin",
-    "HumanoidRendererMixin"
+    "HumanoidRendererMixin",
+    "ItemInHandLayerMixin"
   ],
   "injectors": {
     "defaultRequire": 1

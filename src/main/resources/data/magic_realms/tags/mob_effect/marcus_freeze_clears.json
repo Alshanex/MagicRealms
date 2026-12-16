@@ -1,0 +1,8 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:speed",
+    "irons_spellbooks:evasion",
+    "irons_spellbooks:abyssal_shroud"
+  ]
+}

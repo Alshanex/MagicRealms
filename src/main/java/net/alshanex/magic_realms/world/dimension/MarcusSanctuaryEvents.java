@@ -196,8 +196,13 @@ public class MarcusSanctuaryEvents {
 
     @SubscribeEvent
     public static void onEntityJoinLevel(EntityJoinLevelEvent event) {
-        if (!isSanctuary(event.getLevel())) return;
         Entity entity = event.getEntity();
+        if (entity instanceof io.redspace.ironsspellbooks.entity.spells.ender_chain.EnderChain chain
+                && chain.getVictim() instanceof MarcusEntity) {
+            event.setCanceled(true);
+            return;
+        }
+        if (!isSanctuary(event.getLevel())) return;
         if (entity instanceof TimEntity || entity instanceof Bat) {
             event.setCanceled(true);
         }
@@ -488,9 +493,16 @@ public class MarcusSanctuaryEvents {
 
         if (!(event.getEntity().level() instanceof ServerLevel serverLevel)) return;
 
-        // Marcus Phase 2 Lifesteal
-        if (event.getSource().getEntity() instanceof MarcusEntity marcus && marcus.getPhase() == 2 && event.getNewDamage() > 0) {
-            marcus.heal(event.getNewDamage() * 0.25f);
+        // Marcus Phase 2 Lifesteal & Freeze effect clearing
+        if (event.getSource().getEntity() instanceof MarcusEntity marcus) {
+            if (marcus.getPhase() == 2 && event.getNewDamage() > 0) {
+                marcus.heal(event.getNewDamage() * 0.25f);
+            }
+            if (event.getSource().is(io.redspace.ironsspellbooks.damage.ISSDamageTypes.ICE_MAGIC)
+                    || event.getEntity().hasEffect(io.redspace.ironsspellbooks.registries.MobEffectRegistry.CHILLED)
+                    || event.getEntity().getTicksFrozen() > 0) {
+                MarcusEntity.clearFreezeBlockedEffects(event.getEntity());
+            }
         }
 
         // Tupilaq revival when any non-Marcus entity is hurt within 3 blocks of downed parts (Phase 2 only)
@@ -500,6 +512,15 @@ public class MarcusSanctuaryEvents {
                 if (isMasterInPhase3(serverLevel, chimera)) continue;
                 chimera.reassemble();
             }
+        }
+    }
+
+    @SubscribeEvent
+    public static void onMobEffectAdded(net.neoforged.neoforge.event.entity.living.MobEffectEvent.Added event) {
+        if (event.getEntity().level().isClientSide) return;
+        if (event.getEffectSource() instanceof MarcusEntity
+                && event.getEffectInstance().getEffect().is(io.redspace.ironsspellbooks.registries.MobEffectRegistry.CHILLED)) {
+            MarcusEntity.clearFreezeBlockedEffects(event.getEntity());
         }
     }
 

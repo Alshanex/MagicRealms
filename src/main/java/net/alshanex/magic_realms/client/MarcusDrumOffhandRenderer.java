@@ -6,24 +6,17 @@ import com.mojang.math.Axis;
 import net.alshanex.magic_realms.MagicRealms;
 import net.alshanex.magic_realms.registry.MRItems;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.model.ArmedModel;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.entity.LivingEntityRenderer;
-import net.minecraft.client.renderer.entity.RenderLayerParent;
-import net.minecraft.client.renderer.entity.layers.RenderLayer;
-import net.minecraft.client.renderer.entity.player.PlayerRenderer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.client.resources.PlayerSkin;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RenderHandEvent;
 import software.bernie.geckolib.cache.GeckoLibCache;
 import software.bernie.geckolib.cache.object.BakedGeoModel;
@@ -41,49 +34,18 @@ public final class MarcusDrumOffhandRenderer {
 
     private MarcusDrumOffhandRenderer() {}
 
-    @EventBusSubscriber(modid = MagicRealms.MODID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
-    public static final class LayerRegistrar {
-        @SubscribeEvent
-        @SuppressWarnings({"unchecked", "rawtypes"})
-        public static void onAddLayers(EntityRenderersEvent.AddLayers event) {
-            for (PlayerSkin.Model skin : event.getSkins()) {
-                PlayerRenderer renderer = event.getSkin(skin);
-                if (renderer != null) {
-                    renderer.addLayer(new DrumstickOffhandLayer(renderer));
-                }
-            }
-            for (EntityType<?> type : event.getEntityTypes()) {
-                var renderer = event.getRenderer(type);
-                if (renderer instanceof LivingEntityRenderer livingRenderer
-                        && livingRenderer.getModel() instanceof HumanoidModel<?>) {
-                    livingRenderer.addLayer(new DrumstickOffhandLayer(livingRenderer));
-                }
-            }
-        }
-    }
+    public static void renderOffhandDrumstick(LivingEntity entity, ArmedModel model,
+                                              PoseStack poseStack, MultiBufferSource bufferSource, int packedLight) {
+        if (!entity.getMainHandItem().is(MRItems.MARCUS_DRUM.get())) return;
+        if (!entity.getOffhandItem().isEmpty()) return;
 
-    private static final class DrumstickOffhandLayer<T extends LivingEntity, M extends HumanoidModel<T>>
-            extends RenderLayer<T, M> {
-        DrumstickOffhandLayer(RenderLayerParent<T, M> parent) {
-            super(parent);
-        }
-
-        @Override
-        public void render(PoseStack poseStack, MultiBufferSource bufferSource, int packedLight,
-                           T entity, float limbSwing, float limbSwingAmount, float partialTicks,
-                           float ageInTicks, float netHeadYaw, float headPitch) {
-            if (!entity.getMainHandItem().is(MRItems.MARCUS_DRUM.get())) return;
-            if (!entity.getOffhandItem().isEmpty()) return;
-
-            poseStack.pushPose();
-            HumanoidArm offArm = entity.getMainArm().getOpposite();
-            getParentModel().translateToHand(offArm, poseStack);
-            // translateToHand ends at the shoulder; move down along +Y to the fist, with Z-aligned stick pointing forward
-            boolean left = offArm == HumanoidArm.LEFT;
-            poseStack.translate((left ? 1.0f : -1.0f) / 16.0f, 0.56f, -0.10f);
-            renderDrumstick(poseStack, bufferSource, packedLight);
-            poseStack.popPose();
-        }
+        poseStack.pushPose();
+        HumanoidArm offArm = entity.getMainArm().getOpposite();
+        model.translateToHand(offArm, poseStack);
+        boolean left = offArm == HumanoidArm.LEFT;
+        poseStack.translate((left ? 1.0f : -1.0f) / 16.0f, 0.56f, -0.10f);
+        renderDrumstick(poseStack, bufferSource, packedLight);
+        poseStack.popPose();
     }
 
     @SubscribeEvent

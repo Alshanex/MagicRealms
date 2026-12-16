@@ -43,5 +43,14 @@
         "stream": true
       }
     ]
+  },
+  "drum_beat": {
+    "subtitle": "subtitles.magic_realms.drum_beat",
+    "sounds": [
+      {
+        "name": "magic_realms:drum_beat",
+        "stream": false
+      }
+    ]
   }
 }

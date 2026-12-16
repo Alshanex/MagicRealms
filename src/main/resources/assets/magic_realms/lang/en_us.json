@@ -208,6 +208,8 @@
   "message.magic_realms.tavernkeep_tip.marcus.1": "What happened in that Inuit village was a tragedy, you should go see it with your own eyes.",
   "message.magic_realms.tavernkeep_tip.marcus.2": "Oh you saw what happened in the inuit village? If you want to know more about his story, maybe you should follow his steps.",
   "message.magic_realms.tavernkeep_tip.marcus.4": "You don't know where to go? There were rumors some time ago about a wicked person that visited a taiga village and argued with the local priest.",
+  "message.magic_realms.tavernkeep_tip.marcus.5a": "So you found the way to Marcus's Sanctuary... Take fire with you: his coat of ice blunts most blows until flame melts it away, and warmth will help hold back his freezing aura. At half strength he calls a blinding blizzard that mends his frost and hides shattering ice decoys.",
+  "message.magic_realms.tavernkeep_tip.marcus.5b": "When the ice breaks, he turns to blood and raises Tupilaqs that shield him from harm—strike them down to strip his protection, and watch out for blood spilled near their fallen remains. At the very end he enters an untouchable frenzy before collapsing briefly exhausted... though how to finish an undying soul, I cannot say.",
   "message.magic_realms.tavernkeep_no_tips": "%s Sorry but we don't have any information available right now.",
   "message.magic_realms.tavernkeep_welcome1": "%s Ale’s cheap, gossip’s free, and the chairs only bite if you kick them first.",
   "message.magic_realms.tavernkeep_welcome2": "%s Ah, travelers! Come inside, leave your troubles at the door and your coin at the bar.",
@@ -651,6 +653,7 @@
   "subtitles.magic_realms.order_lore_1": "The Order of the Veiled Eye: Log 1",
   "subtitles.magic_realms.order_lore_2": "The Order of the Veiled Eye: Log 2",
   "subtitles.magic_realms.order_lore_3": "The Order of the Veiled Eye: Log 3",
+  "subtitles.magic_realms.drum_beat": "Shamanic drum beats",
 
   "entity.magic_realms.marcus": "Marcus Thorpan, the Ilisiitsoq",
   "entity.magic_realms.marcus_ice_clone": "Marcus Thorpan, the Ilisiitsoq",

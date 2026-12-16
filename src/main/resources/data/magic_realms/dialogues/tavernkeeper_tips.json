@@ -26,6 +26,15 @@
         { "condition": "magic_realms:tavernkeeper_tip", "story": "magic_realms:marcus_thorpan", "chapter": 3 },
         { "condition": "inverted", "of": { "condition": "magic_realms:tavernkeeper_tip", "story": "magic_realms:marcus_thorpan", "chapter": 4 } }
       ]
+    },
+    {
+      "pages": [
+        { "translate": "message.magic_realms.tavernkeep_tip.marcus.5a" },
+        { "translate": "message.magic_realms.tavernkeep_tip.marcus.5b" }
+      ],
+      "requires": [
+        { "condition": "magic_realms:tavernkeeper_tip", "story": "magic_realms:marcus_thorpan", "chapter": 4 }
+      ]
     }
   ]
 }

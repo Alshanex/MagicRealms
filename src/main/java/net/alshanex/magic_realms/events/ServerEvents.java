@@ -1,12 +1,17 @@
 package net.alshanex.magic_realms.events;
 
+import io.redspace.ironsspellbooks.api.events.SpellOnCastEvent;
 import io.redspace.ironsspellbooks.api.events.SpellPreCastEvent;
+import io.redspace.ironsspellbooks.api.magic.MagicData;
 import io.redspace.ironsspellbooks.api.registry.SchoolRegistry;
+import io.redspace.ironsspellbooks.api.spells.CastType;
 import net.alshanex.magic_realms.MagicRealms;
 import net.alshanex.magic_realms.entity.humans.AbstractMercenaryEntity;
 import net.alshanex.magic_realms.entity.chimera.ChimeraEntity;
 import net.alshanex.magic_realms.entity.humans.exclusive.aliana.AlianaEntity;
 import net.alshanex.magic_realms.entity.humans.exclusive.catas.CatasEntity;
+import net.alshanex.magic_realms.registry.MRItems;
+import net.alshanex.magic_realms.registry.MRSoundRegistry;
 import net.alshanex.magic_realms.util.BanditCommands;
 import net.alshanex.magic_realms.util.GivePageCommand;
 import net.alshanex.magic_realms.util.HumanEntityCommands;
@@ -14,6 +19,8 @@ import net.alshanex.magic_realms.util.chimera.BloodSiphonManager;
 import net.alshanex.magic_realms.util.humans.mercenaries.EntityClass;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -26,12 +33,16 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent;
 import net.neoforged.neoforge.event.entity.living.LivingEquipmentChangeEvent;
 import net.neoforged.neoforge.event.server.ServerStartingEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.pixeldreamstudios.rpgdialogue.murmur.MurmurManager;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 
 @EventBusSubscriber(modid = MagicRealms.MODID)
 public class ServerEvents {
@@ -181,8 +192,53 @@ public class ServerEvents {
         }
     }
 
+    private static final Set<UUID> DRUM_LONG_BANGED = new HashSet<>();
+
+    public static void playDrumBeatSound(Level level, double x, double y, double z, SoundSource source) {
+        if (level.isClientSide) return;
+        level.playSound(null, x, y, z, MRSoundRegistry.DRUM_BEAT.get(), source, 2.2f, 1.0f);
+    }
+
+    private static boolean isHoldingMarcusDrum(Player player) {
+        return player.getMainHandItem().is(MRItems.MARCUS_DRUM.get())
+                || player.getOffhandItem().is(MRItems.MARCUS_DRUM.get());
+    }
+
+    @SubscribeEvent
+    public static void onDrumSpellOnCast(SpellOnCastEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player) || !isHoldingMarcusDrum(player)) return;
+        var spell = io.redspace.ironsspellbooks.api.registry.SpellRegistry.getSpell(event.getSpellId());
+        if (spell != null && spell.getCastType() == CastType.INSTANT) {
+            playDrumBeatSound(player.level(), player.getX(), player.getY(), player.getZ(), SoundSource.PLAYERS);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onDrumPlayerTick(PlayerTickEvent.Post event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) return;
+        MagicData magicData = MagicData.getPlayerMagicData(player);
+        if (magicData == null || !magicData.isCasting() || !isHoldingMarcusDrum(player)) {
+            DRUM_LONG_BANGED.remove(player.getUUID());
+            return;
+        }
+        CastType castType = magicData.getCastType();
+        int total = Math.max(10, magicData.getCastDuration());
+        int elapsed = total - magicData.getCastDurationRemaining();
+        if (castType == CastType.LONG) {
+            int bangTick = Math.round(total * 0.46f);
+            if (elapsed >= bangTick && DRUM_LONG_BANGED.add(player.getUUID())) {
+                playDrumBeatSound(player.level(), player.getX(), player.getY(), player.getZ(), SoundSource.PLAYERS);
+            }
+        } else if (castType == CastType.CONTINUOUS) {
+            if (elapsed >= 10 && (elapsed - 10) % 20 == 0) {
+                playDrumBeatSound(player.level(), player.getX(), player.getY(), player.getZ(), SoundSource.PLAYERS);
+            }
+        }
+    }
+
     @SubscribeEvent
     public static void onServerStarting(ServerStartingEvent event) {
         BloodSiphonManager.clear();
+        DRUM_LONG_BANGED.clear();
     }
 }

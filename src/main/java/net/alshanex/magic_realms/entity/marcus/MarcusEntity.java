@@ -139,6 +139,7 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
     private boolean blizzardTriggeredInPhase1 = false;
     private int blizzardSummonTimer = 0;
     private int cloneSummonCooldown = 0;
+    private boolean castDrumBanged = false;
     private boolean killedByTupilaq = false;
     private DamageSource pendingDeathSource = null;
     private LivingEntity lastAttackerEntity = null;
@@ -285,6 +286,19 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
     }
 
     @Override
+    public boolean canFreeze() {
+        return false;
+    }
+
+    @Override
+    public boolean canBeAffected(MobEffectInstance effect) {
+        if (effect.is(MobEffectRegistry.CHILLED)) {
+            return false;
+        }
+        return super.canBeAffected(effect);
+    }
+
+    @Override
     public boolean isInvulnerable() {
         return getIntroState() != INTRO_ACTIVE || isSummoningBlizzard() || super.isInvulnerable();
     }
@@ -304,6 +318,9 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
     @Override
     public void tick() {
         super.tick();
+        if (this.getTicksFrozen() > 0) {
+            this.setTicksFrozen(0);
+        }
         if (level().isClientSide) return;
 
         if (this.lastAttackerTicks > 0) {
@@ -351,6 +368,18 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
             this.getNavigation().stop();
             cancelCast();
             return;
+        }
+
+        if (isCasting() && !isTransitioning() && !isSummoningBlizzard()) {
+            var magicData = getMagicData();
+            int total = Math.max(10, magicData.getCastDuration());
+            int elapsed = total - magicData.getCastDurationRemaining();
+            if (!castDrumBanged && elapsed >= Math.round(total * 0.46f)) {
+                castDrumBanged = true;
+                net.alshanex.magic_realms.events.ServerEvents.playDrumBeatSound(level(), getX(), getY(), getZ(), SoundSource.HOSTILE);
+            }
+        } else {
+            castDrumBanged = false;
         }
 
         if (phaseMurmurWaitTicks > 0) {
@@ -495,7 +524,7 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
             if (dist > auraRadius) continue;
             double factor = 1.0 - (dist / auraRadius);
             double mult = net.alshanex.magic_realms.spells.MRBossSpellHelper.getFreezeBuildMultiplier(target);
-            int freezeAdd = Math.max(1, (int) Math.round((8 + 20 * factor) * mult));
+            int freezeAdd = Math.max(1, (int) Math.round((15 + 45 * factor) * mult));
             target.setTicksFrozen(Math.min(target.getTicksRequiredToFreeze() + 120, target.getTicksFrozen() + freezeAdd));
             if (net.alshanex.magic_realms.spells.MRBossSpellHelper.isWarmFromFire(target)) {
                 target.setTicksFrozen(Math.max(0, target.getTicksFrozen() - 25));
@@ -576,6 +605,7 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
         if (speed != null && !speed.hasModifier(BLIZZARD_SPEED_MOD)) {
             speed.addTransientModifier(new AttributeModifier(BLIZZARD_SPEED_MOD, 0.11, AttributeModifier.Operation.ADD_VALUE));
         }
+        net.alshanex.magic_realms.events.ServerEvents.playDrumBeatSound(level(), getX(), getY(), getZ(), SoundSource.HOSTILE);
         level().playSound(null, getX(), getY(), getZ(), SoundRegistry.ICE_CAST.get(), SoundSource.HOSTILE, 2.2f, 0.65f);
         if (level() instanceof ServerLevel sl) {
             io.redspace.ironsspellbooks.api.util.CameraShakeManager.addCameraShake(
@@ -643,6 +673,10 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
 
     @Override
     public void castComplete() {
+        if (!level().isClientSide && !castDrumBanged) {
+            net.alshanex.magic_realms.events.ServerEvents.playDrumBeatSound(level(), getX(), getY(), getZ(), SoundSource.HOSTILE);
+        }
+        castDrumBanged = false;
         super.castComplete();
     }
 
@@ -652,6 +686,9 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
     public boolean hurt(DamageSource source, float amount) {
         if (level().isClientSide) return super.hurt(source, amount);
         if (getIntroState() != INTRO_ACTIVE || isTransitioning() || isSummoningBlizzard() || phaseMurmurWaitTicks > 0 || isPhase3Frenzy() || isDying()) {
+            return false;
+        }
+        if (source.is(DamageTypeTags.IS_FREEZING)) {
             return false;
         }
         if (source.getEntity() instanceof LivingEntity attacker && attacker != this
@@ -1082,6 +1119,7 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
 
     private void triggerIntroPushbackSlam() {
         if (!(level() instanceof ServerLevel sl)) return;
+        net.alshanex.magic_realms.events.ServerEvents.playDrumBeatSound(level(), getX(), getY(), getZ(), SoundSource.HOSTILE);
         io.redspace.ironsspellbooks.api.util.CameraShakeManager.addCameraShake(
                 new io.redspace.ironsspellbooks.api.util.CameraShakeData(level(), 30, this.position(), 40.0f));
         MagicManager.spawnParticles(sl, new BlastwaveParticleOptions(SchoolRegistry.ICE.get().getTargetingColor(), 6.0f),

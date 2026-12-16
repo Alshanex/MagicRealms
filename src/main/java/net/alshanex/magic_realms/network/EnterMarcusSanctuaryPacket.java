@@ -58,6 +58,13 @@ public class EnterMarcusSanctuaryPacket implements CustomPacketPayload {
                 return;
             }
 
+            if (MarcusSanctuaryEvents.isBossfightActive(sanctuaryLevel)) {
+                serverPlayer.displayClientMessage(
+                        Component.translatable("message.magic_realms.sanctuary_fight_in_progress").withStyle(ChatFormatting.RED),
+                        true);
+                return;
+            }
+
             MarcusSanctuaryEvents.saveReturnPosition(serverPlayer);
             MarcusSanctuaryGenerator.ensureInitialized(sanctuaryLevel);
 

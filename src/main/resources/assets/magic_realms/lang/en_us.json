@@ -653,6 +653,7 @@
   "subtitles.magic_realms.order_lore_3": "The Order of the Veiled Eye: Log 3",
 
   "entity.magic_realms.marcus": "Marcus Thorpan, the Ilisiitsoq",
+  "entity.magic_realms.marcus_ice_clone": "Marcus Thorpan, the Ilisiitsoq",
 
   "item.magic_realms.marcus_drum": "Marcus's Drum",
   "item.magic_realms.ilisiitsoq_helmet": "Ilisiitsoq Hood",
@@ -665,6 +666,7 @@
   "message.magic_realms.den_trapdoor_locked": "This trapdoor is sealed. You need the Key to the Den.",
   "message.magic_realms.den_trapdoor_unlocked": "Unlocked the passage to the Frozen Graves.",
   "message.magic_realms.igloo_locked_bossfight": "You cannot leave the igloo while Marcus still stands!",
+  "message.magic_realms.sanctuary_fight_in_progress": "The Sanctuary is sealed while the fight against Marcus is in progress!",
 
   "spell.magic_realms.spike_barrage": "Spike Barrage",
   "spell.magic_realms.spike_barrage.guide": "Erupts a ring of ice spikes around the caster, knocking back and freezing nearby foes.",

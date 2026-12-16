@@ -1,6 +1,8 @@
 package net.alshanex.magic_realms.spells;
 
 import io.redspace.ironsspellbooks.api.magic.MagicData;
+import io.redspace.ironsspellbooks.api.registry.AttributeRegistry;
+import io.redspace.ironsspellbooks.api.registry.SchoolRegistry;
 import io.redspace.ironsspellbooks.api.util.Utils;
 import io.redspace.ironsspellbooks.capabilities.magic.TargetEntityCastData;
 import io.redspace.ironsspellbooks.entity.spells.ice_block.IceBlockProjectile;
@@ -73,8 +75,43 @@ public final class MRBossSpellHelper {
         }
     }
 
+    public static double getFreezeBuildMultiplier(LivingEntity target) {
+        double iceResist = target.getAttributeValue(AttributeRegistry.ICE_MAGIC_RESIST);
+        double bonusResist = Math.max(0.0, iceResist - 1.0);
+        // Most armor/items grant < +50% ice magic resist; scale so +50% slows freeze buildup by 70%
+        double resistFactor = Math.max(0.15, 1.0 - bonusResist * 1.4);
+        if (isWarmFromFire(target)) {
+            resistFactor *= 0.30;
+        }
+        return resistFactor;
+    }
+
+    public static boolean isWarmFromFire(LivingEntity target) {
+        if (target.isOnFire()) return true;
+        var magicData = MagicData.getPlayerMagicData(target);
+        if (magicData != null && magicData.isCasting() && magicData.getCastingSpell() != null) {
+            var spell = magicData.getCastingSpell().getSpell();
+            if (spell != null && spell.getSchoolType().equals(SchoolRegistry.FIRE.get())) {
+                return true;
+            }
+        }
+        for (var entity : target.level().getEntitiesOfClass(net.minecraft.world.entity.Entity.class, target.getBoundingBox().inflate(1.5))) {
+            if (entity instanceof io.redspace.ironsspellbooks.entity.spells.AoeEntity
+                    || entity instanceof net.minecraft.world.entity.AreaEffectCloud) {
+                String path = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).getPath();
+                if (path.contains("scorch") || path.contains("fire") || path.contains("flame") || path.contains("blaze") || path.contains("magma")) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     public static void freezeEntity(LivingEntity target, int frozenTicks, int chilledTicks) {
-        target.addEffect(new MobEffectInstance(MobEffectRegistry.CHILLED, chilledTicks, 1));
-        target.setTicksFrozen(Math.min(target.getTicksRequiredToFreeze() + 100, target.getTicksFrozen() + frozenTicks));
+        double mult = getFreezeBuildMultiplier(target);
+        int scaledFrozen = Math.max(1, (int) Math.round(frozenTicks * mult));
+        int scaledChilled = Math.max(10, (int) Math.round(chilledTicks * mult));
+        target.addEffect(new MobEffectInstance(MobEffectRegistry.CHILLED, scaledChilled, 1));
+        target.setTicksFrozen(Math.min(target.getTicksRequiredToFreeze() + 100, target.getTicksFrozen() + scaledFrozen));
     }
 }

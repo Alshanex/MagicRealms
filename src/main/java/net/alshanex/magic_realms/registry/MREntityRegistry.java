@@ -19,6 +19,7 @@ import net.alshanex.magic_realms.entity.humans.HostileRandomHumanEntity;
 import net.alshanex.magic_realms.entity.slime.MagicSlimeEntity;
 import net.alshanex.magic_realms.entity.slime.SummonedMagicSlimeEntity;
 import net.alshanex.magic_realms.entity.marcus.MarcusEntity;
+import net.alshanex.magic_realms.entity.marcus.MarcusIceCloneEntity;
 import net.alshanex.magic_realms.entity.spells.BloodIceBlockProjectile;
 import net.alshanex.magic_realms.entity.spells.BloodIceSpikeEntity;
 import net.alshanex.magic_realms.entity.spells.HomingIceSpikeRunnerEntity;
@@ -191,5 +192,13 @@ public class MREntityRegistry {
                             .clientTrackingRange(64)
                             .fireImmune()
                             .build(ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "marcus").toString())
+            );
+
+    public static final DeferredHolder<EntityType<?>, EntityType<MarcusIceCloneEntity>> MARCUS_ICE_CLONE =
+            ENTITIES.register("marcus_ice_clone", () ->
+                    EntityType.Builder.<MarcusIceCloneEntity>of(MarcusIceCloneEntity::new, MobCategory.MONSTER)
+                            .sized(0.8f, 2.2f)
+                            .clientTrackingRange(64)
+                            .build(ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "marcus_ice_clone").toString())
             );
 }

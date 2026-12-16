@@ -45,5 +45,6 @@ public class CommonSetup {
         event.put(MREntityRegistry.WIZARD_ENDERMAN.get(), WizardEndermanEntity.createAttributes().build());
         event.put(MREntityRegistry.CHIMERA_ENTITY.get(), ChimeraEntity.createAttributes().build());
         event.put(MREntityRegistry.MARCUS.get(), MarcusEntity.createAttributes().build());
+        event.put(MREntityRegistry.MARCUS_ICE_CLONE.get(), net.alshanex.magic_realms.entity.marcus.MarcusIceCloneEntity.createAttributes().build());
     }
 }

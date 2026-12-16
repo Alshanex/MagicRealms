@@ -2,13 +2,11 @@ package net.alshanex.magic_realms.entity.marcus;
 
 import io.redspace.ironsspellbooks.api.registry.AttributeRegistry;
 import io.redspace.ironsspellbooks.api.registry.SchoolRegistry;
-import io.redspace.ironsspellbooks.api.spells.AbstractSpell;
 import io.redspace.ironsspellbooks.api.util.Utils;
 import io.redspace.ironsspellbooks.capabilities.magic.MagicManager;
 import io.redspace.ironsspellbooks.damage.ISSDamageTypes;
 import io.redspace.ironsspellbooks.entity.mobs.abstract_spell_casting_mob.AbstractSpellCastingMob;
 import io.redspace.ironsspellbooks.entity.mobs.frozen_humanoid.FrozenHumanoid;
-import io.redspace.ironsspellbooks.entity.mobs.goals.WizardAttackGoal;
 import io.redspace.ironsspellbooks.particle.BlastwaveParticleOptions;
 import io.redspace.ironsspellbooks.registries.ItemRegistry;
 import io.redspace.ironsspellbooks.registries.MobEffectRegistry;
@@ -23,6 +21,7 @@ import net.alshanex.magic_realms.registry.MRSpellRegistry;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
@@ -41,6 +40,7 @@ import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.BossEvent;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -96,6 +96,10 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
             SynchedEntityData.defineId(MarcusEntity.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<Float> DATA_SHIELD_BAR =
             SynchedEntityData.defineId(MarcusEntity.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Boolean> DATA_BLIZZARD =
+            SynchedEntityData.defineId(MarcusEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> DATA_SUMMONING_BLIZZARD =
+            SynchedEntityData.defineId(MarcusEntity.class, EntityDataSerializers.BOOLEAN);
 
     public static final int INTRO_SITTING = 0;
     public static final int INTRO_PREPARING = 1;
@@ -106,9 +110,12 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
     private static final ResourceLocation PHASE_3_BLOOD_MOD = ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "marcus_p3_blood");
     private static final ResourceLocation PHASE_3_SPEED_MOD = ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "marcus_p3_speed");
     private static final ResourceLocation PHASE_3_CAST_MOD = ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "marcus_p3_cast");
+    private static final ResourceLocation BLIZZARD_SPEED_MOD = ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "marcus_blizzard_speed");
     private static final ResourceLocation CONFIG_MOD_ID = ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "config");
 
     private static final int TRANSITION_TICKS = 60;
+    private static final int BLIZZARD_SUMMON_TICKS = 45;
+    private static final int CLONE_SUMMON_COOLDOWN_TICKS = 200; // 10 seconds
     private static final int FRENZY_DURATION_TICKS = 300; // 15 seconds
     private static final int STUN_DURATION_TICKS = 200; // 10 seconds
     private static final int DEATH_DURATION_TICKS = 600; // 30 seconds (waits for final murmur + vanish)
@@ -120,7 +127,6 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
             BossEvent.BossBarOverlay.NOTCHED_10
     );
 
-    private WizardAttackGoal spellAttackGoal;
     private int transitionTimer = 0;
     private int phaseMurmurWaitTicks = 0;
     private float lockedPhaseYaw = 0.0f;
@@ -130,6 +136,9 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
     private int customDeathTicks = 0;
     private int introTimer = 0;
     private boolean hasSpokenIntro = false;
+    private boolean blizzardTriggeredInPhase1 = false;
+    private int blizzardSummonTimer = 0;
+    private int cloneSummonCooldown = 0;
     private boolean killedByTupilaq = false;
     private DamageSource pendingDeathSource = null;
     private LivingEntity lastAttackerEntity = null;
@@ -209,56 +218,20 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
         builder.define(DATA_DEATH_TICKS, 0);
         builder.define(DATA_BOSS_BAR_ID, "");
         builder.define(DATA_SHIELD_BAR, 0.0f);
+        builder.define(DATA_BLIZZARD, false);
+        builder.define(DATA_SUMMONING_BLIZZARD, false);
     }
 
     @Override
     protected void registerGoals() {
         this.goalSelector.addGoal(0, new FloatGoal(this));
-        this.spellAttackGoal = new WizardAttackGoal(this, 1.10f, 65, 110) {
-            @Override
-            public boolean canUse() {
-                return getIntroState() == INTRO_ACTIVE && !isTransitioning() && !isStunned() && super.canUse();
-            }
-
-            @Override
-            public boolean canContinueToUse() {
-                return getIntroState() == INTRO_ACTIVE && !isTransitioning() && !isStunned() && super.canContinueToUse();
-            }
-        };
-        applyPhaseSpells(1);
-        this.goalSelector.addGoal(2, this.spellAttackGoal);
+        this.goalSelector.addGoal(2, new MarcusCombatGoal(this));
         this.goalSelector.addGoal(7, new WaterAvoidingRandomStrollGoal(this, 0.9));
         this.goalSelector.addGoal(8, new LookAtPlayerGoal(this, Player.class, 12.0F));
         this.goalSelector.addGoal(9, new RandomLookAroundGoal(this));
 
         this.targetSelector.addGoal(1, new HurtByTargetGoal(this));
         this.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, true));
-    }
-
-    private void applyPhaseSpells(int phase) {
-        if (this.spellAttackGoal == null) return;
-        switch (phase) {
-            case 1 -> this.spellAttackGoal.setSpells(
-                    List.of(MRSpellRegistry.ICE_SPIKE.get(), MRSpellRegistry.ICE_SNAKE.get(), MRSpellRegistry.GLACIER_BREAKDOWN.get()),
-                    List.of(MRSpellRegistry.SPIKE_BARRAGE.get()),
-                    List.of(),
-                    List.of()
-            );
-            case 2 -> this.spellAttackGoal.setSpells(
-                    List.of(MRSpellRegistry.BLOODY_ICE_SPIKE.get(), MRSpellRegistry.BLOODY_GLACIER_BREAKDOWN.get(),
-                            MRSpellRegistry.BLOOD_SAMPLE.get(), MRSpellRegistry.ICE_SPIKE.get(), MRSpellRegistry.ICE_SNAKE.get()),
-                    List.of(MRSpellRegistry.BLOOD_WAVE.get()),
-                    List.of(),
-                    List.of(MRSpellRegistry.BLOOD_TRANSFUSION.get(), MRSpellRegistry.AWAKENING.get())
-            );
-            case 3 -> this.spellAttackGoal.setSpells(
-                    List.of(MRSpellRegistry.BLOODY_ICE_SPIKE.get(), MRSpellRegistry.BLOODY_GLACIER_BREAKDOWN.get(),
-                            MRSpellRegistry.BLOODY_ICE_SERPENT.get(), MRSpellRegistry.BLOOD_SAMPLE.get()),
-                    List.of(MRSpellRegistry.BLOOD_WAVE.get()),
-                    List.of(),
-                    List.of()
-            );
-        }
     }
 
     // Phase & State Getters/Setters
@@ -270,6 +243,9 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
     public boolean isPhase3Frenzy() { return getPhase() == 3 && this.entityData.get(DATA_FRENZY); }
     public boolean isDying() { return this.entityData.get(DATA_DYING); }
     public float getIceCoat() { return this.entityData.get(DATA_ICE_COAT); }
+    public boolean isBlizzardActive() { return this.entityData.get(DATA_BLIZZARD); }
+    public boolean isSummoningBlizzard() { return this.entityData.get(DATA_SUMMONING_BLIZZARD); }
+    public int getCloneSummonCooldown() { return this.cloneSummonCooldown; }
 
     public LivingEntity getLastAttackerEntity() {
         return (this.lastAttackerEntity != null && this.lastAttackerEntity.isAlive() && this.lastAttackerTicks > 0)
@@ -289,6 +265,9 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
 
     @Override
     public boolean isAlliedTo(net.minecraft.world.entity.Entity other) {
+        if (other instanceof MarcusIceCloneEntity clone && this.getUUID().equals(clone.getMasterUUID())) {
+            return true;
+        }
         if (other instanceof ChimeraEntity chimera && this.getUUID().equals(chimera.getMasterUUID().orElse(null))) {
             return !chimera.hasBetrayedMaster() && !this.isStunned();
         }
@@ -302,17 +281,17 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
 
     @Override
     public boolean isPushable() {
-        return getIntroState() == INTRO_ACTIVE && !isTransitioning() && !isStunned() && super.isPushable();
+        return getIntroState() == INTRO_ACTIVE && !isTransitioning() && !isSummoningBlizzard() && !isStunned() && super.isPushable();
     }
 
     @Override
     public boolean isInvulnerable() {
-        return getIntroState() != INTRO_ACTIVE || super.isInvulnerable();
+        return getIntroState() != INTRO_ACTIVE || isSummoningBlizzard() || super.isInvulnerable();
     }
 
     @Override
     protected boolean isImmobile() {
-        return getIntroState() != INTRO_ACTIVE || isTransitioning() || isStunned() || isDying() || super.isImmobile();
+        return getIntroState() != INTRO_ACTIVE || isTransitioning() || isSummoningBlizzard() || isStunned() || isDying() || super.isImmobile();
     }
 
     @Override
@@ -393,6 +372,25 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
             return;
         }
 
+        if (isSummoningBlizzard()) {
+            this.getNavigation().stop();
+            cancelCast();
+            this.setYRot(lockedPhaseYaw);
+            this.setYHeadRot(lockedPhaseYaw);
+            this.yBodyRot = lockedPhaseYaw;
+            this.yRotO = lockedPhaseYaw;
+            this.yHeadRotO = lockedPhaseYaw;
+            this.yBodyRotO = lockedPhaseYaw;
+            blizzardSummonTimer--;
+            if (blizzardSummonTimer == 15) {
+                startPhase1Blizzard();
+            }
+            if (blizzardSummonTimer <= 0) {
+                this.entityData.set(DATA_SUMMONING_BLIZZARD, false);
+            }
+            return;
+        }
+
         if (isTransitioning()) {
             this.getNavigation().stop();
             cancelCast();
@@ -439,8 +437,11 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
             MurmurManager.speak(this, Component.translatable("murmur.magic_realms.marcus.phase_1_intro"), MurmurManager.EARSHOT);
         }
 
-        if (getIntroState() == INTRO_ACTIVE && !isTransitioning() && getPhase() == 1) {
+        if (getIntroState() == INTRO_ACTIVE && !isTransitioning() && phaseMurmurWaitTicks == 0 && getPhase() == 1) {
             tickPhase1FreezeAura();
+            tickPhase1Blizzard();
+        } else if (isBlizzardActive()) {
+            stopPhase1Blizzard();
         }
         if (getIntroState() == INTRO_ACTIVE && getPhase() == 2 && !isTransitioning()) {
             tryCreateMixedTupilaqFromParts();
@@ -456,7 +457,7 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
         this.bossEvent.setProgress(getHealth() / getMaxHealth());
         this.bossEvent.setName(Component.translatable("entity.magic_realms.marcus"));
         int phase = getPhase();
-        boolean invulnerable = isTransitioning() || phaseMurmurWaitTicks > 0 || isPhase3Frenzy() || isStunned() || phase == 3;
+        boolean invulnerable = isTransitioning() || isSummoningBlizzard() || phaseMurmurWaitTicks > 0 || isPhase3Frenzy() || isStunned() || phase == 3;
         if (invulnerable) {
             this.bossEvent.setColor(BossEvent.BossBarColor.WHITE);
             this.entityData.set(DATA_SHIELD_BAR, -1.0f);
@@ -493,9 +494,13 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
             double dist = this.distanceTo(target);
             if (dist > auraRadius) continue;
             double factor = 1.0 - (dist / auraRadius);
-            int freezeAdd = (int) (15 + 45 * factor);
+            double mult = net.alshanex.magic_realms.spells.MRBossSpellHelper.getFreezeBuildMultiplier(target);
+            int freezeAdd = Math.max(1, (int) Math.round((8 + 20 * factor) * mult));
             target.setTicksFrozen(Math.min(target.getTicksRequiredToFreeze() + 120, target.getTicksFrozen() + freezeAdd));
-            target.addEffect(new MobEffectInstance(MobEffectRegistry.CHILLED, 40, dist < 4.0 ? 1 : 0));
+            if (net.alshanex.magic_realms.spells.MRBossSpellHelper.isWarmFromFire(target)) {
+                target.setTicksFrozen(Math.max(0, target.getTicksFrozen() - 25));
+            }
+            target.addEffect(new MobEffectInstance(MobEffectRegistry.CHILLED, (int) Math.max(15, Math.round(35 * mult)), dist < 3.5 ? 1 : 0));
             clearFreezeBlockedEffects(target);
 
             if (!(target instanceof Player) && dist <= 3.5 && target.isFullyFrozen()) {
@@ -525,15 +530,119 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
         }
     }
 
-    @Override
-    public void castComplete() {
-        if (!level().isClientSide && getPhase() == 1) {
-            AbstractSpell spell = getMagicData().getCastingSpell().getSpell();
-            if (spell != null && spell.getSchoolType().equals(SchoolRegistry.ICE.get())) {
-                float current = getIceCoat();
-                this.entityData.set(DATA_ICE_COAT, Math.min(0.70f, current + 0.05f));
+    private void tickPhase1Blizzard() {
+        if (!blizzardTriggeredInPhase1 && getHealth() <= getMaxHealth() * 0.5f) {
+            blizzardTriggeredInPhase1 = true;
+            this.lockedPhaseYaw = this.getYRot();
+            this.blizzardSummonTimer = BLIZZARD_SUMMON_TICKS;
+            this.entityData.set(DATA_SUMMONING_BLIZZARD, true);
+            cancelCast();
+            this.getNavigation().stop();
+            return;
+        }
+        if (!isBlizzardActive()) return;
+
+        if (this.cloneSummonCooldown > 0) {
+            this.cloneSummonCooldown--;
+        }
+
+        if (level() instanceof ServerLevel sl && this.tickCount % 2 == 0) {
+            for (int i = 0; i < 18; i++) {
+                double rx = getX() + (this.random.nextDouble() - 0.5) * 34.0;
+                double ry = getY() + 0.5 + this.random.nextDouble() * 8.0;
+                double rz = getZ() + (this.random.nextDouble() - 0.5) * 34.0;
+                sl.sendParticles(ParticleTypes.SNOWFLAKE, rx, ry, rz, 1, 0.4, -0.1, 0.25, 0.08);
             }
         }
+
+        if (this.tickCount % 10 == 0) {
+            // Blizzard recovers Marcus's Phase 1 Ice Coat DR over time
+            float current = getIceCoat();
+            if (current < 0.70f) {
+                this.entityData.set(DATA_ICE_COAT, Math.min(0.70f, current + 0.015f));
+            }
+            // Slow players in the battlefield
+            for (Player player : level().getEntitiesOfClass(Player.class, getBoundingBox().inflate(48.0))) {
+                if (!player.isSpectator()) {
+                    player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 40, 1, false, true, true));
+                }
+            }
+        }
+    }
+
+    private void startPhase1Blizzard() {
+        this.entityData.set(DATA_BLIZZARD, true);
+        var speed = getAttribute(Attributes.MOVEMENT_SPEED);
+        if (speed != null && !speed.hasModifier(BLIZZARD_SPEED_MOD)) {
+            speed.addTransientModifier(new AttributeModifier(BLIZZARD_SPEED_MOD, 0.11, AttributeModifier.Operation.ADD_VALUE));
+        }
+        level().playSound(null, getX(), getY(), getZ(), SoundRegistry.ICE_CAST.get(), SoundSource.HOSTILE, 2.2f, 0.65f);
+        if (level() instanceof ServerLevel sl) {
+            io.redspace.ironsspellbooks.api.util.CameraShakeManager.addCameraShake(
+                    new io.redspace.ironsspellbooks.api.util.CameraShakeData(level(), 25, this.position(), 40.0f));
+            MagicManager.spawnParticles(sl, ParticleHelper.SNOWFLAKE, getX(), getY() + 1.5, getZ(), 90, 6.0, 2.5, 6.0, 0.25, false);
+        }
+    }
+
+    private void stopPhase1Blizzard() {
+        this.entityData.set(DATA_SUMMONING_BLIZZARD, false);
+        this.blizzardSummonTimer = 0;
+        this.cloneSummonCooldown = 0;
+        discardIceClones();
+        if (!isBlizzardActive()) return;
+        this.entityData.set(DATA_BLIZZARD, false);
+        var speed = getAttribute(Attributes.MOVEMENT_SPEED);
+        if (speed != null) {
+            speed.removeModifier(BLIZZARD_SPEED_MOD);
+        }
+        for (Player player : level().getEntitiesOfClass(Player.class, getBoundingBox().inflate(64.0))) {
+            player.removeEffect(MobEffects.MOVEMENT_SLOWDOWN);
+        }
+    }
+
+    public int countAliveIceClones() {
+        int count = 0;
+        for (MarcusIceCloneEntity clone : level().getEntitiesOfClass(MarcusIceCloneEntity.class, getBoundingBox().inflate(64.0))) {
+            if (clone.isAlive() && this.getUUID().equals(clone.getMasterUUID())) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    public boolean summonIceClone() {
+        if (level().isClientSide || !isBlizzardActive() || cloneSummonCooldown > 0 || countAliveIceClones() >= 2) {
+            return false;
+        }
+        double angle = this.random.nextDouble() * Math.PI * 2.0;
+        double x = Math.max(-11.0, Math.min(11.0, getX() + Math.cos(angle) * 3.8));
+        double z = Math.max(-12.0, Math.min(14.0, getZ() + Math.sin(angle) * 3.8));
+
+        MarcusIceCloneEntity clone = new MarcusIceCloneEntity(MREntityRegistry.MARCUS_ICE_CLONE.get(), level());
+        clone.setPos(x, 65.0, z);
+        clone.setYRot(this.getYRot());
+        clone.setMasterUUID(this.getUUID());
+        clone.setTarget(this.getTarget());
+        level().addFreshEntity(clone);
+
+        if (level() instanceof ServerLevel sl) {
+            MagicManager.spawnParticles(sl, ParticleHelper.SNOWFLAKE, x, 66.0, z, 35, 0.5, 0.8, 0.5, 0.12, false);
+        }
+        level().playSound(null, x, 66.0, z, SoundRegistry.ICE_CAST.get(), SoundSource.HOSTILE, 1.4f, 1.15f);
+        this.cloneSummonCooldown = CLONE_SUMMON_COOLDOWN_TICKS;
+        return true;
+    }
+
+    private void discardIceClones() {
+        for (MarcusIceCloneEntity clone : level().getEntitiesOfClass(MarcusIceCloneEntity.class, getBoundingBox().inflate(64.0))) {
+            if (this.getUUID().equals(clone.getMasterUUID())) {
+                clone.discard();
+            }
+        }
+    }
+
+    @Override
+    public void castComplete() {
         super.castComplete();
     }
 
@@ -542,7 +651,7 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
     @Override
     public boolean hurt(DamageSource source, float amount) {
         if (level().isClientSide) return super.hurt(source, amount);
-        if (getIntroState() != INTRO_ACTIVE || isTransitioning() || phaseMurmurWaitTicks > 0 || isPhase3Frenzy() || isDying()) {
+        if (getIntroState() != INTRO_ACTIVE || isTransitioning() || isSummoningBlizzard() || phaseMurmurWaitTicks > 0 || isPhase3Frenzy() || isDying()) {
             return false;
         }
         if (source.getEntity() instanceof LivingEntity attacker && attacker != this
@@ -604,6 +713,7 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
 
     private void startPhaseTransition(int nextPhase) {
         if (this.phaseMurmurWaitTicks > 0 || isTransitioning()) return;
+        stopPhase1Blizzard();
         this.pendingPhaseAfterTransition = nextPhase;
         this.lockedPhaseYaw = this.getYRot();
         this.phaseMurmurWaitTicks = 140; // 7s wait for phase murmur to finish before transition animation
@@ -624,7 +734,6 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
         this.entityData.set(DATA_TRANSITIONING, false);
         int nextPhase = this.pendingPhaseAfterTransition;
         setPhase(nextPhase);
-        applyPhaseSpells(nextPhase);
 
         if (nextPhase == 2) {
             this.entityData.set(DATA_ICE_COAT, 0.0f);
@@ -670,12 +779,13 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
 
     public void resetToPhaseOne() {
         if (level().isClientSide) return;
+        stopPhase1Blizzard();
+        this.blizzardTriggeredInPhase1 = false;
         this.entityData.set(DATA_FRENZY, false);
         this.entityData.set(DATA_STUNNED, false);
         this.entityData.set(DATA_TRANSITIONING, false);
         this.entityData.set(DATA_ICE_COAT, 0.70f);
         setPhase(1);
-        applyPhaseSpells(1);
         this.setHealth(this.getMaxHealth());
         removePhaseModifiers();
         for (ChimeraEntity tupilaq : getOwnedTupilaqs()) {
@@ -771,6 +881,15 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
         return count;
     }
 
+    public boolean hasDownedTupilaqs() {
+        for (ChimeraEntity c : getOwnedTupilaqs()) {
+            if (c.isAlive() && c.isDowned()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     // Death & Drops
 
     @Override
@@ -788,6 +907,7 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
             return;
         }
         if (!level().isClientSide && !isDying()) {
+            stopPhase1Blizzard();
             this.entityData.set(DATA_DYING, true);
             this.entityData.set(DATA_STUNNED, false);
             this.entityData.set(DATA_FRENZY, false);
@@ -918,6 +1038,8 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
         tag.putInt("MarcusIntroState", getIntroState());
         tag.putInt("MarcusIntroTimer", introTimer);
         tag.putBoolean("MarcusSpokenIntro", hasSpokenIntro);
+        tag.putBoolean("MarcusBlizzardTriggered", blizzardTriggeredInPhase1);
+        tag.putBoolean("MarcusBlizzardActive", isBlizzardActive());
         ListTag partsTag = new ListTag();
         for (ResourceLocation id : scatteredPartPool) {
             partsTag.add(StringTag.valueOf(id.toString()));
@@ -931,7 +1053,6 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
         if (tag.contains("MarcusPhase")) {
             int phase = tag.getInt("MarcusPhase");
             setPhase(phase);
-            applyPhaseSpells(phase);
         }
         this.entityData.set(DATA_TRANSITIONING, tag.getBoolean("MarcusTransitioning"));
         this.entityData.set(DATA_STUNNED, tag.getBoolean("MarcusStunned"));
@@ -943,6 +1064,12 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
         this.frenzyTimer = tag.getInt("MarcusFrenzyTimer");
         this.introTimer = tag.getInt("MarcusIntroTimer");
         this.hasSpokenIntro = tag.getBoolean("MarcusSpokenIntro");
+        this.blizzardTriggeredInPhase1 = tag.getBoolean("MarcusBlizzardTriggered");
+        if (tag.getBoolean("MarcusBlizzardActive") && getPhase() == 1) {
+            startPhase1Blizzard();
+        } else {
+            stopPhase1Blizzard();
+        }
         this.scatteredPartPool.clear();
         if (tag.contains("MarcusScatteredParts", Tag.TAG_LIST)) {
             ListTag partsTag = tag.getList("MarcusScatteredParts", Tag.TAG_STRING);
@@ -1076,6 +1203,11 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
         if (isStunned()) {
             state.getController().setAnimationSpeed(1.0);
             state.getController().setAnimation(RawAnimation.begin().thenLoop("animation.inuit_mage.stunned"));
+            return PlayState.CONTINUE;
+        }
+        if (isSummoningBlizzard()) {
+            state.getController().setAnimationSpeed(67.0 / BLIZZARD_SUMMON_TICKS);
+            state.getController().setAnimation(RawAnimation.begin().thenPlay("golpe_tambor"));
             return PlayState.CONTINUE;
         }
         if (isCasting()) {

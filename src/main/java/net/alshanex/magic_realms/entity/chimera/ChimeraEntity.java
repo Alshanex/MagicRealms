@@ -483,6 +483,9 @@ public class ChimeraEntity extends PathfinderMob implements GeoEntity, IMagicSum
 
         if (!level().isClientSide && bloodTransfusionInvulnTicks > 0) {
             bloodTransfusionInvulnTicks--;
+            if (bloodTransfusionInvulnTicks % 5 == 0) {
+                MagicManager.spawnParticles(level(), ParticleHelper.BLOOD, getX(), getY() + getBbHeight() * 0.5, getZ(), 6, 0.35, 0.45, 0.35, 0.04, false);
+            }
         }
 
         if (!level().isClientSide && getAnimState() == STATE_NORMAL && masterUUID != null && level() instanceof ServerLevel sl) {
@@ -870,6 +873,10 @@ public class ChimeraEntity extends PathfinderMob implements GeoEntity, IMagicSum
 
     public void setBloodTransfusionInvulnerableTicks(int ticks) {
         this.bloodTransfusionInvulnTicks = ticks;
+    }
+
+    public boolean isBloodTransfusionActive() {
+        return this.bloodTransfusionInvulnTicks > 0;
     }
 
     public void forceDowned() {

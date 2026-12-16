@@ -48,19 +48,28 @@ public class BloodTransfusionSpell extends AbstractSpell {
     @Override
     public boolean checkPreCastConditions(Level level, int spellLevel, LivingEntity entity, MagicData playerMagicData) {
         if (entity.getHealth() <= entity.getMaxHealth() * 0.20f) return false;
-        return !getAliveTupilaqs(level, entity).isEmpty();
+        List<ChimeraEntity> alive = getAliveTupilaqs(level, entity);
+        long activeCount = alive.stream().filter(ChimeraEntity::isBloodTransfusionActive).count();
+        if (activeCount >= 2) return false;
+        return alive.stream().anyMatch(c -> !c.isBloodTransfusionActive());
     }
 
     @Override
     public void onCast(Level level, int spellLevel, LivingEntity entity, CastSource castSource, MagicData playerMagicData) {
         List<ChimeraEntity> alive = getAliveTupilaqs(level, entity);
-        if (!alive.isEmpty() && entity.getHealth() > entity.getMaxHealth() * 0.20f) {
+        long activeCount = alive.stream().filter(ChimeraEntity::isBloodTransfusionActive).count();
+        int remainingSlots = (int) Math.max(0, 2 - activeCount);
+        if (remainingSlots > 0 && !alive.isEmpty() && entity.getHealth() > entity.getMaxHealth() * 0.20f) {
             float cost = entity.getMaxHealth() * 0.10f;
             entity.setHealth(Math.max(1.0f, entity.getHealth() - cost));
+            int buffed = 0;
             for (ChimeraEntity tupilaq : alive) {
-                tupilaq.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 200, 2));
-                tupilaq.setBloodTransfusionInvulnerableTicks(200);
+                if (tupilaq.isBloodTransfusionActive()) continue;
+                tupilaq.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 140, 2));
+                tupilaq.setBloodTransfusionInvulnerableTicks(100);
                 MagicManager.spawnParticles(level, ParticleHelper.BLOOD, tupilaq.getX(), tupilaq.getY() + 1.0, tupilaq.getZ(), 25, 0.4, 0.5, 0.4, 0.1, false);
+                buffed++;
+                if (buffed >= remainingSlots) break;
             }
         }
         super.onCast(level, spellLevel, entity, castSource, playerMagicData);

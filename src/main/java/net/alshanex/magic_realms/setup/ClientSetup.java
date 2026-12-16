@@ -62,6 +62,7 @@ public class ClientSetup {
         event.registerEntityRenderer(MREntityRegistry.BLOOD_ICE_SPIKE.get(), BloodIceSpikeRenderer::new);
         event.registerEntityRenderer(MREntityRegistry.BLOOD_ICE_BLOCK.get(), BloodIceBlockRenderer::new);
         event.registerEntityRenderer(MREntityRegistry.MARCUS.get(), MarcusRenderer::new);
+        event.registerEntityRenderer(MREntityRegistry.MARCUS_ICE_CLONE.get(), net.alshanex.magic_realms.entity.marcus.MarcusIceCloneRenderer::new);
 
         event.registerEntityRenderer(MREntityRegistry.SEAT.get(), NoopRenderer::new);
 

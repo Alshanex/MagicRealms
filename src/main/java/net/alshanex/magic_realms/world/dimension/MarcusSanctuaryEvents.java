@@ -14,6 +14,7 @@ import net.alshanex.magic_realms.block.IcePedestalBlock;
 import net.alshanex.magic_realms.block.IceTombBlock;
 import net.alshanex.magic_realms.entity.chimera.ChimeraEntity;
 import net.alshanex.magic_realms.entity.marcus.MarcusEntity;
+import net.alshanex.magic_realms.entity.marcus.MarcusIceCloneEntity;
 import net.alshanex.magic_realms.entity.tim.TimEntity;
 import net.alshanex.magic_realms.item.MarcusSpellbookItem;
 import net.alshanex.magic_realms.registry.MRDataComponentRegistry;
@@ -486,6 +487,13 @@ public class MarcusSanctuaryEvents {
     }
 
     @SubscribeEvent
+    public static void onIncomingDamage(net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent event) {
+        if (event.getSource().getEntity() instanceof MarcusIceCloneEntity clone && !clone.isShattering()) {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
     public static void onLivingDamage(LivingDamageEvent.Post event) {
         if (event.getEntity().level() instanceof ServerLevel serverLevel && isSanctuary(serverLevel)) {
             MarcusSanctuarySavedData.get(serverLevel).setArenaDirty(true);
@@ -506,7 +514,9 @@ public class MarcusSanctuaryEvents {
         }
 
         // Tupilaq revival when any non-Marcus entity is hurt within 3 blocks of downed parts (Phase 2 only)
-        if (!(event.getEntity() instanceof MarcusEntity) && !(event.getEntity() instanceof ChimeraEntity)) {
+        if (!(event.getEntity() instanceof MarcusEntity)
+                && !(event.getEntity() instanceof MarcusIceCloneEntity)
+                && !(event.getEntity() instanceof ChimeraEntity)) {
             for (ChimeraEntity chimera : serverLevel.getEntitiesOfClass(ChimeraEntity.class,
                     event.getEntity().getBoundingBox().inflate(3.0), ChimeraEntity::isDowned)) {
                 if (isMasterInPhase3(serverLevel, chimera)) continue;
@@ -589,7 +599,7 @@ public class MarcusSanctuaryEvents {
         }
     }
 
-    @SubscribeEvent
+    @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onPlayerClone(PlayerEvent.Clone event) {
         if (!event.isWasDeath()) return;
         if (!(event.getEntity() instanceof ServerPlayer newPlayer)) return;
@@ -637,20 +647,33 @@ public class MarcusSanctuaryEvents {
     }
 
     @SubscribeEvent
+    public static void onFireSpellThaw(SpellOnCastEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player) || !isSanctuary(player.level())) return;
+        if (event.getSchoolType().equals(SchoolRegistry.FIRE.get()) && player.getTicksFrozen() > 0) {
+            player.setTicksFrozen(Math.max(0, player.getTicksFrozen() - 45));
+        }
+    }
+
+    public static boolean isBossfightActive(ServerLevel sl) {
+        return !sl.getEntitiesOfClass(MarcusEntity.class, new AABB(-40, 50, -40, 40, 90, 40),
+                m -> m.isAlive() && !m.isDying() && (m.getIntroState() != MarcusEntity.INTRO_SITTING
+                        || m.getTarget() != null || m.getPhase() > 1 || m.getHealth() < m.getMaxHealth())).isEmpty();
+    }
+
+    @SubscribeEvent
     public static void onPlayerTick(PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         if (!(player.level() instanceof ServerLevel sl) || !isSanctuary(sl)) return;
+        if (player.getTicksFrozen() > 0 && net.alshanex.magic_realms.spells.MRBossSpellHelper.isWarmFromFire(player)) {
+            player.setTicksFrozen(Math.max(0, player.getTicksFrozen() - 3));
+        }
         if (player.isCreative() || player.isSpectator()) return;
         if (player.tickCount % 5 != 0) return;
 
-        boolean fightActive = !sl.getEntitiesOfClass(MarcusEntity.class, new AABB(-40, 50, -40, 40, 90, 40),
-                m -> m.isAlive() && !m.isDying() && (m.getTarget() != null || m.getPhase() > 1 || m.getHealth() < m.getMaxHealth())).isEmpty();
-        if (!fightActive) return;
+        if (!isBossfightActive(sl)) return;
 
-        if (player.getZ() > 19.2 || player.getY() < 62.0) {
-            double clampedZ = Math.min(player.getZ(), 18.0);
-            double clampedY = Math.max(player.getY(), 65.0);
-            player.teleportTo(sl, Math.max(-14.0, Math.min(14.0, player.getX())), clampedY, clampedZ, player.getYRot(), player.getXRot());
+        if (player.getZ() > 19.2 || player.getZ() < -19.0 || Math.abs(player.getX()) > 16.0 || player.getY() < 62.0) {
+            player.teleportTo(sl, 0.5, 65.0, 12.0, 180.0f, 0.0f);
             player.displayClientMessage(
                     Component.translatable("message.magic_realms.igloo_locked_bossfight").withStyle(ChatFormatting.RED),
                     true

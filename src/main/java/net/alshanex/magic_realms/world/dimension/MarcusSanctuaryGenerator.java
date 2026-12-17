@@ -27,6 +27,9 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.level.block.state.properties.ChestType;
 import net.minecraft.world.level.block.state.properties.Half;
+import net.minecraft.world.level.levelgen.feature.Feature;
+import net.minecraft.world.level.levelgen.feature.FeaturePlaceContext;
+import net.minecraft.world.level.levelgen.feature.configurations.FeatureConfiguration;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.phys.AABB;
@@ -58,6 +61,7 @@ public final class MarcusSanctuaryGenerator {
         MarcusSanctuarySavedData data = MarcusSanctuarySavedData.get(level);
         if (!data.isInitialized()) {
             buildSanctuary(level);
+            generateSurroundingIceSpikes(level);
             data.setInitialized(true);
             data.setArenaDirty(false);
         }
@@ -109,6 +113,62 @@ public final class MarcusSanctuaryGenerator {
         buildFrozenGraves(level);
         clearNonPlayerEntities(level);
         spawnMarcusBoss(level);
+    }
+
+    /**
+     * Scatters vanilla Ice Spikes and snow/packed-ice patches around the igloo across the
+     * surrounding snowy plains so the sanctuary horizon feels wild and glacial.
+     */
+    private static void generateSurroundingIceSpikes(ServerLevel level) {
+        RandomSource rand = RandomSource.create(0x4D4152435553L);
+        int spikesPlaced = 0;
+        int attempts = 0;
+
+        while (spikesPlaced < 110 && attempts < 500) {
+            attempts++;
+            double angle = rand.nextDouble() * Math.PI * 2.0;
+            // Cluster closer to the igloo (29..125 blocks) while leaving the igloo & spawn path clear
+            double dist = 29.0 + Math.pow(rand.nextDouble(), 0.85) * 96.0;
+            int x = (int) Math.round(Math.cos(angle) * dist);
+            int z = (int) Math.round(Math.sin(angle) * dist);
+
+            if (Math.abs(x) <= 27 && Math.abs(z) <= 27) continue;
+            if (Math.abs(x) <= 6 && z >= 18 && z <= 38) continue;
+
+            // Ensure chunk is loaded before placing
+            level.getChunk(x >> 4, z >> 4);
+
+            // Lay a small snow_block / packed_ice base so Feature.ICE_SPIKE can anchor naturally
+            int baseRadius = 2 + rand.nextInt(2);
+            for (int dx = -baseRadius; dx <= baseRadius; dx++) {
+                for (int dz = -baseRadius; dz <= baseRadius; dz++) {
+                    if (dx * dx + dz * dz <= baseRadius * baseRadius + 1) {
+                        BlockPos groundPos = new BlockPos(x + dx, SURFACE_Y - 1, z + dz);
+                        BlockState base = (dx == 0 && dz == 0) || rand.nextFloat() < 0.72f
+                                ? Blocks.SNOW_BLOCK.defaultBlockState()
+                                : Blocks.PACKED_ICE.defaultBlockState();
+                        level.setBlock(groundPos, base, Block.UPDATE_CLIENTS);
+                    }
+                }
+            }
+
+            BlockPos spikePos = new BlockPos(x, SURFACE_Y, z);
+            if (!level.isEmptyBlock(spikePos)) {
+                level.setBlock(spikePos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+            }
+
+            var ctx = new FeaturePlaceContext<>(
+                    Optional.empty(),
+                    level,
+                    level.getChunkSource().getGenerator(),
+                    rand,
+                    spikePos,
+                    FeatureConfiguration.NONE
+            );
+            if (Feature.ICE_SPIKE.place(ctx)) {
+                spikesPlaced++;
+            }
+        }
     }
 
     private static void spawnMarcusBoss(ServerLevel level) {

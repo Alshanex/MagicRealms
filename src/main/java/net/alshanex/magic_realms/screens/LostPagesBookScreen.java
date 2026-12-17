@@ -55,6 +55,7 @@ import java.util.*;
 public class LostPagesBookScreen extends Screen {
     private static final ResourceLocation BOOK_BACKGROUND =
             ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "textures/gui/book_background.png");
+    private static final Map<ResourceLocation, int[]> IMAGE_DIM_CACHE = new HashMap<>();
 
     // Book texture dimensions
     private static final int BOOK_WIDTH = 420;
@@ -451,7 +452,7 @@ public class LostPagesBookScreen extends Screen {
             graphics.pose().popPose();
         } else if (chapter.coverImage() != null) {
             RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
-            graphics.blit(chapter.coverImage(), imgX, y, 0, 0, imgW, imgH, imgW, imgH);
+            drawAspectCroppedImage(graphics, chapter.coverImage(), imgX, y, imgW, imgH);
         } else {
             // No cover - show title as placeholder
             graphics.fill(imgX, y, imgX + imgW, y + imgH, 0x30000000);
@@ -576,7 +577,51 @@ public class LostPagesBookScreen extends Screen {
         int imgY = top + (availableHeight - imgH) / 2;
 
         RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
-        graphics.blit(entry.image(), imgX, imgY, 0, 0, imgW, imgH, imgW, imgH);
+        drawAspectCroppedImage(graphics, entry.image(), imgX, imgY, imgW, imgH);
+    }
+
+    private static void drawAspectCroppedImage(GuiGraphics graphics, ResourceLocation texture, int x, int y, int targetW, int targetH) {
+        int[] dims = IMAGE_DIM_CACHE.computeIfAbsent(texture, loc -> {
+            try {
+                var resOpt = Minecraft.getInstance().getResourceManager().getResource(loc);
+                if (resOpt.isPresent()) {
+                    try (var stream = resOpt.get().open();
+                         var img = com.mojang.blaze3d.platform.NativeImage.read(stream)) {
+                        return new int[]{img.getWidth(), img.getHeight()};
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+            return new int[]{0, 0};
+        });
+
+        int srcW = dims[0];
+        int srcH = dims[1];
+        if (srcW <= 0 || srcH <= 0 || targetW <= 0 || targetH <= 0) {
+            graphics.blit(texture, x, y, 0, 0, targetW, targetH, targetW, targetH);
+            return;
+        }
+
+        double srcAspect = (double) srcW / srcH;
+        double dstAspect = (double) targetW / targetH;
+        float uOffset = 0.0f;
+        float vOffset = 0.0f;
+        int uWidth = srcW;
+        int vHeight = srcH;
+
+        if (srcAspect > dstAspect) {
+            // Wider than target: crop equally from left and right
+            double cropW = srcH * dstAspect;
+            uOffset = (float) ((srcW - cropW) / 2.0);
+            uWidth = Math.max(1, (int) Math.round(cropW));
+        } else if (srcAspect < dstAspect) {
+            // Taller than target: crop equally from top and bottom
+            double cropH = srcW / dstAspect;
+            vOffset = (float) ((srcH - cropH) / 2.0);
+            vHeight = Math.max(1, (int) Math.round(cropH));
+        }
+
+        graphics.blit(texture, x, y, targetW, targetH, uOffset, vOffset, uWidth, vHeight, srcW, srcH);
     }
 
     //  Input Handling
@@ -699,9 +744,9 @@ public class LostPagesBookScreen extends Screen {
         }
 
         ResourceLocation cover = ResourceLocation.fromNamespaceAndPath(
-                MagicRealms.MODID, "textures/gui/stories/marcus_thorpan/chapter_4.png");
+                MagicRealms.MODID, "textures/gui/stories/marcus_thorpan/sanctuary.png");
         RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
-        graphics.blit(cover, imgX, y, 0, 0, imgW, imgH, imgW, imgH);
+        drawAspectCroppedImage(graphics, cover, imgX, y, imgW, imgH);
         y += imgH + 6;
 
         Player player = Minecraft.getInstance().player;

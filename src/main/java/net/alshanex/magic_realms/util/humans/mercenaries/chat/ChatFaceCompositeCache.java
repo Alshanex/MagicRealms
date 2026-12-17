@@ -238,7 +238,12 @@ public final class ChatFaceCompositeCache {
 
     private static void unregisterTexture(ResourceLocation loc) {
         try {
-            Minecraft.getInstance().getTextureManager().release(loc);
+            if (com.mojang.blaze3d.systems.RenderSystem.isOnRenderThreadOrInit()) {
+                Minecraft.getInstance().getTextureManager().release(loc);
+            } else {
+                com.mojang.blaze3d.systems.RenderSystem.recordRenderCall(
+                        () -> Minecraft.getInstance().getTextureManager().release(loc));
+            }
         } catch (Exception e) {
             MagicRealms.LOGGER.debug("Failed to release chat face texture {}: {}", loc, e.getMessage());
         }

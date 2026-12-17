@@ -1014,22 +1014,6 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
         }
     }
 
-    @Override
-    protected void dropCustomDeathLoot(ServerLevel level, DamageSource damageSource, boolean recentlyHit) {
-        super.dropCustomDeathLoot(level, damageSource, recentlyHit);
-        this.spawnAtLocation(new ItemStack(MRItems.MARCUS_DRUM.get()));
-        this.spawnAtLocation(new ItemStack(MRItems.DEN_KEY.get()));
-        this.spawnAtLocation(new ItemStack(MRItems.ILISIITSOQ_HELMET.get()));
-        this.spawnAtLocation(new ItemStack(MRItems.ILISIITSOQ_CHESTPLATE.get()));
-        this.spawnAtLocation(new ItemStack(MRItems.ILISIITSOQ_LEGGINGS.get()));
-        this.spawnAtLocation(new ItemStack(MRItems.ILISIITSOQ_BOOTS.get()));
-        this.spawnAtLocation(createMarcusTombFlower(18));
-        this.spawnAtLocation(new ItemStack(ItemRegistry.ICE_CRYSTAL.get(), 4 + Utils.random.nextInt(4)));
-        this.spawnAtLocation(new ItemStack(ItemRegistry.FROZEN_BONE_SHARD.get(), 3 + Utils.random.nextInt(4)));
-        this.spawnAtLocation(new ItemStack(ItemRegistry.BLOOD_VIAL.get(), 2 + Utils.random.nextInt(3)));
-        this.spawnAtLocation(new ItemStack(MRItems.BLOOD_PACT.get()));
-    }
-
     public static ItemStack createMarcusTombFlower(int count) {
         ItemStack stack = new ItemStack(Items.BLUE_ORCHID, count);
         stack.set(MRDataComponentRegistry.MARCUS_TOMB_FLOWER.get(), true);

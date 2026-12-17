@@ -559,14 +559,18 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
         }
     }
 
+    private void triggerBlizzardSummon() {
+        this.blizzardTriggeredInPhase1 = true;
+        this.lockedPhaseYaw = this.getYRot();
+        this.blizzardSummonTimer = BLIZZARD_SUMMON_TICKS;
+        this.entityData.set(DATA_SUMMONING_BLIZZARD, true);
+        cancelCast();
+        this.getNavigation().stop();
+    }
+
     private void tickPhase1Blizzard() {
         if (!blizzardTriggeredInPhase1 && getHealth() <= getMaxHealth() * 0.5f) {
-            blizzardTriggeredInPhase1 = true;
-            this.lockedPhaseYaw = this.getYRot();
-            this.blizzardSummonTimer = BLIZZARD_SUMMON_TICKS;
-            this.entityData.set(DATA_SUMMONING_BLIZZARD, true);
-            cancelCast();
-            this.getNavigation().stop();
+            triggerBlizzardSummon();
             return;
         }
         if (!isBlizzardActive()) return;
@@ -717,6 +721,12 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
             }
             effectiveAmount *= (1.0f - iceCoat);
 
+            if (!blizzardTriggeredInPhase1 && getHealth() - effectiveAmount <= getMaxHealth() * 0.50f) {
+                this.setHealth(getMaxHealth() * 0.50f);
+                triggerBlizzardSummon();
+                return true;
+            }
+
             if (getHealth() - effectiveAmount <= getMaxHealth() * 0.25f) {
                 this.setHealth(getMaxHealth() * 0.25f);
                 startPhaseTransition(2);
@@ -850,17 +860,62 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
         }
     }
 
+    private Vec3 findClearSpawnPos(double preferredRadius, int slotIndex, int slotCount) {
+        java.util.List<Vec3> occupied = new java.util.ArrayList<>();
+        occupied.add(this.position());
+        for (ChimeraEntity c : getOwnedTupilaqs()) {
+            occupied.add(c.position());
+        }
+        for (MarcusIceCloneEntity clone : level().getEntitiesOfClass(MarcusIceCloneEntity.class, getBoundingBox().inflate(64.0))) {
+            if (clone.isAlive()) {
+                occupied.add(clone.position());
+            }
+        }
+
+        double baseAngle = slotCount > 0 ? (Math.PI * 2.0 * slotIndex) / slotCount : this.random.nextDouble() * Math.PI * 2.0;
+        Vec3 bestPos = new Vec3(
+                Math.max(-11.0, Math.min(11.0, getX() + Math.cos(baseAngle) * preferredRadius)),
+                65.0,
+                Math.max(-12.0, Math.min(14.0, getZ() + Math.sin(baseAngle) * preferredRadius))
+        );
+        double bestMinDistSq = -1.0;
+
+        double[] radii = new double[]{preferredRadius, preferredRadius + 2.5, preferredRadius + 5.0, 2.5};
+        for (double r : radii) {
+            for (int step = 0; step < 16; step++) {
+                double angle = baseAngle + (Math.PI * 2.0 * step) / 16.0;
+                double cx = Math.max(-11.0, Math.min(11.0, getX() + Math.cos(angle) * r));
+                double cz = Math.max(-12.0, Math.min(14.0, getZ() + Math.sin(angle) * r));
+                double minDistSq = Double.MAX_VALUE;
+                for (Vec3 occ : occupied) {
+                    double dx = cx - occ.x;
+                    double dz = cz - occ.z;
+                    double dSq = dx * dx + dz * dz;
+                    if (dSq < minDistSq) {
+                        minDistSq = dSq;
+                    }
+                }
+                if (minDistSq >= 5.0) { // >= ~2.24 blocks from any existing entity
+                    return new Vec3(cx, 65.0, cz);
+                }
+                if (minDistSq > bestMinDistSq) {
+                    bestMinDistSq = minDistSq;
+                    bestPos = new Vec3(cx, 65.0, cz);
+                }
+            }
+        }
+        return bestPos;
+    }
+
     private void spawnTupilaqs(int count) {
         if (!(level() instanceof ServerLevel sl)) return;
         io.redspace.ironsspellbooks.api.util.CameraShakeManager.addCameraShake(
                 new io.redspace.ironsspellbooks.api.util.CameraShakeData(level(), 28, this.position(), 40.0f));
         for (int i = 0; i < count; i++) {
-            double angle = (Math.PI * 2.0 * i) / count;
-            double x = Math.max(-11.0, Math.min(11.0, getX() + Math.cos(angle) * 4.5));
-            double z = Math.max(-12.0, Math.min(14.0, getZ() + Math.sin(angle) * 4.5));
+            Vec3 pos = findClearSpawnPos(4.5, i, count);
 
             ChimeraEntity tupilaq = new ChimeraEntity(MREntityRegistry.CHIMERA_ENTITY.get(), level());
-            tupilaq.setPos(x, 65.0, z);
+            tupilaq.setPos(pos.x, pos.y, pos.z);
             tupilaq.setMasterUUID(this.getUUID());
             tupilaq.setAssembly(ChimeraEntity.createRandomTupilaqAssembly(this.random, sl.registryAccess()));
             tupilaq.triggerSpawnAnimation();
@@ -1170,10 +1225,8 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
             }
 
             ChimeraEntity tupilaq = new ChimeraEntity(MREntityRegistry.CHIMERA_ENTITY.get(), level());
-            double angle = this.random.nextDouble() * Math.PI * 2.0;
-            double sx = Math.max(-11.0, Math.min(11.0, getX() + Math.cos(angle) * 4.0));
-            double sz = Math.max(-12.0, Math.min(14.0, getZ() + Math.sin(angle) * 4.0));
-            tupilaq.setPos(sx, 65.0, sz);
+            Vec3 pos = findClearSpawnPos(4.0, 0, 0);
+            tupilaq.setPos(pos.x, pos.y, pos.z);
             tupilaq.setMasterUUID(this.getUUID());
             tupilaq.setAssembly(ChimeraEntity.createMixedAssemblyFromPool(distinct, this.random));
             tupilaq.triggerSpawnAnimation();

@@ -1,7 +1,6 @@
 package net.alshanex.magic_realms.events;
 
 import io.redspace.ironsspellbooks.api.util.Utils;
-import io.redspace.ironsspellbooks.entity.spells.devour_jaw.DevourJaw;
 import net.alshanex.magic_realms.MagicRealms;
 import net.alshanex.magic_realms.data.UnlockedChimeraParts;
 import net.alshanex.magic_realms.entity.humans.AbstractMercenaryEntity;
@@ -154,24 +153,6 @@ public class KillTrackingHandler {
             newTavernkeeper.finalizeSpawn((ServerLevel) tavernKeeper.level(), tavernKeeper.level().getCurrentDifficultyAt(tavernKeeper.getOnPos()), MobSpawnType.MOB_SUMMONED, null);
 
             tavernKeeper.level().addFreshEntity(newTavernkeeper);
-        }
-    }
-
-    @SubscribeEvent
-    public static void onBossHurt (LivingIncomingDamageEvent event){
-        if(event.getEntity().getType().is(ModTags.BOSSES_TAG)){
-            if(event.getSource().getEntity() instanceof Player player && event.getSource().getDirectEntity() instanceof DevourJaw jaw
-                    && jaw.getOwner() != null && jaw.getOwner().is(player)){
-                ItemStack bloodPact = new ItemStack(MRItems.BLOOD_PACT, 1);
-                if(player.getItemBySlot(EquipmentSlot.OFFHAND).is(MRItems.CONTRACT_TEMPORARY)){
-                    player.getItemBySlot(EquipmentSlot.OFFHAND).shrink(1);
-                    if(player.getItemBySlot(EquipmentSlot.OFFHAND).isEmpty()){
-                        player.setItemSlot(EquipmentSlot.OFFHAND, bloodPact);
-                    } else {
-                        player.getInventory().add(bloodPact);
-                    }
-                }
-            }
         }
     }
 

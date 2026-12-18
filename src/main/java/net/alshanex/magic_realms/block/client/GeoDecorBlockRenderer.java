@@ -100,6 +100,21 @@ public class GeoDecorBlockRenderer extends GeoBlockRenderer<GeoDecorBlockEntity>
                 );
                 poseStack.popPose();
             }
+            ItemStack ritualItem = animatable.getRitualItem();
+            if (!ritualItem.isEmpty()) {
+                double time = animatable.getLevel() != null ? animatable.getLevel().getGameTime() + partialTick : partialTick;
+                float bob = (float) Math.sin(time * 0.12) * 0.06f;
+                float speed = animatable.isRitualActive() ? 9.0f : 2.0f;
+                poseStack.pushPose();
+                poseStack.translate(0.0F, 1.28F + bob, 0.0F);
+                poseStack.mulPose(Axis.YP.rotationDegrees((float) (time * speed % 360.0)));
+                poseStack.scale(0.85F, 0.85F, 0.85F);
+                Minecraft.getInstance().getItemRenderer().renderStatic(
+                        ritualItem, ItemDisplayContext.GROUND, packedLight, packedOverlay,
+                        poseStack, bufferSource, animatable.getLevel(), 0
+                );
+                poseStack.popPose();
+            }
         }
     }
 }

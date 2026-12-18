@@ -308,7 +308,32 @@ public class MarcusSanctuaryEvents {
                         event.setCanceled(true);
                         return;
                     }
+                    if (!pedestal.getRitualItem().isEmpty()) {
+                        if (!pedestal.isRitualActive()) {
+                            ItemStack result = pedestal.getRitualItem().copy();
+                            pedestal.setRitualItem(ItemStack.EMPTY);
+                            if (!serverPlayer.getInventory().add(result)) {
+                                serverPlayer.drop(result, false);
+                            }
+                            serverLevel.playSound(null, event.getPos(), SoundEvents.ITEM_PICKUP, SoundSource.BLOCKS, 0.8f, 1.1f);
+                            MarcusSanctuarySavedData.get(serverLevel).setArenaDirty(true);
+                        }
+                        event.setCancellationResult(InteractionResult.SUCCESS);
+                        event.setCanceled(true);
+                        return;
+                    }
                     ItemStack held = serverPlayer.getMainHandItem();
+                    if (event.getPos().getY() < 40 && held.is(MRItems.CONTRACT_PERMANENT.get())) {
+                        if (!serverPlayer.getAbilities().instabuild) {
+                            held.shrink(1);
+                        }
+                        pedestal.startBloodPactRitual();
+                        serverLevel.playSound(null, event.getPos(), SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 0.9f, 0.85f);
+                        MarcusSanctuarySavedData.get(serverLevel).setArenaDirty(true);
+                        event.setCancellationResult(InteractionResult.SUCCESS);
+                        event.setCanceled(true);
+                        return;
+                    }
                     if (held.getItem() instanceof MarcusSpellbookItem) {
                         pedestal.setStoredSpellbook(held.copyWithCount(1));
                         if (!serverPlayer.getAbilities().instabuild) {

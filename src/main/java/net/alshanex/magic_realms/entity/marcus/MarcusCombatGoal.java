@@ -218,20 +218,25 @@ public class MarcusCombatGoal extends Goal {
     }
 
     private AbstractSpell chooseSpellForPhase(int phase, double dist) {
+        int nearbyHostiles = countNearbyHostiles(5.5);
+
         if (phase == 1) {
-            if (dist <= 5.2 && isReady(MRSpellRegistry.SPIKE_BARRAGE.get())) {
+            if ((dist <= 5.2 || nearbyHostiles >= 1) && isReady(MRSpellRegistry.SPIKE_BARRAGE.get())) {
                 return MRSpellRegistry.SPIKE_BARRAGE.get();
             }
             List<AbstractSpell> candidates = new ArrayList<>();
             addIfReady(candidates, MRSpellRegistry.GLACIER_BREAKDOWN.get());
+            if (nearbyHostiles >= 2 && isReady(MRSpellRegistry.GLACIER_BREAKDOWN.get())) {
+                return MRSpellRegistry.GLACIER_BREAKDOWN.get();
+            }
             addIfReady(candidates, MRSpellRegistry.ICE_SNAKE.get());
             addIfReady(candidates, MRSpellRegistry.ICE_SPIKE.get());
             return pickRandomOrFallback(candidates, MRSpellRegistry.ICE_SPIKE.get());
         }
 
         if (phase == 2) {
-            // 1. Punish close players with Blood Wave
-            if (dist <= 5.5 && isReady(MRSpellRegistry.BLOOD_WAVE.get())) {
+            // 1. Punish close players or swarming minions with Blood Wave
+            if ((dist <= 5.5 || nearbyHostiles >= 1) && isReady(MRSpellRegistry.BLOOD_WAVE.get())) {
                 return MRSpellRegistry.BLOOD_WAVE.get();
             }
             // 2. Reassemble downed Tupilaqs to maintain damage reduction
@@ -248,8 +253,11 @@ public class MarcusCombatGoal extends Goal {
                     && hasUnbuffedTupilaq()) {
                 return MRSpellRegistry.BLOOD_TRANSFUSION.get();
             }
-            // 4. Offensive Blood + Ice mix
+            // 4. Offensive Blood + Ice mix (prefer AoE Glacier Breakdown when enemies cluster)
             List<AbstractSpell> candidates = new ArrayList<>();
+            if (nearbyHostiles >= 2 && isReady(MRSpellRegistry.BLOODY_GLACIER_BREAKDOWN.get())) {
+                return MRSpellRegistry.BLOODY_GLACIER_BREAKDOWN.get();
+            }
             addIfReady(candidates, MRSpellRegistry.BLOODY_GLACIER_BREAKDOWN.get());
             addIfReady(candidates, MRSpellRegistry.BLOODY_ICE_SPIKE.get());
             addIfReady(candidates, MRSpellRegistry.BLOOD_SAMPLE.get());
@@ -259,7 +267,7 @@ public class MarcusCombatGoal extends Goal {
         }
 
         // Phase 3 Frenzy
-        if (dist <= 5.5 && isReady(MRSpellRegistry.BLOOD_WAVE.get())) {
+        if ((dist <= 5.5 || nearbyHostiles >= 1) && isReady(MRSpellRegistry.BLOOD_WAVE.get())) {
             return MRSpellRegistry.BLOOD_WAVE.get();
         }
         List<AbstractSpell> candidates = new ArrayList<>();
@@ -268,6 +276,17 @@ public class MarcusCombatGoal extends Goal {
         addIfReady(candidates, MRSpellRegistry.BLOODY_ICE_SPIKE.get());
         addIfReady(candidates, MRSpellRegistry.BLOOD_SAMPLE.get());
         return pickRandomOrFallback(candidates, MRSpellRegistry.BLOODY_ICE_SPIKE.get());
+    }
+
+    private int countNearbyHostiles(double radius) {
+        return marcus.level().getEntitiesOfClass(LivingEntity.class, marcus.getBoundingBox().inflate(radius),
+                e -> e != marcus && e.isAlive()
+                        && !(e instanceof net.minecraft.world.entity.player.Player p && (p.isCreative() || p.isSpectator()))
+                        && !(e instanceof MarcusEntity)
+                        && !(e instanceof MarcusIceCloneEntity)
+                        && !(e instanceof ChimeraEntity c && marcus.getUUID().equals(c.getMasterUUID().orElse(null)) && !c.hasBetrayedMaster())
+                        && !(e instanceof net.alshanex.magic_realms.entity.humans.AbstractMercenaryEntity merc && merc.isStunned())
+        ).size();
     }
 
     private boolean isReady(AbstractSpell spell) {

@@ -421,7 +421,10 @@ public class ChimeraEntity extends PathfinderMob implements GeoEntity, IMagicSum
             }
         });
         this.targetSelector.addGoal(3, new NearestAttackableTargetGoal<>(this, Mob.class, 10, false, false,
-                mob -> !(mob instanceof MarcusEntity) && !(mob instanceof ChimeraEntity)) {
+                mob -> !(mob instanceof MarcusEntity)
+                        && !(mob instanceof net.alshanex.magic_realms.entity.marcus.MarcusIceCloneEntity)
+                        && !(mob instanceof ChimeraEntity)
+                        && !(mob instanceof net.alshanex.magic_realms.entity.humans.AbstractMercenaryEntity merc && merc.isStunned())) {
             @Override
             public boolean canUse() {
                 return masterUUID != null && !betrayedMaster && super.canUse();

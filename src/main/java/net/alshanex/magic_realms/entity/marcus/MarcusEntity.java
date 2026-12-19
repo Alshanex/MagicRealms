@@ -146,6 +146,7 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
     private int lastAttackerTicks = 0;
     private final java.util.List<ResourceLocation> scatteredPartPool = new java.util.ArrayList<>();
     private final java.util.List<Vec3> scatteredPartPositions = new java.util.ArrayList<>();
+    private final java.util.Map<java.util.UUID, Float> recentThreatByUuid = new java.util.HashMap<>();
 
     public MarcusEntity(EntityType<? extends PathfinderMob> entityType, Level level) {
         super(entityType, level);
@@ -231,8 +232,7 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
         this.goalSelector.addGoal(8, new LookAtPlayerGoal(this, Player.class, 12.0F));
         this.goalSelector.addGoal(9, new RandomLookAroundGoal(this));
 
-        this.targetSelector.addGoal(1, new HurtByTargetGoal(this));
-        this.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, true));
+        this.targetSelector.addGoal(1, new MarcusTargetGoal(this));
     }
 
     // Phase & State Getters/Setters
@@ -327,6 +327,15 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
             this.lastAttackerTicks--;
             if (this.lastAttackerTicks == 0) {
                 this.lastAttackerEntity = null;
+            }
+        }
+        if (this.tickCount % 20 == 0 && !this.recentThreatByUuid.isEmpty()) {
+            var it = this.recentThreatByUuid.entrySet().iterator();
+            while (it.hasNext()) {
+                var e = it.next();
+                float decayed = e.getValue() * 0.85f - 0.5f;
+                if (decayed <= 0.1f) it.remove();
+                else e.setValue(decayed);
             }
         }
         int intro = getIntroState();
@@ -474,6 +483,9 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
         }
         if (getIntroState() == INTRO_ACTIVE && getPhase() == 2 && !isTransitioning()) {
             tryCreateMixedTupilaqFromParts();
+            if (this.tickCount % 15 == 0) {
+                commandPhase2Tupilaqs();
+            }
         }
         if (this.tickCount % 10 == 0 && !scatteredPartPositions.isEmpty() && level() instanceof ServerLevel sl) {
             for (Vec3 p : scatteredPartPositions) {
@@ -701,6 +713,7 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
                 && !(attacker instanceof ChimeraEntity c && this.getUUID().equals(c.getMasterUUID().orElse(null)) && !c.hasBetrayedMaster())) {
             this.lastAttackerEntity = attacker;
             this.lastAttackerTicks = 200;
+            this.recentThreatByUuid.merge(attacker.getUUID(), Math.min(40.0f, amount), Float::sum);
         }
         if (source.getEntity() instanceof ChimeraEntity chimera && this.getUUID().equals(chimera.getMasterUUID().orElse(null))
                 && !chimera.hasBetrayedMaster() && !isStunned() && !(getHealth() / getMaxHealth() < 0.10f && getPhase() != 3)) {
@@ -958,6 +971,62 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
         if (speed != null) speed.removeModifier(PHASE_3_SPEED_MOD);
         var cast = getAttribute(AttributeRegistry.CAST_TIME_REDUCTION);
         if (cast != null) cast.removeModifier(PHASE_3_CAST_MOD);
+    }
+
+    public float getRecentThreatFrom(java.util.UUID uuid) {
+        return uuid == null ? 0.0f : this.recentThreatByUuid.getOrDefault(uuid, 0.0f);
+    }
+
+    private void commandPhase2Tupilaqs() {
+        java.util.List<ChimeraEntity> activePack = new java.util.ArrayList<>();
+        for (ChimeraEntity c : getOwnedTupilaqs()) {
+            if (c.isAlive() && !c.isDowned() && !c.isScattering() && !c.hasBetrayedMaster()) {
+                activePack.add(c);
+            }
+        }
+        if (activePack.isEmpty()) return;
+
+        java.util.List<LivingEntity> screenTargets = new java.util.ArrayList<>();
+        java.util.List<Player> players = new java.util.ArrayList<>();
+
+        for (LivingEntity e : level().getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(24.0))) {
+            if (!e.isAlive() || e == this || e instanceof MarcusIceCloneEntity) continue;
+            if (e instanceof ChimeraEntity c && this.getUUID().equals(c.getMasterUUID().orElse(null)) && !c.hasBetrayedMaster()) continue;
+            if (e instanceof net.alshanex.magic_realms.entity.humans.AbstractMercenaryEntity merc && merc.isStunned()) continue;
+            if (e instanceof Player p) {
+                if (!p.isCreative() && !p.isSpectator()) {
+                    players.add(p);
+                }
+            } else if (this.distanceToSqr(e) <= 14.0 * 14.0) {
+                screenTargets.add(e);
+            }
+        }
+
+        screenTargets.sort(java.util.Comparator.comparingDouble(this::distanceToSqr));
+        players.sort(java.util.Comparator.comparingDouble(this::distanceToSqr));
+
+        LivingEntity primaryThreat = getTarget() != null && getTarget().isAlive()
+                ? getTarget()
+                : (!players.isEmpty() ? players.get(0) : null);
+
+        // Reserve at least 1 Tupilaq to pressure the primary threat if present;
+        // assign the rest to intercept swarming summons/mercenaries near Marcus.
+        int interceptors = screenTargets.isEmpty() ? 0
+                : (primaryThreat != null ? Math.max(1, activePack.size() - 1) : activePack.size());
+
+        for (int i = 0; i < activePack.size(); i++) {
+            ChimeraEntity tupilaq = activePack.get(i);
+            LivingEntity cur = tupilaq.getTarget();
+            if (cur instanceof net.alshanex.magic_realms.entity.humans.AbstractMercenaryEntity merc && merc.isStunned()) {
+                tupilaq.setTarget(null);
+            }
+            if (i < interceptors) {
+                LivingEntity screen = screenTargets.get(i % screenTargets.size());
+                tupilaq.setTarget(screen);
+            } else if (primaryThreat != null) {
+                tupilaq.setTarget(primaryThreat);
+            }
+        }
     }
 
     public List<ChimeraEntity> getOwnedTupilaqs() {
@@ -1254,6 +1323,15 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
             this.lastAttackerTicks--;
             if (this.lastAttackerTicks == 0) {
                 this.lastAttackerEntity = null;
+            }
+        }
+        if (this.tickCount % 20 == 0 && !this.recentThreatByUuid.isEmpty()) {
+            var it = this.recentThreatByUuid.entrySet().iterator();
+            while (it.hasNext()) {
+                var e = it.next();
+                float decayed = e.getValue() * 0.85f - 0.5f;
+                if (decayed <= 0.1f) it.remove();
+                else e.setValue(decayed);
             }
         }
         int intro = getIntroState();

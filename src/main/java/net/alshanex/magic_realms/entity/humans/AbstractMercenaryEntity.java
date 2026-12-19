@@ -1127,6 +1127,11 @@ public abstract class AbstractMercenaryEntity extends NeutralWizard implements I
         return OwnerHelper.getAndCacheOwner(level(), cachedSummoner, summonerUUID);
     }
 
+    @Nullable
+    public UUID getSummonerUUID() {
+        return this.summonerUUID;
+    }
+
     public void setSummoner(@Nullable LivingEntity owner) {
         if (owner != null) {
             this.summonerUUID = owner.getUUID();

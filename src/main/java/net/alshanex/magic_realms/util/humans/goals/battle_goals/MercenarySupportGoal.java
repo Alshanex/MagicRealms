@@ -1,7 +1,9 @@
 package net.alshanex.magic_realms.util.humans.goals.battle_goals;
 
+import io.redspace.ironsspellbooks.api.magic.MagicData;
 import io.redspace.ironsspellbooks.api.spells.AbstractSpell;
 import io.redspace.ironsspellbooks.api.util.Utils;
+import io.redspace.ironsspellbooks.capabilities.magic.TargetEntityCastData;
 import io.redspace.ironsspellbooks.entity.mobs.goals.WizardSupportGoal;
 import net.alshanex.magic_realms.entity.humans.AbstractMercenaryEntity;
 import net.minecraft.util.Mth;
@@ -88,6 +90,14 @@ public class MercenarySupportGoal extends WizardSupportGoal<AbstractMercenaryEnt
     }
 
     @Override
+    public void tick() {
+        super.tick();
+        if (merc.isCasting() && this.target != null && this.target.isAlive()) {
+            merc.getLookControl().setLookAt(this.target, 30, 30);
+        }
+    }
+
+    @Override
     protected void doSpellAction() {
         AbstractSpell spell = getNextSpellType();
 
@@ -95,7 +105,19 @@ public class MercenarySupportGoal extends WizardSupportGoal<AbstractMercenaryEnt
                 * Mth.lerp(merc.getRandom().nextFloat(), minSpellQuality, maxSpellQuality)));
 
         if (!spell.shouldAIStopCasting(spellLevel, merc, target)) {
-            merc.initiateCastSpell(spell, spellLevel);
+            LivingEntity previousTarget = merc.getTarget();
+            try {
+                // Temporarily point mob's target at the injured ally so preCastTargetHelper
+                // (used by HealingCircleSpell, etc.) locks onto the ally rather than an enemy.
+                merc.setTarget(target);
+                merc.lookAt(target, 180, 180);
+                merc.initiateCastSpell(spell, spellLevel);
+                if (merc.isCasting() && target != null) {
+                    MagicData.getPlayerMagicData(merc).setAdditionalCastData(new TargetEntityCastData(target));
+                }
+            } finally {
+                merc.setTarget(previousTarget);
+            }
         }
 
         // Set regardless of whether the cast went through - a refused cast must still end the activation, or the goal spins holding MOVE and LOOK.

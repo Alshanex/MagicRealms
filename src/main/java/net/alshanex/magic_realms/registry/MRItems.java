@@ -193,7 +193,13 @@ public class MRItems {
 
     public static final Supplier<Item> ICE_PEDESTAL = ITEMS.register("ice_pedestal", () ->
             new GeoDecorBlockItem(MRBlocks.ICE_PEDESTAL.get(), new Item.Properties(),
-                    "geo/ice_pedestal.geo.json", "textures/block/ice_pedestal.png", null));
+                    "geo/ice_pedestal.geo.json", "textures/block/ice_pedestal.png", null,
+                    "tooltip.magic_realms.ice_pedestal", net.minecraft.ChatFormatting.AQUA));
+
+    public static final Supplier<Item> BLOOD_ALTAR = ITEMS.register("blood_altar", () ->
+            new GeoDecorBlockItem(MRBlocks.BLOOD_ALTAR.get(), new Item.Properties().rarity(Rarity.EPIC),
+                    "geo/ice_pedestal.geo.json", "textures/block/blood_altar.png", null,
+                    "tooltip.magic_realms.blood_altar", net.minecraft.ChatFormatting.RED));
 
     public static final Supplier<Item> ICE_TOMB = ITEMS.register("ice_tomb", () ->
             new GeoDecorBlockItem(MRBlocks.ICE_TOMB.get(), new Item.Properties(),

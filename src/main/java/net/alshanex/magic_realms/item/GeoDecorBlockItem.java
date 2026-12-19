@@ -4,11 +4,15 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.alshanex.magic_realms.block.client.GeoDecorBlockModel;
 import net.alshanex.magic_realms.block.client.IceShellRenderLayer;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.block.Block;
 import org.jetbrains.annotations.Nullable;
 import software.bernie.geckolib.animatable.GeoItem;
@@ -27,13 +31,32 @@ public class GeoDecorBlockItem extends BlockItem implements GeoItem {
     private final String texturePath;
     @Nullable
     private final String innerBoneName;
+    @Nullable
+    private final String tooltipKey;
+    private final ChatFormatting tooltipColor;
 
     public GeoDecorBlockItem(Block block, Properties properties,
                              String modelPath, String texturePath, @Nullable String innerBoneName) {
+        this(block, properties, modelPath, texturePath, innerBoneName, null, ChatFormatting.GRAY);
+    }
+
+    public GeoDecorBlockItem(Block block, Properties properties,
+                             String modelPath, String texturePath, @Nullable String innerBoneName,
+                             @Nullable String tooltipKey, ChatFormatting tooltipColor) {
         super(block, properties);
         this.modelPath = modelPath;
         this.texturePath = texturePath;
         this.innerBoneName = innerBoneName;
+        this.tooltipKey = tooltipKey;
+        this.tooltipColor = tooltipColor;
+    }
+
+    @Override
+    public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> tooltipComponents, TooltipFlag tooltipFlag) {
+        super.appendHoverText(stack, context, tooltipComponents, tooltipFlag);
+        if (tooltipKey != null) {
+            tooltipComponents.add(Component.translatable(tooltipKey).withStyle(tooltipColor));
+        }
     }
 
     @Override

@@ -517,7 +517,9 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
         double auraRadius = 8.0;
         List<LivingEntity> nearby = level().getEntitiesOfClass(LivingEntity.class,
                 getBoundingBox().inflate(auraRadius),
-                e -> e != this && e.isAlive() && !(e instanceof ChimeraEntity) && !(e instanceof FrozenHumanoid) && !this.isAlliedTo(e));
+                e -> e != this && e.isAlive() && !(e instanceof ChimeraEntity) && !(e instanceof FrozenHumanoid)
+                        && !(e instanceof net.alshanex.magic_realms.entity.humans.AbstractMercenaryEntity merc && merc.isImmortal())
+                        && !this.isAlliedTo(e));
 
         for (LivingEntity target : nearby) {
             double dist = this.distanceTo(target);

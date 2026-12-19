@@ -13,6 +13,7 @@ import net.alshanex.magic_realms.block.GeoDecorBlockEntity;
 import net.alshanex.magic_realms.block.IcePedestalBlock;
 import net.alshanex.magic_realms.block.IceTombBlock;
 import net.alshanex.magic_realms.entity.chimera.ChimeraEntity;
+import net.alshanex.magic_realms.entity.humans.AbstractMercenaryEntity;
 import net.alshanex.magic_realms.entity.marcus.MarcusEntity;
 import net.alshanex.magic_realms.entity.marcus.MarcusIceCloneEntity;
 import net.alshanex.magic_realms.entity.tim.TimEntity;
@@ -112,18 +113,57 @@ public class MarcusSanctuaryEvents {
             }
         }
         if (targetLevel != null) {
+            double rx = data.getDouble("X");
+            double ry = data.getDouble("Y");
+            double rz = data.getDouble("Z");
+            returnMercenariesWithPlayer(player, targetLevel, rx, ry, rz);
             player.teleportTo(
                     targetLevel,
-                    data.getDouble("X"),
-                    data.getDouble("Y"),
-                    data.getDouble("Z"),
+                    rx, ry, rz,
                     data.getFloat("Yaw"),
                     data.getFloat("Pitch")
             );
         } else {
             ServerLevel overworld = player.server.overworld();
             BlockPos spawn = overworld.getSharedSpawnPos();
-            player.teleportTo(overworld, spawn.getX() + 0.5, spawn.getY() + 1.0, spawn.getZ() + 0.5, 0.0F, 0.0F);
+            double rx = spawn.getX() + 0.5;
+            double ry = spawn.getY() + 1.0;
+            double rz = spawn.getZ() + 0.5;
+            returnMercenariesWithPlayer(player, overworld, rx, ry, rz);
+            player.teleportTo(overworld, rx, ry, rz, 0.0F, 0.0F);
+        }
+    }
+
+    public static void returnMercenariesWithPlayer(ServerPlayer player, ServerLevel targetLevel, double x, double y, double z) {
+        if (targetLevel == null || targetLevel.dimension().equals(MRDimensions.MARCUS_SANCTUARY)) return;
+        ServerLevel sanctuary = player.server.getLevel(MRDimensions.MARCUS_SANCTUARY);
+        if (sanctuary == null) return;
+        var mercs = sanctuary.getEntitiesOfClass(AbstractMercenaryEntity.class,
+                new AABB(-200, -64, -200, 200, 320, 200),
+                m -> m.isAlive() && player.getUUID().equals(m.getSummonerUUID()));
+        for (int i = 0; i < mercs.size(); i++) {
+            AbstractMercenaryEntity merc = mercs.get(i);
+            double offsetX = (i - (mercs.size() - 1) / 2.0) * 1.4;
+            merc.teleportTo(targetLevel, x + offsetX, y, z, java.util.Set.of(), player.getYRot(), 0.0F);
+            merc.getNavigation().stop();
+        }
+    }
+
+    public static void returnMercenariesToSavedOrigin(ServerPlayer player) {
+        CompoundTag data = player.getPersistentData().getCompound(RETURN_TAG);
+        ServerLevel targetLevel = null;
+        if (!data.isEmpty() && data.contains("Dimension")) {
+            ResourceLocation dimId = ResourceLocation.tryParse(data.getString("Dimension"));
+            if (dimId != null) {
+                targetLevel = player.server.getLevel(ResourceKey.create(Registries.DIMENSION, dimId));
+            }
+        }
+        if (targetLevel != null) {
+            returnMercenariesWithPlayer(player, targetLevel, data.getDouble("X"), data.getDouble("Y"), data.getDouble("Z"));
+        } else {
+            ServerLevel overworld = player.server.overworld();
+            BlockPos spawn = overworld.getSharedSpawnPos();
+            returnMercenariesWithPlayer(player, overworld, spawn.getX() + 0.5, spawn.getY() + 1.0, spawn.getZ() + 0.5);
         }
     }
 
@@ -600,6 +640,7 @@ public class MarcusSanctuaryEvents {
             if (player.level() instanceof ServerLevel sl) {
                 MarcusSanctuarySavedData.get(sl).setArenaDirty(true);
             }
+            returnMercenariesToSavedOrigin(player);
         }
     }
 
@@ -643,6 +684,7 @@ public class MarcusSanctuaryEvents {
     @SubscribeEvent
     public static void onPlayerRespawn(PlayerEvent.PlayerRespawnEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
+            returnMercenariesWithPlayer(player, player.serverLevel(), player.getX(), player.getY(), player.getZ());
             ServerLevel sanctuary = player.server.getLevel(MRDimensions.MARCUS_SANCTUARY);
             if (sanctuary != null) {
                 sanctuary.getServer().execute(() -> MarcusSanctuaryGenerator.resetIfNeeded(sanctuary));
@@ -653,6 +695,7 @@ public class MarcusSanctuaryEvents {
     @SubscribeEvent
     public static void onPlayerChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
         if (event.getFrom().equals(MRDimensions.MARCUS_SANCTUARY) && event.getEntity() instanceof ServerPlayer player) {
+            returnMercenariesWithPlayer(player, player.serverLevel(), player.getX(), player.getY(), player.getZ());
             ServerLevel sanctuary = player.server.getLevel(MRDimensions.MARCUS_SANCTUARY);
             if (sanctuary != null) {
                 sanctuary.getServer().execute(() -> MarcusSanctuaryGenerator.resetIfNeeded(sanctuary));
@@ -692,10 +735,20 @@ public class MarcusSanctuaryEvents {
         if (player.getTicksFrozen() > 0 && net.alshanex.magic_realms.spells.MRBossSpellHelper.isWarmFromFire(player)) {
             player.setTicksFrozen(Math.max(0, player.getTicksFrozen() - 3));
         }
-        if (player.isCreative() || player.isSpectator()) return;
         if (player.tickCount % 5 != 0) return;
 
         if (!isBossfightActive(sl)) return;
+
+        for (AbstractMercenaryEntity merc : sl.getEntitiesOfClass(AbstractMercenaryEntity.class,
+                new AABB(-200, -64, -200, 200, 320, 200),
+                m -> m.isAlive() && player.getUUID().equals(m.getSummonerUUID()))) {
+            if (merc.getZ() > 19.2 || merc.getZ() < -19.0 || Math.abs(merc.getX()) > 16.0 || merc.getY() < 62.0) {
+                merc.teleportTo(sl, 0.5, 65.0, 12.0, java.util.Set.of(), 180.0f, 0.0f);
+                merc.getNavigation().stop();
+            }
+        }
+
+        if (player.isCreative() || player.isSpectator()) return;
 
         if (player.getZ() > 19.2 || player.getZ() < -19.0 || Math.abs(player.getX()) > 16.0 || player.getY() < 62.0) {
             player.teleportTo(sl, 0.5, 65.0, 12.0, 180.0f, 0.0f);

@@ -46,6 +46,14 @@ public class MRBlocks {
                     .noOcclusion()
             ));
 
+    public static final Supplier<Block> BLOOD_ALTAR = BLOCKS.register("blood_altar", () ->
+            new IcePedestalBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_RED)
+                    .strength(2.5F, 6.0F)
+                    .sound(SoundType.STONE)
+                    .noOcclusion()
+            ));
+
     public static final Supplier<Block> ICE_TOMB = BLOCKS.register("ice_tomb", () ->
             new IceTombBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.ICE)

@@ -2,39 +2,49 @@ package net.alshanex.magic_realms.network;
 
 import net.alshanex.magic_realms.MagicRealms;
 import net.alshanex.magic_realms.data.PlayerLoreProgress;
+import net.alshanex.magic_realms.entity.humans.AbstractMercenaryEntity;
 import net.alshanex.magic_realms.registry.MRBossStoryRegistry;
 import net.alshanex.magic_realms.registry.MRDataAttachments;
 import net.alshanex.magic_realms.world.dimension.MRDimensions;
 import net.alshanex.magic_realms.world.dimension.MarcusSanctuaryEvents;
 import net.alshanex.magic_realms.world.dimension.MarcusSanctuaryGenerator;
 import net.minecraft.ChatFormatting;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+
 /**
- * Sent when a player clicks "Enter Sanctuary" in the Chronicle Book after unlocking
- * all main story chapters of Marcus Thorpan.
+ * Sent when a player enters Marcus's Sanctuary from the Chronicle Book,
+ * optionally bringing up to 3 selected contracted mercenaries.
  */
-public class EnterMarcusSanctuaryPacket implements CustomPacketPayload {
+public record EnterMarcusSanctuaryPacket(List<UUID> mercenaryUuids) implements CustomPacketPayload {
 
     public static final Type<EnterMarcusSanctuaryPacket> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "enter_marcus_sanctuary"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, EnterMarcusSanctuaryPacket> STREAM_CODEC =
-            CustomPacketPayload.codec(EnterMarcusSanctuaryPacket::write, EnterMarcusSanctuaryPacket::new);
+            StreamCodec.composite(
+                    UUIDUtil.STREAM_CODEC.apply(ByteBufCodecs.list(3)),
+                    EnterMarcusSanctuaryPacket::mercenaryUuids,
+                    EnterMarcusSanctuaryPacket::new
+            );
 
-    public EnterMarcusSanctuaryPacket() {}
-
-    public EnterMarcusSanctuaryPacket(FriendlyByteBuf buf) {}
-
-    public void write(FriendlyByteBuf buf) {}
+    public EnterMarcusSanctuaryPacket() {
+        this(List.of());
+    }
 
     public static void handle(EnterMarcusSanctuaryPacket packet, IPayloadContext context) {
         context.enqueueWork(() -> {
@@ -65,6 +75,20 @@ public class EnterMarcusSanctuaryPacket implements CustomPacketPayload {
                 return;
             }
 
+            // Gather up to 3 valid contracted mercenaries from the player's current level
+            ServerLevel originLevel = serverPlayer.serverLevel();
+            List<AbstractMercenaryEntity> companions = new ArrayList<>();
+            for (UUID uuid : packet.mercenaryUuids()) {
+                if (companions.size() >= 3) break;
+                Entity entity = originLevel.getEntity(uuid);
+                if (entity instanceof AbstractMercenaryEntity merc
+                        && merc.isAlive()
+                        && serverPlayer.equals(merc.getSummoner())
+                        && !companions.contains(merc)) {
+                    companions.add(merc);
+                }
+            }
+
             MarcusSanctuaryEvents.saveReturnPosition(serverPlayer);
             MarcusSanctuaryGenerator.ensureInitialized(sanctuaryLevel);
 
@@ -76,6 +100,21 @@ public class EnterMarcusSanctuaryPacket implements CustomPacketPayload {
                     180.0F,
                     0.0F
             );
+
+            for (int i = 0; i < companions.size(); i++) {
+                AbstractMercenaryEntity merc = companions.get(i);
+                double offsetX = (i - (companions.size() - 1) / 2.0) * 1.6;
+                merc.teleportTo(
+                        sanctuaryLevel,
+                        MarcusSanctuaryGenerator.PLAYER_SPAWN.getX() + 0.5 + offsetX,
+                        MarcusSanctuaryGenerator.PLAYER_SPAWN.getY(),
+                        MarcusSanctuaryGenerator.PLAYER_SPAWN.getZ() - 1.5,
+                        Set.of(),
+                        180.0F,
+                        0.0F
+                );
+                merc.getNavigation().stop();
+            }
         });
     }
 

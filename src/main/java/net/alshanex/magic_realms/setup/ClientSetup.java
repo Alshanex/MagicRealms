@@ -74,6 +74,8 @@ public class ClientSetup {
 
         event.registerBlockEntityRenderer(MRBlockEntities.ICE_PEDESTAL.get(),
                 ctx -> new GeoDecorBlockRenderer("geo/ice_pedestal.geo.json", "textures/block/ice_pedestal.png", null));
+        event.registerBlockEntityRenderer(MRBlockEntities.BLOOD_ALTAR.get(),
+                ctx -> new GeoDecorBlockRenderer("geo/ice_pedestal.geo.json", "textures/block/blood_altar.png", null));
         event.registerBlockEntityRenderer(MRBlockEntities.ICE_TOMB.get(),
                 ctx -> new GeoDecorBlockRenderer("geo/ice_tomb.geo.json", "textures/block/ice_tomb_skeleton.png", "skeleton"));
         event.registerBlockEntityRenderer(MRBlockEntities.ICE_TOMB_WITH_HAT.get(),

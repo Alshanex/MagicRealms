@@ -350,7 +350,7 @@ public class TavernKeeperEntity extends NeutralWizard implements IAnimatedAttack
 
     @Override
     protected void dropCustomDeathLoot(ServerLevel level, DamageSource damageSource, boolean recentlyHit) {
-        ItemStack customDrop = new ItemStack(MRItems.BLOOD_PACT, 1);
+        ItemStack customDrop = new ItemStack(MRItems.BLOOD_ALTAR.get(), 1);
         this.spawnAtLocation(customDrop);
         super.dropCustomDeathLoot(level, damageSource, recentlyHit);
     }

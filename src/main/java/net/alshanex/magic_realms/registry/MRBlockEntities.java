@@ -21,6 +21,11 @@ public class MRBlockEntities {
                     (pos, state) -> new GeoDecorBlockEntity(MRBlockEntities.ICE_PEDESTAL.get(), pos, state),
                     MRBlocks.ICE_PEDESTAL.get()).build(null));
 
+    public static final Supplier<BlockEntityType<GeoDecorBlockEntity>> BLOOD_ALTAR = BLOCK_ENTITIES.register("blood_altar",
+            () -> BlockEntityType.Builder.of(
+                    (pos, state) -> new GeoDecorBlockEntity(MRBlockEntities.BLOOD_ALTAR.get(), pos, state),
+                    MRBlocks.BLOOD_ALTAR.get()).build(null));
+
     public static final Supplier<BlockEntityType<GeoDecorBlockEntity>> ICE_TOMB = BLOCK_ENTITIES.register("ice_tomb",
             () -> BlockEntityType.Builder.of(
                     (pos, state) -> new GeoDecorBlockEntity(MRBlockEntities.ICE_TOMB.get(), pos, state),

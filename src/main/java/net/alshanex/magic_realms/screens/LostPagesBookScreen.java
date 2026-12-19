@@ -640,10 +640,16 @@ public class LostPagesBookScreen extends Screen {
                 Player player = Minecraft.getInstance().player;
                 if (player != null && player.level().dimension().equals(MRDimensions.MARCUS_SANCTUARY)) {
                     PacketDistributor.sendToServer(new ExitMarcusSanctuaryPacket());
+                    this.onClose();
                 } else {
-                    PacketDistributor.sendToServer(new EnterMarcusSanctuaryPacket());
+                    var mercs = net.alshanex.magic_realms.util.humans.mercenaries.ClientContractedMercenaries.get();
+                    if (mercs.isEmpty()) {
+                        PacketDistributor.sendToServer(new EnterMarcusSanctuaryPacket());
+                        this.onClose();
+                    } else {
+                        Minecraft.getInstance().setScreen(new SanctuaryMercenarySelectScreen(this, mercs));
+                    }
                 }
-                this.onClose();
                 return true;
             }
         }

@@ -627,6 +627,10 @@ public class MarcusSanctuaryEvents {
                 }
             }
         }
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onSanctuaryPlayerDeath(LivingDeathEvent event) {
         if (event.getEntity() instanceof ServerPlayer player && isSanctuary(player.level())) {
             ListTag invTag = new ListTag();
             player.getInventory().save(invTag);
@@ -638,6 +642,22 @@ public class MarcusSanctuaryEvents {
                     player.totalExperience,
                     player.experienceProgress
             ));
+
+            // Clear inventory, Curios, and XP before dropEquipment/grave mods (e.g. YIGD) run
+            // so graves are never created with duplicated items inside the Sanctuary.
+            player.getInventory().clearContent();
+            CuriosApi.getCuriosInventory(player).ifPresent(handler -> {
+                handler.getCurios().values().forEach(stacksHandler -> {
+                    for (int i = 0; i < stacksHandler.getSlots(); i++) {
+                        stacksHandler.getStacks().setStackInSlot(i, ItemStack.EMPTY);
+                        stacksHandler.getCosmeticStacks().setStackInSlot(i, ItemStack.EMPTY);
+                    }
+                });
+            });
+            player.experienceLevel = 0;
+            player.totalExperience = 0;
+            player.experienceProgress = 0;
+
             if (player.level() instanceof ServerLevel sl) {
                 MarcusSanctuarySavedData.get(sl).setArenaDirty(true);
             }

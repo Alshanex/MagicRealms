@@ -143,9 +143,10 @@ public class MarcusSanctuaryEvents {
                 m -> m.isAlive() && player.getUUID().equals(m.getSummonerUUID()));
         for (int i = 0; i < mercs.size(); i++) {
             AbstractMercenaryEntity merc = mercs.get(i);
+            merc.clearCombatState();
             double offsetX = (i - (mercs.size() - 1) / 2.0) * 1.4;
             merc.teleportTo(targetLevel, x + offsetX, y, z, java.util.Set.of(), player.getYRot(), 0.0F);
-            merc.getNavigation().stop();
+            merc.clearCombatState();
         }
     }
 

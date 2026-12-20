@@ -825,14 +825,34 @@ public abstract class AbstractMercenaryEntity extends NeutralWizard implements I
         clearDisabledSpells();
     }
 
+    public void clearCombatState() {
+        if (this.getTarget() != null) this.setTarget(null);
+        this.setLastHurtByMob(null);
+        this.setLastHurtMob(null);
+        this.getNavigation().stop();
+        if (this.getMagicData() != null && this.getMagicData().isCasting()) {
+            this.cancelCast();
+        }
+    }
+
     public boolean isInCombat() {
         LivingEntity target = this.getTarget();
-        if (target != null && target.isAlive()) return true;
+        if (target != null) {
+            if (target.isAlive() && target.level() == this.level()) {
+                return true;
+            }
+            this.setTarget(null);
+        }
 
         LivingEntity lastHurt = this.getLastHurtByMob();
-        if (lastHurt != null && lastHurt.isAlive()
-                && this.tickCount - this.getLastHurtByMobTimestamp() < 100) {
-            return true;
+        if (lastHurt != null) {
+            if (lastHurt.isAlive() && lastHurt.level() == this.level()
+                    && this.tickCount - this.getLastHurtByMobTimestamp() < 100) {
+                return true;
+            }
+            if (lastHurt.level() != this.level()) {
+                this.setLastHurtByMob(null);
+            }
         }
 
         return this.getMagicData() != null && this.getMagicData().isCasting();

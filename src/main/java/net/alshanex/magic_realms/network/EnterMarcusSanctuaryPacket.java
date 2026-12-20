@@ -103,6 +103,7 @@ public record EnterMarcusSanctuaryPacket(List<UUID> mercenaryUuids) implements C
 
             for (int i = 0; i < companions.size(); i++) {
                 AbstractMercenaryEntity merc = companions.get(i);
+                merc.clearCombatState();
                 double offsetX = (i - (companions.size() - 1) / 2.0) * 1.6;
                 merc.teleportTo(
                         sanctuaryLevel,
@@ -113,7 +114,7 @@ public record EnterMarcusSanctuaryPacket(List<UUID> mercenaryUuids) implements C
                         180.0F,
                         0.0F
                 );
-                merc.getNavigation().stop();
+                merc.clearCombatState();
             }
         });
     }

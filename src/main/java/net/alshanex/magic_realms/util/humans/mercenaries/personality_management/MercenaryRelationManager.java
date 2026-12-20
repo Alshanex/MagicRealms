@@ -1,14 +1,17 @@
 package net.alshanex.magic_realms.util.humans.mercenaries.personality_management;
 
+import io.redspace.ironsspellbooks.api.registry.AttributeRegistry;
 import net.alshanex.magic_realms.MagicRealms;
 import net.alshanex.magic_realms.data.MercenaryRelationData;
 import net.alshanex.magic_realms.data.PersonalityData;
 import net.alshanex.magic_realms.entity.humans.AbstractMercenaryEntity;
 import net.alshanex.magic_realms.registry.MRDataAttachments;
 import net.alshanex.magic_realms.util.ModTags;
+import net.alshanex.magic_realms.util.humans.combat.CombatClass;
 import net.alshanex.magic_realms.util.reputation.GodsReputationManager;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
@@ -19,6 +22,10 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.ai.attributes.Attribute;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -45,6 +52,12 @@ public final class MercenaryRelationManager {
     private static final Map<String, Component> PENDING_DIALOGUE_RESPONSES = new HashMap<>();
     private static final ResourceLocation INTERACT_RESPONSE_DIALOGUE =
             ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "mercenary_interact_response");
+    private static final ResourceLocation BOND_SPELL_POWER_ID =
+            ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "bond_spell_power");
+    private static final ResourceLocation BOND_COOLDOWN_ID =
+            ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "bond_cooldown_reduction");
+    private static final ResourceLocation BOND_ATTACK_SPEED_ID =
+            ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "bond_attack_speed");
 
     private enum GiftReaction {
         LOVED(10),
@@ -349,17 +362,68 @@ public final class MercenaryRelationManager {
     public static void tickRelationBuffs(AbstractMercenaryEntity merc) {
         if (merc.level().isClientSide() || merc.tickCount % 40 != 0) return;
         UUID summonerId = merc.getSummonerUUID();
-        if (summonerId == null) return;
+        if (summonerId == null) {
+            clearBondModifiers(merc);
+            return;
+        }
 
         Player contractor = merc.level().getPlayerByUUID(summonerId);
-        if (contractor == null || contractor.distanceToSqr(merc) > 256.0) return;
+        if (contractor == null || contractor.distanceToSqr(merc) > 256.0) {
+            clearBondModifiers(merc);
+            return;
+        }
 
         int rel = getRelation(merc, summonerId);
         if (rel >= 50) {
             merc.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 60, 0, true, false));
         }
+
         if (rel >= 80) {
-            merc.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, 60, 0, true, false));
+            CombatClass combatClass = merc.getCombatClass();
+            String classPath = combatClass != null ? combatClass.id().getPath() : "warrior";
+            if (combatClass != null && combatClass.usesMagicSchools()) {
+                setTransientModifier(merc, AttributeRegistry.SPELL_POWER, BOND_SPELL_POWER_ID, 0.15);
+                setTransientModifier(merc, AttributeRegistry.COOLDOWN_REDUCTION, BOND_COOLDOWN_ID, 0.15);
+                removeTransientModifier(merc, Attributes.ATTACK_SPEED, BOND_ATTACK_SPEED_ID);
+            } else if (merc.isArcher() || "gunslinger".equals(classPath)) {
+                merc.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 60, 0, true, false));
+                setTransientModifier(merc, Attributes.ATTACK_SPEED, BOND_ATTACK_SPEED_ID, 0.15);
+                removeTransientModifier(merc, AttributeRegistry.SPELL_POWER, BOND_SPELL_POWER_ID);
+                removeTransientModifier(merc, AttributeRegistry.COOLDOWN_REDUCTION, BOND_COOLDOWN_ID);
+            } else if ("rogue".equals(classPath)) {
+                clearBondModifiers(merc);
+                merc.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 60, 0, true, false));
+                merc.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, 60, 0, true, false));
+            } else if (merc.hasShield()) {
+                clearBondModifiers(merc);
+                merc.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 60, 0, true, false));
+                merc.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, 60, 0, true, false));
+            } else {
+                clearBondModifiers(merc);
+                merc.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, 60, 0, true, false));
+            }
+        } else {
+            clearBondModifiers(merc);
+        }
+    }
+
+    private static void clearBondModifiers(AbstractMercenaryEntity merc) {
+        removeTransientModifier(merc, AttributeRegistry.SPELL_POWER, BOND_SPELL_POWER_ID);
+        removeTransientModifier(merc, AttributeRegistry.COOLDOWN_REDUCTION, BOND_COOLDOWN_ID);
+        removeTransientModifier(merc, Attributes.ATTACK_SPEED, BOND_ATTACK_SPEED_ID);
+    }
+
+    private static void setTransientModifier(AbstractMercenaryEntity merc, Holder<Attribute> attr, ResourceLocation id, double amount) {
+        AttributeInstance inst = merc.getAttribute(attr);
+        if (inst != null && !inst.hasModifier(id)) {
+            inst.addTransientModifier(new AttributeModifier(id, amount, AttributeModifier.Operation.ADD_MULTIPLIED_BASE));
+        }
+    }
+
+    private static void removeTransientModifier(AbstractMercenaryEntity merc, Holder<Attribute> attr, ResourceLocation id) {
+        AttributeInstance inst = merc.getAttribute(attr);
+        if (inst != null && inst.hasModifier(id)) {
+            inst.removeModifier(id);
         }
     }
 }

@@ -12,6 +12,7 @@ import net.alshanex.magic_realms.util.humans.combat.CombatClass;
 import net.alshanex.magic_realms.util.humans.combat.CombatClasses;
 import net.alshanex.magic_realms.util.humans.mercenaries.skins_management.TextureComponents;
 import net.alshanex.magic_realms.util.humans.mercenaries.personality_management.Hobby;
+import net.alshanex.magic_realms.util.humans.mercenaries.personality_management.MercenaryRelationManager;
 import net.alshanex.magic_realms.util.humans.mercenaries.personality_management.Quirk;
 import net.alshanex.magic_realms.util.humans.titles.Title;
 import net.alshanex.magic_realms.util.humans.titles.TitleCatalogHolder;
@@ -58,6 +59,7 @@ public class EntitySnapshot {
     public final String archetypeId;
     public final String hobbyId;
     public final List<String> quirkIds;
+    public final int relationScore;
 
     public EntitySnapshot(UUID entityUUID, String entityName, Gender gender, ResourceLocation combatClassId,
                           int starLevel, List<String> earnedTitles, String displayedTitle,
@@ -65,6 +67,7 @@ public class EntitySnapshot {
                           CompoundTag attributes, CompoundTag equipment, List<String> entitySpells,
                           Set<String> disabledSpells,
                           String archetypeId, String hobbyId, List<String> quirkIds,
+                          int relationScore,
                           EntityType<? extends AbstractMercenaryEntity> entityType,
                           CompoundTag textureComponents) {
         this.entityUUID = entityUUID;
@@ -84,6 +87,7 @@ public class EntitySnapshot {
         this.archetypeId = archetypeId;
         this.hobbyId = hobbyId;
         this.quirkIds = quirkIds != null ? new ArrayList<>(quirkIds) : new ArrayList<>();
+        this.relationScore = relationScore;
         this.entityType = entityType;
         this.textureComponents = textureComponents;
     }
@@ -173,6 +177,10 @@ public class EntitySnapshot {
             MagicRealms.LOGGER.debug("Could not capture personality data for snapshot: {}", e.getMessage());
         }
 
+        int relationScore = entity.getSummonerUUID() != null
+                ? MercenaryRelationManager.getRelation(entity, entity.getSummonerUUID())
+                : 0;
+
         return new EntitySnapshot(
                 entity.getUUID(),
                 entity.getEntityName(),
@@ -188,7 +196,7 @@ public class EntitySnapshot {
                 equipment,
                 spells,
                 disabledSpells,
-                archetypeId, hobbyId, quirkIds,
+                archetypeId, hobbyId, quirkIds, relationScore,
                 (EntityType<? extends AbstractMercenaryEntity>) entity.getType(),
                 textureComponents);
     }
@@ -417,6 +425,7 @@ public class EntitySnapshot {
             for (String q : quirkIds) quirksTag.add(StringTag.valueOf(q));
             tag.put("quirk_ids", quirksTag);
         }
+        tag.putInt("relation_score", relationScore);
 
         tag.put("attributes", attributes);
         tag.put("equipment", equipment);
@@ -518,10 +527,12 @@ public class EntitySnapshot {
             CompoundTag textureComponents = tag.contains("texture_components") ?
                     tag.getCompound("texture_components") : null;
 
+            int relationScore = tag.contains("relation_score") ? tag.getInt("relation_score") : 0;
+
             return new EntitySnapshot(entityUUID, entityName, gender, combatClassId, starLevel,
                     earnedTitles, displayedTitle, hasShield, isArcher,
                     schools, attributes, equipment, spells, disabledSpells,
-                    archetypeId, hobbyId, quirkIds,
+                    archetypeId, hobbyId, quirkIds, relationScore,
                     entityType, textureComponents);
         } catch (Exception e) {
             MagicRealms.LOGGER.error("Failed to deserialize EntitySnapshot: {}", e.getMessage());

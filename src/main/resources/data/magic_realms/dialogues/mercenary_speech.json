@@ -2,5 +2,37 @@
   "pages": [
     { "translate": "message.magic_realms.generic" }
   ],
-  "with": [ { "value": "magic_realms:speech_line", "possibleResponsesAmount": 3 } ]
+  "with": [ { "value": "magic_realms:speech_line", "possibleResponsesAmount": 3 } ],
+  "choices": [
+    {
+      "label": { "translate": "message.magic_realms.mercenary_choice.chat_hobby" },
+      "actions": [
+        { "type": "magic_realms:mercenary_interact", "interaction_type": "chat_hobby" }
+      ]
+    },
+    {
+      "label": { "translate": "message.magic_realms.mercenary_choice.praise" },
+      "actions": [
+        { "type": "magic_realms:mercenary_interact", "interaction_type": "praise" }
+      ]
+    },
+    {
+      "label": { "translate": "message.magic_realms.mercenary_choice.spar_talk" },
+      "actions": [
+        { "type": "magic_realms:mercenary_interact", "interaction_type": "spar_talk" }
+      ]
+    },
+    {
+      "label": { "translate": "message.magic_realms.mercenary_choice.check_mood" },
+      "actions": [
+        { "type": "magic_realms:mercenary_interact", "interaction_type": "check_mood" }
+      ]
+    },
+    {
+      "label": { "translate": "message.magic_realms.mercenary_choice.check_bond" },
+      "actions": [
+        { "type": "magic_realms:mercenary_interact", "interaction_type": "check_bond" }
+      ]
+    }
+  ]
 }

@@ -100,8 +100,8 @@ public class ContractData implements INBTSerializable<CompoundTag> {
         this.lastTimeUpdate = this.contractStartTime;
     }
 
-    public void extendContract() {
-        if (!hasActiveContract(null)) {
+    public void extendContract(Level level) {
+        if (!hasActiveContract(level)) {
             throw new IllegalStateException("Cannot extend a contract that is not active");
         }
         if (isPermanent) {
@@ -200,7 +200,7 @@ public class ContractData implements INBTSerializable<CompoundTag> {
         }
 
         if (hasActiveContract(level)) {
-            extendContract();
+            extendContract(level);
         } else {
             setContract(playerUUID, level);
         }

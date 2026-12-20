@@ -22,19 +22,18 @@ import static net.alshanex.magic_realms.setup.KeyMappings.OPEN_ASSEMBLY;
 
 /**
  * Marcus's Blood & Ice Hybrid Spellbook (Codex of Frozen Blood).
- * - 10 spell slots total (2 locked: Blood Transfusion + Summon Chimera, and 8 free slots)
+ * - 10 spell slots total (1 locked: Summon Tupilaq, and 9 free slots)
  * - Grants +15% Blood Spell Power, +15% Ice Spell Power, and +200 Max Mana
- * - Stores the Chimera assembly blueprint for the Summon Chimera spell
+ * - Stores the Tupilaq assembly blueprint for the Summon Tupilaq spell
  */
 public class MarcusSpellbookItem extends UniqueSpellBook {
 
     public MarcusSpellbookItem() {
         super(
                 SpellDataRegistryHolder.of(
-                        new SpellDataRegistryHolder(MRSpellRegistry.BLOOD_TRANSFUSION, 3),
                         new SpellDataRegistryHolder(MRSpellRegistry.SUMMON_CHIMERA, 1)
                 ),
-                8,
+                9,
                 new Item.Properties().stacksTo(1).fireResistant().rarity(Rarity.EPIC)
         );
         withSpellbookAttributes(

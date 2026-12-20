@@ -7,11 +7,15 @@ import net.alshanex.magic_realms.entity.humans.client.HeldItemPosers;
 import net.alshanex.magic_realms.registry.*;
 import net.alshanex.magic_realms.util.humans.combat.*;
 import net.alshanex.magic_realms.util.humans.titles.TitleManager;
+import net.alshanex.magic_realms.util.rpgdialogues.actions.MercenaryInteractAction;
 import net.alshanex.magic_realms.util.rpgdialogues.actions.TavernkeeperTrading;
 import net.alshanex.magic_realms.util.rpgdialogues.conditions.EnityTypeCondition;
+import net.alshanex.magic_realms.util.rpgdialogues.conditions.GodsReputationCondition;
 import net.alshanex.magic_realms.util.rpgdialogues.conditions.MercenaryClassCondition;
 import net.alshanex.magic_realms.util.rpgdialogues.conditions.MercenaryCombatCondition;
 import net.alshanex.magic_realms.util.rpgdialogues.conditions.TavernkeeperTipCondition;
+import net.alshanex.magic_realms.util.rpgdialogues.values.ContractExtensionMinutes;
+import net.alshanex.magic_realms.util.rpgdialogues.values.MercenaryInteractResponseValue;
 import net.alshanex.magic_realms.util.rpgdialogues.values.MercenarySpeech;
 import net.alshanex.magic_realms.util.rpgdialogues.values.TimeUntilPermanentContract;
 import net.minecraft.resources.ResourceLocation;
@@ -118,6 +122,8 @@ public class MagicRealms
             // Dialogues
             DialogueAction.register(ResourceLocation.fromNamespaceAndPath(MODID, "tavernkeeper_trade"),
                     TavernkeeperTrading.CODEC);
+            DialogueAction.register(ResourceLocation.fromNamespaceAndPath(MODID, "mercenary_interact"),
+                    MercenaryInteractAction.CODEC);
 
             DialogueCondition.register(ResourceLocation.fromNamespaceAndPath(MODID, "tavernkeeper_tip"),
                     TavernkeeperTipCondition.CODEC);
@@ -127,11 +133,17 @@ public class MagicRealms
                     MercenaryClassCondition.CODEC);
             DialogueCondition.register(ResourceLocation.fromNamespaceAndPath(MODID, "entity_type"),
                     EnityTypeCondition.CODEC);
+            DialogueCondition.register(ResourceLocation.fromNamespaceAndPath(MODID, "gods_reputation"),
+                    GodsReputationCondition.CODEC);
 
             DialogueValue.register(ResourceLocation.fromNamespaceAndPath(MODID, "time_until_permanent"),
                     TimeUntilPermanentContract.CODEC);
             DialogueValue.register(ResourceLocation.fromNamespaceAndPath(MODID, "speech_line"),
                     MercenarySpeech.CODEC);
+            DialogueValue.register(ResourceLocation.fromNamespaceAndPath(MODID, "contract_minutes"),
+                    ContractExtensionMinutes.CODEC);
+            DialogueValue.register(ResourceLocation.fromNamespaceAndPath(MODID, "interact_response"),
+                    MercenaryInteractResponseValue.CODEC);
 
             // Combat classes
             CombatClasses.register(new MageClass());

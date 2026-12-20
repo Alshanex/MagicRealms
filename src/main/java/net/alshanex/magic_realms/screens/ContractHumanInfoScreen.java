@@ -10,6 +10,7 @@ import io.redspace.ironsspellbooks.api.spells.SchoolType;
 import io.redspace.ironsspellbooks.registries.ItemRegistry;
 import io.redspace.ironsspellbooks.util.TooltipsUtils;
 import net.alshanex.magic_realms.MagicRealms;
+import net.alshanex.magic_realms.data.MercenaryRelationData;
 import net.alshanex.magic_realms.entity.humans.AbstractMercenaryEntity;
 import net.alshanex.magic_realms.entity.humans.RandomHumanEntity;
 import net.alshanex.magic_realms.network.SwitchTabPacket;
@@ -963,6 +964,7 @@ public class ContractHumanInfoScreen extends AbstractContainerScreen<ContractHum
         } else {
             lines += 1; // "• None"
         }
+        lines += 2; // Bond header + 1 bond line
 
         lines += 2;
         lines += 8;
@@ -1254,6 +1256,21 @@ public class ContractHumanInfoScreen extends AbstractContainerScreen<ContractHum
                 attributeRowCounter++;
             }
         }
+
+        // Bond
+        y = renderSectionSeparator(guiGraphics, x, y, ATTRIBUTES_WIDTH);
+        y = renderSectionHeader(guiGraphics, "Bond", x, y, ChatFormatting.LIGHT_PURPLE);
+        y = renderSectionSeparator(guiGraphics, x, y, ATTRIBUTES_WIDTH);
+
+        MercenaryRelationData.RelationTier bondTier = MercenaryRelationData.RelationTier.fromScore(snapshot.relationScore);
+        Component bondTierName = Component.translatable(bondTier.getTranslationKey());
+        String sign = snapshot.relationScore > 0 ? "+" : "";
+        String bondText = truncateText("• " + bondTierName.getString() + " (" + sign + snapshot.relationScore + ")", ATTRIBUTES_WIDTH - 10);
+        int bondColor = snapshot.relationScore >= 20 ? POSITIVE_COLOR : (snapshot.relationScore <= -15 ? NEGATIVE_COLOR : VALUE_COLOR);
+        renderAttributeBackground(guiGraphics, x, y, ATTRIBUTES_WIDTH, attributeRowCounter % 2 == 1);
+        guiGraphics.drawString(font, Component.literal(bondText), x, y, bondColor, true);
+        y += LINE_HEIGHT;
+        attributeRowCounter++;
 
         return y;
     }

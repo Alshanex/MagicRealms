@@ -3,14 +3,19 @@ package net.alshanex.magic_realms.util.contracts;
 import net.alshanex.magic_realms.Config;
 import net.alshanex.magic_realms.MagicRealms;
 import net.alshanex.magic_realms.data.ContractData;
+import net.alshanex.magic_realms.data.PersonalityData;
 import net.alshanex.magic_realms.entity.humans.AbstractMercenaryEntity;
 import net.alshanex.magic_realms.entity.humans.IExclusiveMercenary;
 import net.alshanex.magic_realms.events.ContractedMercenaryTracker;
+import net.alshanex.magic_realms.registry.MRDataAttachments;
 import net.alshanex.magic_realms.screens.ContractHumanInfoMenu;
 import net.alshanex.magic_realms.screens.ContractInventoryMenu;
 import net.alshanex.magic_realms.util.humans.mercenaries.EntityClass;
 import net.alshanex.magic_realms.util.humans.mercenaries.EntitySnapshot;
 import net.alshanex.magic_realms.util.humans.mercenaries.chat.MercenarySpeechHelper;
+import net.alshanex.magic_realms.util.humans.mercenaries.personality_management.MercenaryRelationManager;
+import net.alshanex.magic_realms.util.reputation.GodsReputationManager;
+import net.pixeldreamstudios.rpgdialogue.murmur.MurmurManager;
 import net.minecraft.ChatFormatting;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -61,6 +66,7 @@ public class ContractUtils {
         }
 
         boolean isUpgrade = contractData.hasActiveContract(level) && contractData.isContractor(player.getUUID(), level);
+        if (!canEstablishOrRenewContract(player, humanEntity)) return;
         if (!isUpgrade && refuseIfAtContractLimit(player)) return;
 
         boolean success = contractData.trySetPermanentContract(player.getUUID(), level, player.getAbilities().instabuild);
@@ -114,6 +120,7 @@ public class ContractUtils {
         }
 
         boolean isRenewal = contractData.isContractor(player.getUUID(), level);
+        if (!canEstablishOrRenewContract(player, humanEntity)) return;
         if (!isRenewal && refuseIfAtContractLimit(player)) return;
 
         boolean success;
@@ -162,6 +169,35 @@ public class ContractUtils {
      *     <li>Is the contractor + shift held: open the contract menu.</li>
      * </ul>
      */
+    private static boolean canEstablishOrRenewContract(Player player, AbstractMercenaryEntity humanEntity) {
+        if (GodsReputationManager.isEnemyOfHumanity(player)) {
+            if (player instanceof ServerPlayer serverPlayer) {
+                Component msg = Component.translatable("message.magic_realms.reputation.mercenary_refuse_contract");
+                MurmurManager.speak(humanEntity, msg, MurmurManager.EARSHOT);
+                serverPlayer.connection.send(new ClientboundSetActionBarTextPacket(msg.copy().withStyle(ChatFormatting.RED)));
+            }
+            return false;
+        }
+        PersonalityData personality = humanEntity.getData(MRDataAttachments.PERSONALITY);
+        if (personality != null && "pious".equals(personality.getArchetypeId()) && GodsReputationManager.isDistrusted(player)) {
+            if (player instanceof ServerPlayer serverPlayer) {
+                Component msg = Component.translatable("message.magic_realms.reputation.pious_refuse_contract");
+                MurmurManager.speak(humanEntity, msg, MurmurManager.EARSHOT);
+                serverPlayer.connection.send(new ClientboundSetActionBarTextPacket(msg.copy().withStyle(ChatFormatting.GOLD)));
+            }
+            return false;
+        }
+        if (MercenaryRelationManager.getRelation(humanEntity, player.getUUID()) <= -50) {
+            if (player instanceof ServerPlayer serverPlayer) {
+                Component msg = Component.translatable("message.magic_realms.relation.refuse_contract");
+                MurmurManager.speak(humanEntity, msg, MurmurManager.EARSHOT);
+                serverPlayer.connection.send(new ClientboundSetActionBarTextPacket(msg.copy().withStyle(ChatFormatting.RED)));
+            }
+            return false;
+        }
+        return true;
+    }
+
     public static void handleContractInteraction(Player player,
                                                  AbstractMercenaryEntity humanEntity,
                                                  ContractData contractData) {

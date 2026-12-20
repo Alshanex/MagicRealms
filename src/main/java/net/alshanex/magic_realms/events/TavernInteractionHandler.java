@@ -1,6 +1,8 @@
 package net.alshanex.magic_realms.events;
 
 import net.alshanex.magic_realms.MagicRealms;
+import net.alshanex.magic_realms.entity.humans.AbstractMercenaryEntity;
+import net.alshanex.magic_realms.entity.humans.HostileRandomHumanEntity;
 import net.alshanex.magic_realms.entity.tavernkeep.TavernKeeperEntity;
 import net.alshanex.magic_realms.registry.MRBlocks;
 import net.alshanex.magic_realms.registry.MRItems;
@@ -22,11 +24,14 @@ import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.CanPlayerSleepEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerWakeUpEvent;
 import net.neoforged.neoforge.event.level.SleepFinishedTimeEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.pixeldreamstudios.rpgdialogue.murmur.MurmurManager;
 
 import java.util.*;
 
@@ -37,6 +42,7 @@ public class TavernInteractionHandler {
 
     // Tracks which specific tavern each player is officially inside (and has been seen by the keeper)
     private static final Map<UUID, Long> PLAYERS_IN_TAVERNS = new HashMap<>();
+    private static final Map<UUID, Long> KEEPER_WARN_COOLDOWN = new HashMap<>();
 
     private static StructureStart getTavernAt(ServerLevel level, BlockPos pos) {
         Structure tavernStructure = level.registryAccess().registryOrThrow(Registries.STRUCTURE).get(TAVERN_ID);
@@ -226,6 +232,58 @@ public class TavernInteractionHandler {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public static void onMercenaryTargetInTavern(LivingChangeTargetEvent event) {
+        if (!(event.getEntity() instanceof AbstractMercenaryEntity merc) || merc instanceof HostileRandomHumanEntity) return;
+        if (!(event.getNewAboutToBeSetTarget() instanceof AbstractMercenaryEntity other) || other instanceof HostileRandomHumanEntity) return;
+        if (!(merc.level() instanceof ServerLevel serverLevel)) return;
+
+        if (isInsideTavernStructure(serverLevel, merc.blockPosition())
+                || isInsideTavernStructure(serverLevel, other.blockPosition())) {
+            event.setCanceled(true);
+            stopMercenaryFightInTavern(serverLevel, merc, other);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onMercenaryHurtInTavern(LivingIncomingDamageEvent event) {
+        if (!(event.getEntity() instanceof AbstractMercenaryEntity victim) || victim instanceof HostileRandomHumanEntity) return;
+        if (!(event.getSource().getEntity() instanceof AbstractMercenaryEntity attacker) || attacker instanceof HostileRandomHumanEntity) return;
+        if (!(victim.level() instanceof ServerLevel serverLevel)) return;
+
+        if (isInsideTavernStructure(serverLevel, victim.blockPosition())
+                || isInsideTavernStructure(serverLevel, attacker.blockPosition())) {
+            event.setCanceled(true);
+            stopMercenaryFightInTavern(serverLevel, attacker, victim);
+        }
+    }
+
+    private static void stopMercenaryFightInTavern(ServerLevel level, AbstractMercenaryEntity a, AbstractMercenaryEntity b) {
+        a.setTarget(null);
+        a.setLastHurtByMob(null);
+        b.setTarget(null);
+        b.setLastHurtByMob(null);
+
+        TavernKeeperEntity keeper = getValidKeeperAt(level, a.blockPosition());
+        if (keeper == null) {
+            keeper = getValidKeeperAt(level, b.blockPosition());
+        }
+        if (keeper == null) {
+            List<TavernKeeperEntity> keepers = level.getEntitiesOfClass(TavernKeeperEntity.class, a.getBoundingBox().inflate(24.0));
+            if (!keepers.isEmpty()) {
+                keeper = keepers.getFirst();
+            }
+        }
+        if (keeper != null) {
+            long now = level.getGameTime();
+            Long lastWarn = KEEPER_WARN_COOLDOWN.get(keeper.getUUID());
+            if (lastWarn == null || (now - lastWarn) >= 100L) {
+                KEEPER_WARN_COOLDOWN.put(keeper.getUUID(), now);
+                MurmurManager.speak(keeper, Component.translatable("message.magic_realms.tavern.stop_fighting"), MurmurManager.EARSHOT);
             }
         }
     }

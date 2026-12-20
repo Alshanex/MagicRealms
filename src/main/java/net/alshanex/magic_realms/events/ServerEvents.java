@@ -15,6 +15,7 @@ import net.alshanex.magic_realms.registry.MRSoundRegistry;
 import net.alshanex.magic_realms.util.BanditCommands;
 import net.alshanex.magic_realms.util.GivePageCommand;
 import net.alshanex.magic_realms.util.HumanEntityCommands;
+import net.alshanex.magic_realms.util.ReputationCommand;
 import net.alshanex.magic_realms.util.chimera.BloodSiphonManager;
 import net.alshanex.magic_realms.util.humans.mercenaries.EntityClass;
 import net.minecraft.network.chat.Component;
@@ -76,6 +77,7 @@ public class ServerEvents {
         HumanEntityCommands.register(event.getDispatcher());
         BanditCommands.register(event.getDispatcher());
         GivePageCommand.register(event.getDispatcher());
+        ReputationCommand.register(event.getDispatcher());
     }
 
     @SubscribeEvent

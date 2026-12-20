@@ -2,6 +2,7 @@ package net.alshanex.magic_realms.screens;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.alshanex.magic_realms.MagicRealms;
+import net.alshanex.magic_realms.data.GodsReputationData;
 import net.alshanex.magic_realms.data.PlayerLoreProgress;
 import net.alshanex.magic_realms.network.EnterMarcusSanctuaryPacket;
 import net.alshanex.magic_realms.network.ExitMarcusSanctuaryPacket;
@@ -234,6 +235,92 @@ public class LostPagesBookScreen extends Screen {
         super.render(graphics, mouseX, mouseY, partialTick);
     }
 
+    private void renderReputationPage(GuiGraphics graphics, int side, int mouseX, int mouseY) {
+        Player player = Minecraft.getInstance().player;
+        if (player == null) return;
+
+        GodsReputationData data = player.getData(MRDataAttachments.GODS_REPUTATION);
+        int score = data.getReputation();
+        GodsReputationData.ReputationTier tier = data.getTier();
+
+        int cx = pageCenterX(side);
+        int pw = pageWidth(side);
+        int y = pageContentTop + 4;
+
+        // Title in parchment dark-brown ink
+        Component title = Component.translatable("reputation.magic_realms.book.title")
+                .withStyle(Style.EMPTY.withBold(true));
+        drawCenteredNoShadow(graphics, title, cx, y, 0x4A3728);
+        y += this.font.lineHeight + 6;
+
+        // Decorative divider
+        int divW = Math.min(110, pw - 16);
+        graphics.fill(cx - divW / 2, y, cx + divW / 2, y + 1, 0x664A3728);
+        y += 12;
+
+        // Current tier & score
+        String sign = score > 0 ? "+" : "";
+        Component tierComp = Component.translatable(tier.getTranslationKey())
+                .withStyle(Style.EMPTY.withBold(true));
+        int tierColor = switch (tier.getFaction()) {
+            case PRESERVATIONISTS -> 0x1F5F8B;
+            case ERADICATORS -> 0x8B1E1E;
+            case NEUTRAL -> 0x4A3728;
+        };
+        drawCenteredNoShadow(graphics, tierComp, cx, y, tierColor);
+        y += this.font.lineHeight + 3;
+        drawCenteredNoShadow(graphics, "(" + sign + score + ")", cx, y, 0x6B5B4A);
+        y += this.font.lineHeight + 14;
+
+        // Parchment-styled scale bar: Eradicators (-100) <--- 0 ---> Preservationists (+100)
+        int barW = Math.max(120, pw - 4);
+        int barH = 7;
+        int barX = cx - barW / 2;
+        int midX = barX + barW / 2;
+
+        graphics.fill(barX, y, midX, y + barH, 0xFF8C2D2D);
+        graphics.fill(midX, y, barX + barW, y + barH, 0xFF2D628C);
+        drawBorder(graphics, barX - 1, y - 1, barW + 2, barH + 2, 0xFF5D452A);
+        graphics.fill(midX, y - 1, midX + 1, y + barH + 1, 0xFFDFD1B4);
+
+        float ratio = (score + 100.0f) / 200.0f;
+        int markerX = barX + Math.round(ratio * (barW - 2));
+        graphics.fill(markerX - 1, y - 2, markerX + 2, y + barH + 2, 0xFF2C2115);
+        y += barH + 6;
+
+        // Faction labels centered under each half of the bar at 0.72x scale
+        float labelScale = 0.72f;
+        int redCx = barX + barW / 4;
+        int blueCx = barX + (barW * 3) / 4;
+
+        graphics.pose().pushPose();
+        graphics.pose().scale(labelScale, labelScale, 1.0f);
+        String theWord = "The";
+        String eradWord = "Eradicators";
+        String presWord = "Preservationists";
+        int theW = this.font.width(theWord);
+        int eradW = this.font.width(eradWord);
+        int presW = this.font.width(presWord);
+
+        int sy1 = Math.round(y / labelScale);
+        int sy2 = Math.round((y + this.font.lineHeight * labelScale + 1) / labelScale);
+        graphics.drawString(this.font, theWord, Math.round(redCx / labelScale - theW / 2.0f), sy1, 0x7A2424, false);
+        graphics.drawString(this.font, theWord, Math.round(blueCx / labelScale - theW / 2.0f), sy1, 0x244E73, false);
+        graphics.drawString(this.font, eradWord, Math.round(redCx / labelScale - eradW / 2.0f), sy2, 0x7A2424, false);
+        graphics.drawString(this.font, presWord, Math.round(blueCx / labelScale - presW / 2.0f), sy2, 0x244E73, false);
+        graphics.pose().popPose();
+        y += Math.round((this.font.lineHeight * 2 + 2) * labelScale) + 12;
+
+        // Short lore/effect summary wrapped to page width
+        Component desc = Component.translatable("reputation.magic_realms.book.desc." + tier.getId());
+        List<FormattedCharSequence> lines = this.font.split(desc, pw - 8);
+        for (FormattedCharSequence line : lines) {
+            int lw = this.font.width(line);
+            graphics.drawString(this.font, line, cx - lw / 2, y, 0x5A4634, false);
+            y += this.font.lineHeight + 2;
+        }
+    }
+
     private void renderNavigationHints(GuiGraphics graphics, int mouseX, int mouseY) {
         boolean hasPrev = hasPreviousPage();
         boolean hasNext = hasNextPage();
@@ -267,7 +354,7 @@ public class LostPagesBookScreen extends Screen {
 
     private boolean hasNextPage() {
         return switch (viewMode) {
-            case STORY_LIST -> spreadStartIndex + 2 < stories.size();
+            case STORY_LIST -> spreadStartIndex + 2 < 1 + stories.size();
             case CHAPTER_VIEW -> selectedStory != null && spreadStartIndex + 2 < getChapterViewSlotCount();
             case PAGE_VIEW -> {
                 if (selectedStory == null) yield false;
@@ -280,23 +367,25 @@ public class LostPagesBookScreen extends Screen {
     //  Story List - two stories per spread
 
     private void renderStoryList(GuiGraphics graphics, int mouseX, int mouseY) {
-        if (stories.isEmpty()) {
-            drawCenteredNoShadow(graphics,
-                    Component.translatable("screen.magic_realms.book.no_stories").withStyle(ChatFormatting.GRAY),
-                    bookLeft + BOOK_WIDTH / 2, bookTop + BOOK_HEIGHT / 2, 0x6B5B4A);
-            return;
-        }
-
         openBtnVisible[0] = false;
         openBtnVisible[1] = false;
         enterBtnVisible[0] = false;
         enterBtnVisible[1] = false;
 
-        if (spreadStartIndex < stories.size()) {
-            renderStoryOnPage(graphics, 0, stories.get(spreadStartIndex), mouseX, mouseY);
-        }
-        if (spreadStartIndex + 1 < stories.size()) {
-            renderStoryOnPage(graphics, 1, stories.get(spreadStartIndex + 1), mouseX, mouseY);
+        for (int side = 0; side < 2; side++) {
+            int slotIdx = spreadStartIndex + side;
+            if (slotIdx == 0) {
+                renderReputationPage(graphics, side, mouseX, mouseY);
+            } else {
+                int storyIdx = slotIdx - 1;
+                if (storyIdx < stories.size()) {
+                    renderStoryOnPage(graphics, side, stories.get(storyIdx), mouseX, mouseY);
+                } else if (side == 1 && stories.isEmpty()) {
+                    drawCenteredNoShadow(graphics,
+                            Component.translatable("screen.magic_realms.book.no_stories").withStyle(ChatFormatting.GRAY),
+                            pageCenterX(1), bookTop + BOOK_HEIGHT / 2, 0x6B5B4A);
+                }
+            }
         }
     }
 
@@ -695,9 +784,9 @@ public class LostPagesBookScreen extends Screen {
     private void handleOpenButton(int side) {
         switch (viewMode) {
             case STORY_LIST -> {
-                int storyIdx = spreadStartIndex + side;
-                if (storyIdx < stories.size()) {
-                    selectedStory = stories.get(storyIdx);
+                int slotIdx = spreadStartIndex + side;
+                if (slotIdx > 0 && slotIdx - 1 < stories.size()) {
+                    selectedStory = stories.get(slotIdx - 1);
                     spreadStartIndex = 0;
                     viewMode = ViewMode.CHAPTER_VIEW;
                 }
@@ -813,7 +902,7 @@ public class LostPagesBookScreen extends Screen {
     private void handleNextPage() {
         switch (viewMode) {
             case STORY_LIST -> {
-                if (spreadStartIndex + 2 < stories.size()) spreadStartIndex += 2;
+                if (spreadStartIndex + 2 < 1 + stories.size()) spreadStartIndex += 2;
             }
             case CHAPTER_VIEW -> {
                 if (selectedStory != null && spreadStartIndex + 2 < selectedStory.story().totalChapters())

@@ -1,0 +1,6 @@
+{
+  "pages": [
+    { "translate": "message.magic_realms.generic" }
+  ],
+  "with": [ { "value": "magic_realms:interact_response" } ]
+}

@@ -15,6 +15,7 @@ import io.redspace.ironsspellbooks.registries.MobEffectRegistry;
 import io.redspace.ironsspellbooks.registries.SoundRegistry;
 import net.alshanex.magic_realms.MagicRealms;
 import net.alshanex.magic_realms.entity.humans.AbstractMercenaryEntity;
+import net.alshanex.magic_realms.entity.humans.HostileRandomHumanEntity;
 import net.alshanex.magic_realms.events.TavernInteractionHandler;
 import net.alshanex.magic_realms.registry.MRDataAttachments;
 import net.alshanex.magic_realms.registry.MRItems;
@@ -23,6 +24,8 @@ import net.alshanex.magic_realms.util.ModTags;
 import net.alshanex.magic_realms.util.humans.goals.WalkToSpawnGoal;
 import net.alshanex.magic_realms.util.humans.mercenaries.chat.IChatFaceProvider;
 import net.alshanex.magic_realms.util.humans.mercenaries.chat.MercenaryMessageFormatter;
+import net.alshanex.magic_realms.util.reputation.GodsReputationManager;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderSet;
@@ -177,11 +180,18 @@ public class TavernKeeperEntity extends NeutralWizard implements IAnimatedAttack
 
     @Override
     public boolean isHostileTowards(LivingEntity entity) {
+        if (entity instanceof AbstractMercenaryEntity && !(entity instanceof HostileRandomHumanEntity)) {
+            return false;
+        }
         LivingEntity last = entity.getLastHurtMob();
         if (last != null) {
             if (this.isAlliedTo(last) || last.is(this)) return true;
         }
         if(entity instanceof Mob mob && mob.getTarget() != null && (this.isAlliedTo(mob.getTarget()) || mob.getTarget().is(this))){
+            return true;
+        }
+        if (entity instanceof Player player && !player.isCreative() && !player.isSpectator()
+                && GodsReputationManager.getReputation(player) <= -80) {
             return true;
         }
         return super.isHostileTowards(entity);
@@ -337,9 +347,20 @@ public class TavernKeeperEntity extends NeutralWizard implements IAnimatedAttack
     private long lastRestockCheckDayTime;
 
     public void tryToTrade(Player pPlayer){
+        if (GodsReputationManager.isEnemyOfHumanity(pPlayer)) {
+            if (!this.level().isClientSide && pPlayer instanceof ServerPlayer sp) {
+                sp.sendSystemMessage(Component.translatable("message.magic_realms.reputation.tavernkeeper_refuse")
+                        .withStyle(ChatFormatting.RED), true);
+            }
+            return;
+        }
         boolean preventTrade = (!this.level().isClientSide && this.getOffers().isEmpty()) || this.getTarget() != null || isAngryAt(pPlayer);
         if (!preventTrade) {
             if (!this.level().isClientSide && !this.getOffers().isEmpty()) {
+                if (GodsReputationManager.isDistrusted(pPlayer) && pPlayer instanceof ServerPlayer sp) {
+                    sp.sendSystemMessage(Component.translatable("message.magic_realms.reputation.tavernkeeper_wary")
+                            .withStyle(ChatFormatting.GOLD), true);
+                }
                 if (shouldRestock()) {
                     restock();
                 }

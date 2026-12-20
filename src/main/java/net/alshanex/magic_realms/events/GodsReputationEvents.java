@@ -1,0 +1,170 @@
+package net.alshanex.magic_realms.events;
+
+import net.alshanex.magic_realms.MagicRealms;
+import net.alshanex.magic_realms.entity.chimera.ChimeraEntity;
+import net.alshanex.magic_realms.entity.humans.AbstractMercenaryEntity;
+import net.alshanex.magic_realms.entity.humans.HostileRandomHumanEntity;
+import net.alshanex.magic_realms.entity.marcus.MarcusEntity;
+import net.alshanex.magic_realms.entity.marcus.MarcusIceCloneEntity;
+import net.alshanex.magic_realms.entity.tavernkeep.TavernKeeperEntity;
+import net.alshanex.magic_realms.util.reputation.GodsReputationManager;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSetActionBarTextPacket;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.gossip.GossipType;
+import net.minecraft.world.entity.animal.IronGolem;
+import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
+import net.minecraft.world.entity.boss.wither.WitherBoss;
+import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.monster.ZombieVillager;
+import net.minecraft.world.entity.monster.warden.Warden;
+import net.minecraft.world.entity.npc.AbstractVillager;
+import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.npc.WanderingTrader;
+import net.minecraft.world.entity.raid.Raider;
+import net.minecraft.world.phys.AABB;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.living.LivingConversionEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+
+import java.util.List;
+
+/**
+ * Handles player actions that shift two-faction Gods Reputation (Preservationists vs. Eradicators)
+ * and villager reactions to the player's standing.
+ */
+@EventBusSubscriber(modid = MagicRealms.MODID, bus = EventBusSubscriber.Bus.GAME)
+public class GodsReputationEvents {
+
+    @SubscribeEvent
+    public static void onLivingDeath(LivingDeathEvent event) {
+        LivingEntity victim = event.getEntity();
+        if (!(victim.level() instanceof ServerLevel serverLevel)) return;
+
+        // Marcus Thorpan can be finished off by a Tupilaq; credit all nearby non-spectator players.
+        if (victim instanceof MarcusEntity) {
+            List<ServerPlayer> nearby = serverLevel.getEntitiesOfClass(
+                    ServerPlayer.class,
+                    victim.getBoundingBox().inflate(48.0),
+                    p -> !p.isSpectator()
+            );
+            for (ServerPlayer player : nearby) {
+                GodsReputationManager.shiftReputation(player, 20, null);
+            }
+            return;
+        }
+
+        Entity attacker = event.getSource().getEntity();
+        ServerPlayer killer = null;
+        boolean directPlayerKill = false;
+        if (attacker instanceof ServerPlayer sp) {
+            killer = sp;
+            directPlayerKill = true;
+        } else if (attacker instanceof AbstractMercenaryEntity merc && merc.getSummoner() instanceof ServerPlayer sp) {
+            killer = sp;
+        }
+
+        if (killer == null) return;
+
+        // Actions against humanity (only penalize direct player kills or non-hostile human kills)
+        if (directPlayerKill) {
+            if (victim instanceof TavernKeeperEntity) {
+                GodsReputationManager.shiftReputation(killer, -25, null);
+                return;
+            }
+            if (victim instanceof Villager) {
+                GodsReputationManager.shiftReputation(killer, -8, null);
+                return;
+            }
+            if (victim instanceof WanderingTrader) {
+                GodsReputationManager.shiftReputation(killer, -6, null);
+                return;
+            }
+            if (victim instanceof IronGolem) {
+                GodsReputationManager.shiftReputation(killer, -5, null);
+                return;
+            }
+            if (victim instanceof AbstractMercenaryEntity && !(victim instanceof HostileRandomHumanEntity)) {
+                GodsReputationManager.shiftReputation(killer, -12, null);
+                return;
+            }
+        }
+
+        // Actions preserving humanity
+        if (victim instanceof WitherBoss || victim instanceof EnderDragon) {
+            GodsReputationManager.shiftReputation(killer, 15, null);
+        } else if (victim instanceof Raider) {
+            GodsReputationManager.shiftReputation(killer, 3, null);
+        } else if (victim instanceof HostileRandomHumanEntity) {
+            GodsReputationManager.shiftReputation(killer, 2, null);
+        } else if (victim instanceof Monster
+                && !(victim instanceof Warden)
+                && !(victim instanceof MarcusIceCloneEntity)
+                && !(victim instanceof ChimeraEntity)) {
+            if (victim.getMaxHealth() >= 40.0f) {
+                GodsReputationManager.shiftReputation(killer, 2, null);
+            } else {
+                GodsReputationManager.recordRegularMonsterKill(killer);
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public static void onZombieVillagerCured(LivingConversionEvent.Post event) {
+        if (!(event.getEntity() instanceof ZombieVillager) || !(event.getOutcome() instanceof Villager villager)) {
+            return;
+        }
+        if (!(villager.level() instanceof ServerLevel serverLevel)) return;
+
+        ServerPlayer nearest = serverLevel.getNearestPlayer(villager, 16.0) instanceof ServerPlayer sp ? sp : null;
+        if (nearest != null) {
+            GodsReputationManager.shiftReputation(nearest, 8, null);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onVillagerInteract(PlayerInteractEvent.EntityInteract event) {
+        if (!(event.getTarget() instanceof AbstractVillager villager)) return;
+        if (!(event.getEntity() instanceof ServerPlayer player)) return;
+
+        int rep = GodsReputationManager.getReputation(player);
+        if (rep <= -60) {
+            event.setCanceled(true);
+            event.setCancellationResult(InteractionResult.FAIL);
+            villager.playSound(SoundEvents.VILLAGER_NO, 1.0f, 0.9f);
+            player.connection.send(new ClientboundSetActionBarTextPacket(
+                    Component.translatable("message.magic_realms.reputation.villager_refuse").withStyle(ChatFormatting.RED)
+            ));
+
+            // Nearby Iron Golems defend humanity against an Eradicator Champion.
+            if (!player.isCreative() && !player.isSpectator()) {
+                AABB box = villager.getBoundingBox().inflate(24.0);
+                List<IronGolem> golems = villager.level().getEntitiesOfClass(IronGolem.class, box);
+                for (IronGolem golem : golems) {
+                    if (golem.getTarget() == null) {
+                        golem.setTarget(player);
+                    }
+                }
+            }
+        } else if (rep <= -20) {
+            if (villager instanceof Villager v) {
+                v.getGossips().add(player.getUUID(), GossipType.MINOR_NEGATIVE, 20);
+            }
+            player.connection.send(new ClientboundSetActionBarTextPacket(
+                    Component.translatable("message.magic_realms.reputation.villager_wary").withStyle(ChatFormatting.GOLD)
+            ));
+        } else if (rep >= 60) {
+            if (villager instanceof Villager v) {
+                v.getGossips().add(player.getUUID(), GossipType.MINOR_POSITIVE, 20);
+            }
+        }
+    }
+}

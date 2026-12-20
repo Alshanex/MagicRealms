@@ -5,9 +5,11 @@ import net.alshanex.magic_realms.block.ChairBlock;
 import net.alshanex.magic_realms.data.ChairSittingData;
 import net.alshanex.magic_realms.data.ContractData;
 import net.alshanex.magic_realms.entity.humans.AbstractMercenaryEntity;
+import net.alshanex.magic_realms.entity.humans.HostileRandomHumanEntity;
 import net.alshanex.magic_realms.events.*;
 import net.alshanex.magic_realms.particles.StunParticleEffect;
 import net.alshanex.magic_realms.registry.MRDataAttachments;
+import net.alshanex.magic_realms.util.humans.mercenaries.personality_management.MercenaryRelationManager;
 import net.alshanex.magic_realms.util.humans.titles.TitleManager;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -53,8 +55,18 @@ public final class MercenaryTickHandler {
         }
 
         QuirkEffectHandler.tickQuirks(entity);
+        MercenaryRelationManager.tickRelationBuffs(entity);
 
         if (serverSide) {
+            if (entity.tickCount % 10 == 0
+                    && !(entity instanceof HostileRandomHumanEntity)
+                    && entity.getTarget() instanceof AbstractMercenaryEntity target
+                    && !(target instanceof HostileRandomHumanEntity)
+                    && entity.level() instanceof ServerLevel serverLevel
+                    && TavernInteractionHandler.isInsideTavernStructure(serverLevel, entity.blockPosition())) {
+                entity.setTarget(null);
+                entity.setLastHurtByMob(null);
+            }
             handleSittingTick(entity);
         }
 

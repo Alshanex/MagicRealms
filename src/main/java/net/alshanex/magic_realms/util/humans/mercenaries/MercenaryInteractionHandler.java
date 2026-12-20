@@ -7,6 +7,7 @@ import net.alshanex.magic_realms.item.TemporaryContractItem;
 import net.alshanex.magic_realms.registry.MRDataAttachments;
 import net.alshanex.magic_realms.registry.MRItems;
 import net.alshanex.magic_realms.util.contracts.ContractUtils;
+import net.alshanex.magic_realms.util.humans.mercenaries.personality_management.MercenaryRelationManager;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -86,6 +87,18 @@ public final class MercenaryInteractionHandler {
         // Hell Pass grants immortality.
         if (heldItem.is(MRItems.HELL_PASS.get())) {
             return handleHellPass(entity, player, heldItem);
+        }
+
+        // Gift interaction (when holding a giftable item and not a contract item)
+        if (!heldItem.isEmpty()
+                && !(heldItem.getItem() instanceof PermanentContractItem)
+                && !(heldItem.getItem() instanceof TemporaryContractItem)
+                && MercenaryRelationManager.isGiftCandidate(heldItem)
+                && (!contractData.hasActiveContract(entity.level()) || contractData.isContractor(player.getUUID(), entity.level()))) {
+            if (player instanceof ServerPlayer serverPlayer
+                    && MercenaryRelationManager.tryGiveGift(entity, serverPlayer, heldItem)) {
+                return InteractionResult.SUCCESS;
+            }
         }
 
         // Contract-related interactions (introduction for non-contractor, contract creation for held contract items, menu/speech for current contractor).

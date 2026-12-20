@@ -90,6 +90,19 @@ public class MRDataAttachments {
                     .sync(UnlockedChimeraParts.STREAM_CODEC)
                     .build());
 
+    public static final Supplier<AttachmentType<GodsReputationData>> GODS_REPUTATION =
+            ATTACHMENT_TYPES.register("gods_reputation", () -> AttachmentType.builder(GodsReputationData::new)
+                    .serialize(GodsReputationData.CODEC)
+                    .copyOnDeath()
+                    .sync(GodsReputationData.STREAM_CODEC)
+                    .build());
+
+    public static final Supplier<AttachmentType<MercenaryRelationData>> MERCENARY_RELATION =
+            ATTACHMENT_TYPES.register("mercenary_relation", () -> AttachmentType.builder(MercenaryRelationData::new)
+                    .serialize(new MercenaryRelationData.Serializer())
+                    .sync(MercenaryRelationData.STREAM_CODEC)
+                    .build());
+
     public static void register(IEventBus eventBus) {
         ATTACHMENT_TYPES.register(eventBus);
     }

@@ -739,8 +739,11 @@ public class TavernKeeperEntity extends NeutralWizard implements IAnimatedAttack
             controller.forceAnimationReset();
             controller.setAnimation(animationToPlay);
             animationToPlay = null;
+            return PlayState.CONTINUE;
         }
-        return PlayState.CONTINUE;
+        return controller.getAnimationState() == AnimationController.State.STOPPED
+                ? PlayState.STOP
+                : PlayState.CONTINUE;
     }
 
     @Override

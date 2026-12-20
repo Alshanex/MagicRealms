@@ -841,5 +841,14 @@
   "message.magic_realms.relation.mood.wary.1": "We have a contract, nothing more. Let's keep it professional.",
   "message.magic_realms.relation.mood.normal.0": "Holding up fine. Ready whenever you give the order.",
   "message.magic_realms.relation.mood.normal.1": "Can't complain—quiet roads are good roads.",
-  "message.magic_realms.relation.mood.normal.2": "Boots are still intact and blade's still sharp. I'm good."
+  "message.magic_realms.relation.mood.normal.2": "Boots are still intact and blade's still sharp. I'm good.",
+  "message.magic_realms.exclusive.lock.eden": "You carry too much mercy in your heart. Walk the Eradicators' path until their shadow claims you, and then we may speak of a pact.",
+  "message.magic_realms.exclusive.lock.alshanex": "The Preservationists do not yet sing your name across the stars. Prove your devotion to humanity's shield before asking for my magic.",
+  "message.magic_realms.exclusive.lock.amadeus": "You're not ready for the kind of sky-shattering magic I fight with. Come back when you've mastered Starfall at its peak.",
+  "message.magic_realms.exclusive.lock.aliana": "I only lend my blade to those who stand with the Preservationists. Show me you fight to protect this world first.",
+  "message.magic_realms.exclusive.lock.lilac": "Mmm... you don't look like someone who appreciates a good bowl of mushroom stew! Come back after you've savored at least ten bowls.",
+  "message.magic_realms.exclusive.lock.jara": "Too soft, traveler. Dabble in the Eradicators' favor first, then maybe I'll consider your coin.",
+  "message.magic_realms.exclusive.lock.catas": "No way! Anyone who hasn't eaten at least ten pumpkin pies clearly has terrible taste. Go bake some first!",
+  "message.magic_realms.exclusive.lock.gojo_mojo": "A mace, a true boss, and a decisive blow - bring down one of the realm's great terrors with a mace, and I'll gladly follow your lead.",
+  "message.magic_realms.exclusive.lock.opposed_faction": "You already have %s under your banner. I will never serve alongside someone sworn to the other side."
 }

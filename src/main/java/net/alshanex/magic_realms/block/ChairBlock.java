@@ -124,7 +124,7 @@ public class ChairBlock extends HorizontalDirectionalBlock implements EntityBloc
     private static final int SPAWN_CHECK_RADIUS = 20;
 
     // Entity spawn chances
-    private static final double EXCLUSIVE_MERCENARY_CHANCE = 0.01; // 1%
+    private static final double EXCLUSIVE_MERCENARY_CHANCE = 0.06; // 6%
 
     public ChairBlock(BlockBehaviour.Properties properties) {
         super(properties);
@@ -216,27 +216,7 @@ public class ChairBlock extends HorizontalDirectionalBlock implements EntityBloc
         }
 
         try {
-            AbstractMercenaryEntity entityToSpawn = null;
-
-            // Determine what type of entity to spawn
-            double random = level.getRandom().nextDouble();
-
-            if (random < EXCLUSIVE_MERCENARY_CHANCE) {
-                // Try to spawn an exclusive mercenary using tags
-                entityToSpawn = tryCreateExclusiveMercenaryUsingTags(level);
-                /*
-                MagicRealms.LOGGER.debug("Chair at {} rolled for exclusive mercenary ({}%), result: {}",
-                        pos, (int)(EXCLUSIVE_MERCENARY_CHANCE * 100),
-                        entityToSpawn != null ? entityToSpawn.getClass().getSimpleName() : "none available");
-
-                 */
-            }
-
-            // If no exclusive mercenary could be spawned, default to RandomHumanEntity
-            if (entityToSpawn == null) {
-                entityToSpawn = new RandomHumanEntity(MREntityRegistry.HUMAN.get(), level);
-                //MagicRealms.LOGGER.debug("Chair at {} spawning RandomHumanEntity (fallback or 90% chance)", pos);
-            }
+            AbstractMercenaryEntity entityToSpawn = new RandomHumanEntity(MREntityRegistry.HUMAN.get(), level);
 
             // Position and spawn the entity
             spawnAndSitEntity(level, pos, state, entityToSpawn);

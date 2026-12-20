@@ -170,7 +170,8 @@ public class ContractUtils {
      * </ul>
      */
     private static boolean canEstablishOrRenewContract(Player player, AbstractMercenaryEntity humanEntity) {
-        if (GodsReputationManager.isEnemyOfHumanity(player)) {
+        if (!ExclusiveContractRequirements.isEradicatorExclusive(humanEntity)
+                && GodsReputationManager.isEnemyOfHumanity(player)) {
             if (player instanceof ServerPlayer serverPlayer) {
                 Component msg = Component.translatable("message.magic_realms.reputation.mercenary_refuse_contract");
                 MurmurManager.speak(humanEntity, msg, MurmurManager.EARSHOT);
@@ -192,6 +193,14 @@ public class ContractUtils {
                 Component msg = Component.translatable("message.magic_realms.relation.refuse_contract");
                 MurmurManager.speak(humanEntity, msg, MurmurManager.EARSHOT);
                 serverPlayer.connection.send(new ClientboundSetActionBarTextPacket(msg.copy().withStyle(ChatFormatting.RED)));
+            }
+            return false;
+        }
+        Component exclusiveLock = ExclusiveContractRequirements.checkRequirement(player, humanEntity);
+        if (exclusiveLock != null) {
+            if (player instanceof ServerPlayer serverPlayer) {
+                MurmurManager.speak(humanEntity, exclusiveLock, MurmurManager.EARSHOT);
+                serverPlayer.connection.send(new ClientboundSetActionBarTextPacket(exclusiveLock.copy().withStyle(ChatFormatting.GOLD)));
             }
             return false;
         }

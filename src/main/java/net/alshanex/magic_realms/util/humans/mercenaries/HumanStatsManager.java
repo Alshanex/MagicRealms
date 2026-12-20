@@ -1,5 +1,6 @@
 package net.alshanex.magic_realms.util.humans.mercenaries;
 
+import io.redspace.ironsspellbooks.api.registry.AttributeRegistry;
 import net.alshanex.magic_realms.MagicRealms;
 import net.alshanex.magic_realms.entity.humans.AbstractMercenaryEntity;
 import net.minecraft.core.Holder;
@@ -8,6 +9,7 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 
 public class HumanStatsManager {
 
@@ -16,6 +18,15 @@ public class HumanStatsManager {
         RandomSource random = entity.level().getRandom();
 
         entity.getCombatClass().applyAttributes(entity, starLevel, random);
+
+        if (entity.isExclusiveMercenary()) {
+            addAttributeModifier(entity, Attributes.MAX_HEALTH, "exclusive_health_bonus", 0.35, AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
+            addAttributeModifier(entity, Attributes.ATTACK_DAMAGE, "exclusive_damage_bonus", 0.20, AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
+            addAttributeModifier(entity, Attributes.ARMOR, "exclusive_armor_bonus", 2.0, AttributeModifier.Operation.ADD_VALUE);
+            addAttributeModifier(entity, AttributeRegistry.SPELL_POWER, "exclusive_spell_power_bonus", 0.20, AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
+            addAttributeModifier(entity, AttributeRegistry.MAX_MANA, "exclusive_mana_bonus", 150.0, AttributeModifier.Operation.ADD_VALUE);
+            entity.setHealth(entity.getMaxHealth());
+        }
     }
 
     public static double getStarBasedValue(int starLevel, double min1, double max1,

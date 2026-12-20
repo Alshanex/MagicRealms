@@ -103,6 +103,13 @@ public class MRDataAttachments {
                     .sync(MercenaryRelationData.STREAM_CODEC)
                     .build());
 
+    public static final Supplier<AttachmentType<PlayerExclusiveProgress>> EXCLUSIVE_PROGRESS =
+            ATTACHMENT_TYPES.register("exclusive_progress", () -> AttachmentType.builder(PlayerExclusiveProgress::new)
+                    .serialize(PlayerExclusiveProgress.CODEC)
+                    .copyOnDeath()
+                    .sync(PlayerExclusiveProgress.STREAM_CODEC)
+                    .build());
+
     public static void register(IEventBus eventBus) {
         ATTACHMENT_TYPES.register(eventBus);
     }

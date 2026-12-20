@@ -28,6 +28,7 @@ import net.alshanex.magic_realms.network.SyncMercenaryDrinkPacket;
 import net.alshanex.magic_realms.registry.MRDataAttachments;
 import net.alshanex.magic_realms.util.MRUtils;
 import net.alshanex.magic_realms.util.ModTags;
+import net.alshanex.magic_realms.util.contracts.ExclusiveContractRequirements;
 import net.alshanex.magic_realms.util.humans.combat.ClassLoadout;
 import net.alshanex.magic_realms.util.humans.combat.CombatClass;
 import net.alshanex.magic_realms.util.humans.combat.CombatClasses;
@@ -72,6 +73,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import top.theillusivec4.curios.api.CuriosApi;
 import top.theillusivec4.curios.api.SlotContext;
 import net.minecraft.world.entity.ai.control.LookControl;
+import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.ai.control.MoveControl;
 import net.minecraft.world.entity.ai.goal.*;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
@@ -773,6 +775,8 @@ public abstract class AbstractMercenaryEntity extends NeutralWizard implements I
         this.targetSelector.addGoal(5, new HumanGoals.SafeGenericProtectOwnerTargetGoal(this, this::getSummoner));
         this.targetSelector.addGoal(5, new HumanGoals.HumanHurtByTargetGoal(this));
         this.targetSelector.addGoal(6, new HumanGoals.AlliedHumanDefenseGoal(this));
+        this.targetSelector.addGoal(6, new NearestAttackableTargetGoal<>(this, AbstractMercenaryEntity.class, 10, true, false,
+                target -> ExclusiveContractRequirements.areOpposedExclusives(this, target) && !this.isInsideTavern));
         this.targetSelector.addGoal(1, new HumanGoals.NoFearTargetGoal(this));
         this.targetSelector.addGoal(7, new TacticalTargetSelectorGoal(this, getBattlefield()));
     }
@@ -1144,6 +1148,9 @@ public abstract class AbstractMercenaryEntity extends NeutralWizard implements I
 
     @Override
     public boolean isAlliedTo(Entity pEntity) {
+        if (ExclusiveContractRequirements.areOpposedExclusives(this, pEntity)) {
+            return false;
+        }
         return super.isAlliedTo(pEntity) || isAlliedHelper(pEntity);
     }
 
@@ -1171,7 +1178,12 @@ public abstract class AbstractMercenaryEntity extends NeutralWizard implements I
     // Navigation
 
     @Override public boolean guardsBlocks() { return false; }
-    @Override public boolean isHostileTowards(LivingEntity pTarget) { return super.isHostileTowards(pTarget); }
+    @Override public boolean isHostileTowards(LivingEntity pTarget) {
+        if (ExclusiveContractRequirements.areOpposedExclusives(this, pTarget)) {
+            return true;
+        }
+        return super.isHostileTowards(pTarget);
+    }
     @Override protected PathNavigation createNavigation(Level pLevel) { return new NotIdioticNavigation(this, pLevel); }
 
     public static AttributeSupplier.Builder prepareAttributes() {

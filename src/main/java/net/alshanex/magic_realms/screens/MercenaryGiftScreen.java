@@ -1,13 +1,14 @@
 package net.alshanex.magic_realms.screens;
 
+import net.alshanex.magic_realms.MagicRealms;
 import net.alshanex.magic_realms.network.GiveMercenaryGiftPacket;
 import net.alshanex.magic_realms.network.OpenMercenaryGiftPacket;
 import net.alshanex.magic_realms.util.humans.mercenaries.personality_management.MercenaryRelationManager;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -19,6 +20,11 @@ import java.util.UUID;
  * to give to a contracted mercenary.
  */
 public class MercenaryGiftScreen extends Screen {
+    private static final ResourceLocation BG_TEXTURE =
+            ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "textures/gui/mercenary_gift_screen.png");
+    private static final ResourceLocation BUTTON_TEXTURE =
+            ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "textures/gui/mercenary_gift_button.png");
+
     private static final int PANEL_WIDTH = 232;
     private static final int PANEL_HEIGHT = 156;
     private static final int COLS = 9;
@@ -48,9 +54,9 @@ public class MercenaryGiftScreen extends Screen {
         this.gridX = this.panelX + (PANEL_WIDTH - COLS * SLOT_SIZE) / 2;
         this.gridY = this.panelY + 38;
 
-        this.addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, btn -> this.onClose())
-                .bounds(this.panelX + (PANEL_WIDTH - 80) / 2, this.panelY + PANEL_HEIGHT - 26, 80, 18)
-                .build());
+        this.addRenderableWidget(new TexturedButton(
+                this.panelX + 76, this.panelY + 130, 80, 18,
+                CommonComponents.GUI_CANCEL, btn -> this.onClose(), BUTTON_TEXTURE));
     }
 
     @Override
@@ -62,16 +68,14 @@ public class MercenaryGiftScreen extends Screen {
     public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
         this.renderBackground(guiGraphics, mouseX, mouseY, partialTick);
 
-        // Panel background & border
-        guiGraphics.fill(panelX, panelY, panelX + PANEL_WIDTH, panelY + PANEL_HEIGHT, 0xF01C1B22);
-        guiGraphics.renderOutline(panelX, panelY, PANEL_WIDTH, PANEL_HEIGHT, 0xFF6B6578);
+        guiGraphics.blit(BG_TEXTURE, panelX, panelY, 0, 0, PANEL_WIDTH, PANEL_HEIGHT, PANEL_WIDTH, PANEL_HEIGHT);
 
         super.render(guiGraphics, mouseX, mouseY, partialTick);
 
-        drawCenteredScaled(guiGraphics, this.title, panelX + PANEL_WIDTH / 2, panelY + 10, PANEL_WIDTH - 24, 0xFFFFFF);
+        drawCenteredScaled(guiGraphics, this.title, panelX + PANEL_WIDTH / 2, panelY + 10, PANEL_WIDTH - 24, 0xFFF2D8A7);
         drawCenteredScaled(guiGraphics,
                 Component.translatable("screen.magic_realms.mercenary_gift.hint"),
-                panelX + PANEL_WIDTH / 2, panelY + 23, PANEL_WIDTH - 24, 0xAAAAAA);
+                panelX + PANEL_WIDTH / 2, panelY + 23, PANEL_WIDTH - 24, 0xFFD6C4A0);
 
         if (this.minecraft == null || this.minecraft.player == null) return;
         Inventory inv = this.minecraft.player.getInventory();
@@ -82,15 +86,20 @@ public class MercenaryGiftScreen extends Screen {
         for (int visualRow = 0; visualRow < 4; visualRow++) {
             for (int col = 0; col < COLS; col++) {
                 int invSlot = getInventorySlot(visualRow, col);
-                int sx = gridX + col * SLOT_SIZE;
-                int sy = gridY + visualRow * SLOT_SIZE + (visualRow == 3 ? 4 : 0);
+                int sx = gridX + col * SLOT_SIZE + 1;
+                int sy = gridY + visualRow * SLOT_SIZE + (visualRow == 3 ? 4 : 0) + 1;
 
                 ItemStack stack = inv.getItem(invSlot);
                 boolean giftable = !stack.isEmpty() && MercenaryRelationManager.isGiftCandidate(stack);
                 boolean signatureGift = giftable && MercenaryRelationManager.isExclusiveSignatureGift(merc, stack);
 
-                guiGraphics.fill(sx, sy, sx + 16, sy + 16, signatureGift ? 0xFF3A3018 : 0xFF2B2A33);
-                guiGraphics.renderOutline(sx - 1, sy - 1, 18, 18, signatureGift ? 0xFFFFC83D : 0xFF454252);
+                if (signatureGift) {
+                    guiGraphics.fill(sx, sy, sx + 16, sy + 16, 0x65FFCC33);
+                    guiGraphics.renderOutline(sx - 1, sy - 1, 18, 18, 0xFFFFD84D);
+                } else if (giftable) {
+                    guiGraphics.fill(sx, sy, sx + 16, sy + 16, 0x45FFE29A);
+                    guiGraphics.renderOutline(sx - 1, sy - 1, 18, 18, 0xFFD9AE5F);
+                }
 
                 if (!stack.isEmpty()) {
                     guiGraphics.renderItem(stack, sx, sy);
@@ -116,8 +125,8 @@ public class MercenaryGiftScreen extends Screen {
             Inventory inv = this.minecraft.player.getInventory();
             for (int visualRow = 0; visualRow < 4; visualRow++) {
                 for (int col = 0; col < COLS; col++) {
-                    int sx = gridX + col * SLOT_SIZE;
-                    int sy = gridY + visualRow * SLOT_SIZE + (visualRow == 3 ? 4 : 0);
+                    int sx = gridX + col * SLOT_SIZE + 1;
+                    int sy = gridY + visualRow * SLOT_SIZE + (visualRow == 3 ? 4 : 0) + 1;
                     if (isMouseOverSlot((int) mouseX, (int) mouseY, sx, sy)) {
                         int invSlot = getInventorySlot(visualRow, col);
                         ItemStack stack = inv.getItem(invSlot);

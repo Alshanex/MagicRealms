@@ -50,6 +50,7 @@
   "message.magic_realms.sanctuary_locked": "You must unlock all of Marcus's story chapters first.",
   "screen.magic_realms.book.no_stories": "No stories found...",
   "screen.magic_realms.stone_tablet": "Stone Tablet",
+  "screen.chimera.assembly": "Tupilaq Assembly",
 
   "_comment": "=== BOSS STORIES ===",
   "_comment2": "Key pattern: story.<modid>.<story_id>.chapter_<C>.page_<P>.text",

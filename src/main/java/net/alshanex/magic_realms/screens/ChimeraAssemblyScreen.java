@@ -13,11 +13,11 @@ import net.alshanex.magic_realms.util.chimera.EntityAttributeHelper;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EntityType;
@@ -30,43 +30,53 @@ import javax.annotation.Nullable;
 import java.util.*;
 
 /**
- * Reworked Chimera Assembly GUI Screen.
+ * Frankenstein-themed Tupilaq/Chimera Assembly GUI Screen.
  * <p>
  * Layout:
- * - Left side: 3D preview of the chimera being assembled, 6 slot buttons arranged
- *   around the preview in humanoid layout, custom name text field below the preview.
- * - Right side: Scrollable list of available entities for the selected slot, each
- *   entry shows a 3D render of the entity and its translated name.
- * - Bottom: Save and Cancel buttons spanning the full width.
+ * - Left side: 6 body-part tabs (using vanilla item icons) + scrollable list of unlocked parts.
+ * - Right side: Stone operating table with 3D entity preview under leather straps,
+ *   6 slot buttons around the table, and custom name input box.
+ * - Bottom: Assemble (Save) and Cancel buttons.
  */
 public class ChimeraAssemblyScreen extends Screen {
+    private static final ResourceLocation BG_TEXTURE =
+            ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "textures/gui/chimera_assembly_screen.png");
+    private static final ResourceLocation ENTRY_TEXTURE =
+            ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "textures/gui/chimera_assembly_entry.png");
+    private static final ResourceLocation SLOT_BTN_TEXTURE =
+            ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "textures/gui/chimera_slot_button.png");
+    private static final ResourceLocation ASSEMBLE_BTN_TEXTURE =
+            ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "textures/gui/chimera_assemble_button.png");
+    private static final ResourceLocation CANCEL_BTN_TEXTURE =
+            ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "textures/gui/chimera_cancel_button.png");
+    private static final ResourceLocation TABLE_STRAPS_TEXTURE =
+            ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "textures/gui/chimera_table_straps.png");
 
-    // Overall GUI dimensions
     private static final int GUI_WIDTH = 440;
     private static final int GUI_HEIGHT = 280;
 
-    // Left panel (chimera preview + slots)
-    private static final int LEFT_PANEL_WIDTH = 240;
+    private static final int LIST_X = 16;
+    private static final int LIST_Y = 36;
+    private static final int ENTRY_W = 202;
+    private static final int ENTRY_H = 46;
+    private static final int ENTRY_STRIDE = 48;
+    private static final int LIST_HEIGHT = 202;
+    private static final int SCROLLBAR_X = 221;
+    private static final int SCROLLBAR_W = 5;
 
-    // 3D preview area (relative to guiLeft) - centered in the left panel with room for slot buttons on each side
-    private static final int PREVIEW_X = 60;
-    private static final int PREVIEW_Y = 50;
-    private static final int PREVIEW_WIDTH = 120;
-    private static final int PREVIEW_HEIGHT = 140;
+    // Right operating table & preview (clipped strictly inside the stone slab)
+    private static final int TABLE_X = 300;
+    private static final int TABLE_Y = 70;
+    private static final int TABLE_W = 64;
+    private static final int TABLE_H = 104;
 
-    // Slot button dimensions
+    private static final int PREVIEW_X = TABLE_X + 4;
+    private static final int PREVIEW_Y = TABLE_Y + 4;
+    private static final int PREVIEW_WIDTH = TABLE_W - 8;
+    private static final int PREVIEW_HEIGHT = TABLE_H - 8;
+
     private static final int SLOT_BTN_WIDTH = 48;
     private static final int SLOT_BTN_HEIGHT = 20;
-
-    // Right panel (entity list)
-    private static final int RIGHT_PANEL_X = 245;
-    private static final int ENTITY_ENTRY_HEIGHT = 50;
-    private static final int ENTITY_LIST_PADDING = 4;
-    private static final int SCROLLBAR_WIDTH = 8;
-
-    // Bottom buttons
-    private static final int BOTTOM_BTN_HEIGHT = 20;
-    private static final int BOTTOM_BTN_Y_OFFSET = 30; // from bottom of GUI
 
     // State
     private final ItemStack catalystStack;
@@ -75,25 +85,20 @@ public class ChimeraAssemblyScreen extends Screen {
     private ChimeraSlot selectedSlot = ChimeraSlot.HEAD;
     private String customName = "";
 
-    // Mob list state
     private List<ChimeraMobDefinition> availableMobs = new ArrayList<>();
     private double mobListScrollOffset = 0;
 
-    // Cached entity instances for 3D rendering
     private final Map<ResourceLocation, LivingEntity> entityCache = new HashMap<>();
     private ChimeraEntity previewChimera;
     private float previewRotation = 0f;
 
-    // Widgets
-    private final Map<ChimeraSlot, Button> slotButtons = new EnumMap<>(ChimeraSlot.class);
+    private final Map<ChimeraSlot, TexturedButton> slotButtons = new EnumMap<>(ChimeraSlot.class);
     private EditBox nameField;
-    private Button saveButton;
+    private TexturedButton saveButton;
 
-    // GUI position
     private int guiLeft;
     private int guiTop;
 
-    // Dragging for chimera preview rotation
     private boolean isDraggingPreview = false;
     private double lastDragX = 0;
 
@@ -116,46 +121,16 @@ public class ChimeraAssemblyScreen extends Screen {
         guiLeft = (this.width - GUI_WIDTH) / 2;
         guiTop = (this.height - GUI_HEIGHT) / 2;
 
-        // Slot Buttons (arranged around the preview)
-        int previewLeftX = guiLeft + PREVIEW_X;
-        int previewRightX = guiLeft + PREVIEW_X + PREVIEW_WIDTH;
-        int previewTopY = guiTop + PREVIEW_Y;
-        int previewBottomY = guiTop + PREVIEW_Y + PREVIEW_HEIGHT;
-        int previewCenterX = guiLeft + PREVIEW_X + PREVIEW_WIDTH / 2;
+        // 6 slot buttons around the centered operating table inside the right leather workspace
+        addSlotButton(ChimeraSlot.HEAD,      guiLeft + 280, guiTop + 42,  SLOT_BTN_WIDTH, SLOT_BTN_HEIGHT);
+        addSlotButton(ChimeraSlot.TORSO,     guiLeft + 336, guiTop + 42,  SLOT_BTN_WIDTH, SLOT_BTN_HEIGHT);
+        addSlotButton(ChimeraSlot.RIGHT_ARM, guiLeft + 244, guiTop + 88,  SLOT_BTN_WIDTH, SLOT_BTN_HEIGHT);
+        addSlotButton(ChimeraSlot.LEFT_ARM,  guiLeft + 372, guiTop + 88,  SLOT_BTN_WIDTH, SLOT_BTN_HEIGHT);
+        addSlotButton(ChimeraSlot.RIGHT_LEG, guiLeft + 244, guiTop + 136, SLOT_BTN_WIDTH, SLOT_BTN_HEIGHT);
+        addSlotButton(ChimeraSlot.LEFT_LEG,  guiLeft + 372, guiTop + 136, SLOT_BTN_WIDTH, SLOT_BTN_HEIGHT);
 
-        // Head: above preview, left-aligned
-        addSlotButton(ChimeraSlot.HEAD,
-                previewCenterX - SLOT_BTN_WIDTH - 4, previewTopY - SLOT_BTN_HEIGHT - 4,
-                SLOT_BTN_WIDTH, SLOT_BTN_HEIGHT);
-
-        // Torso: above preview, right-aligned
-        addSlotButton(ChimeraSlot.TORSO,
-                previewCenterX + 4, previewTopY - SLOT_BTN_HEIGHT - 4,
-                SLOT_BTN_WIDTH, SLOT_BTN_HEIGHT);
-
-        // R. Arm: left side of preview, vertically centered
-        addSlotButton(ChimeraSlot.RIGHT_ARM,
-                previewLeftX - SLOT_BTN_WIDTH - 6, previewTopY + (PREVIEW_HEIGHT / 3) - SLOT_BTN_HEIGHT - 4,
-                SLOT_BTN_WIDTH, SLOT_BTN_HEIGHT);
-
-        // L. Arm: right side of preview, vertically centered
-        addSlotButton(ChimeraSlot.LEFT_ARM,
-                previewRightX + 6, previewTopY + (PREVIEW_HEIGHT / 3) - SLOT_BTN_HEIGHT - 4,
-                SLOT_BTN_WIDTH, SLOT_BTN_HEIGHT);
-
-        // R. Leg: below preview area, left side
-        addSlotButton(ChimeraSlot.RIGHT_LEG,
-                previewLeftX - SLOT_BTN_WIDTH - 6, previewTopY + (PREVIEW_HEIGHT / 2) + (PREVIEW_HEIGHT / 3) + 4,
-                SLOT_BTN_WIDTH, SLOT_BTN_HEIGHT);
-
-        // L. Leg: below preview area, right side
-        addSlotButton(ChimeraSlot.LEFT_LEG,
-                previewRightX + 6, previewTopY + (PREVIEW_HEIGHT / 2) + (PREVIEW_HEIGHT / 3) + 4,
-                SLOT_BTN_WIDTH, SLOT_BTN_HEIGHT);
-
-        // Custom Name Field
-        int nameFieldY = previewBottomY + 20;
-        nameField = new EditBox(this.font, guiLeft + 16, nameFieldY, LEFT_PANEL_WIDTH - 32, 18,
+        // Custom Name Field inside bottom of leather mat
+        nameField = new EditBox(this.font, guiLeft + 252, guiTop + 210, 160, 18,
                 Component.translatable("screen.magic_realms.assembly.name_field"));
         nameField.setMaxLength(50);
         nameField.setValue(customName);
@@ -163,32 +138,33 @@ public class ChimeraAssemblyScreen extends Screen {
         nameField.setResponder(s -> customName = s);
         addRenderableWidget(nameField);
 
-        // Save Button
-        int bottomY = guiTop + GUI_HEIGHT - BOTTOM_BTN_Y_OFFSET;
-        int btnWidth = (GUI_WIDTH - 20) / 2;
-
-        saveButton = Button.builder(
-                Component.translatable("screen.magic_realms.assembly.save").withStyle(ChatFormatting.GREEN),
-                b -> onSave()
-        ).bounds(guiLeft + (GUI_WIDTH / 2) - (btnWidth / 2), bottomY, btnWidth, BOTTOM_BTN_HEIGHT).build();
+        // Bottom Assemble & Cancel buttons
+        saveButton = new TexturedButton(
+                guiLeft + 114, guiTop + 250, 100, 20,
+                Component.translatable("screen.magic_realms.assembly.save"),
+                b -> onSave(),
+                ASSEMBLE_BTN_TEXTURE
+        );
         addRenderableWidget(saveButton);
 
-        // Initial state
+        addRenderableWidget(new TexturedButton(
+                guiLeft + 226, guiTop + 250, 100, 20,
+                CommonComponents.GUI_CANCEL,
+                b -> onClose(),
+                CANCEL_BTN_TEXTURE
+        ));
+
         refreshAvailableMobs();
         updateSlotButtonStyles();
         rebuildPreviewChimera();
     }
 
     private void addSlotButton(ChimeraSlot slot, int x, int y, int w, int h) {
-        Button btn = Button.builder(getSlotLabel(slot), b -> onSlotSelected(slot))
-                .bounds(x, y, w, h)
-                .tooltip(Tooltip.create(getSlotTooltip(slot)))
-                .build();
+        TexturedButton btn = new TexturedButton(x, y, w, h, getSlotLabel(slot), b -> onSlotSelected(slot), SLOT_BTN_TEXTURE);
+        btn.setTooltip(Tooltip.create(getSlotTooltip(slot)));
         slotButtons.put(slot, btn);
         addRenderableWidget(btn);
     }
-
-    //  Slot Selection
 
     private void onSlotSelected(ChimeraSlot slot) {
         this.selectedSlot = slot;
@@ -198,11 +174,12 @@ public class ChimeraAssemblyScreen extends Screen {
     }
 
     private void updateSlotButtonStyles() {
-        for (Map.Entry<ChimeraSlot, Button> entry : slotButtons.entrySet()) {
+        for (Map.Entry<ChimeraSlot, TexturedButton> entry : slotButtons.entrySet()) {
             ChimeraSlot slot = entry.getKey();
-            Button btn = entry.getValue();
+            TexturedButton btn = entry.getValue();
             btn.setMessage(getSlotLabel(slot));
             btn.setTooltip(Tooltip.create(getSlotTooltip(slot)));
+            btn.setHighlighted(slot == selectedSlot);
         }
         saveButton.active = assembly.isComplete();
     }
@@ -240,8 +217,6 @@ public class ChimeraAssemblyScreen extends Screen {
         return Component.literal("Empty - Click to select").withStyle(ChatFormatting.GRAY);
     }
 
-    //  Mob List
-
     private void refreshAvailableMobs() {
         ChimeraPartRegistry registry = ChimeraPartRegistry.getInstance();
         Minecraft mc = Minecraft.getInstance();
@@ -265,8 +240,6 @@ public class ChimeraAssemblyScreen extends Screen {
         rebuildPreviewChimera();
         updateSlotButtonStyles();
     }
-
-    //  Preview Chimera
 
     private void rebuildPreviewChimera() {
         Minecraft mc = Minecraft.getInstance();
@@ -306,8 +279,6 @@ public class ChimeraAssemblyScreen extends Screen {
         return null;
     }
 
-    //  Save
-
     private void onSave() {
         if (!assembly.isComplete()) return;
 
@@ -315,18 +286,12 @@ public class ChimeraAssemblyScreen extends Screen {
         onClose();
     }
 
-    //  Input Handling
-
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        // Check if mouse is over the entity list area
-        int listX = guiLeft + RIGHT_PANEL_X;
-        int listY = guiTop + ENTITY_LIST_PADDING + 18; // below the header
-        int listWidth = GUI_WIDTH - RIGHT_PANEL_X - 5;
-        int listHeight = getEntityListHeight();
-
-        if (mouseX >= listX && mouseX <= listX + listWidth
-                && mouseY >= listY && mouseY <= listY + listHeight) {
+        int listX = guiLeft + LIST_X;
+        int listY = guiTop + LIST_Y;
+        if (mouseX >= listX && mouseX <= listX + ENTRY_W + 10
+                && mouseY >= listY && mouseY <= listY + LIST_HEIGHT) {
             double maxScroll = getMaxScrollOffset();
             mobListScrollOffset = Math.max(0, Math.min(mobListScrollOffset - scrollY * 20, maxScroll));
             return true;
@@ -336,25 +301,23 @@ public class ChimeraAssemblyScreen extends Screen {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        // Check for clicks on entity list entries
         if (button == 0) {
-            int listX = guiLeft + RIGHT_PANEL_X;
-            int listY = guiTop + ENTITY_LIST_PADDING + 18;
-            int listWidth = GUI_WIDTH - RIGHT_PANEL_X - 5 - SCROLLBAR_WIDTH;
-            int listHeight = getEntityListHeight();
-
-            if (mouseX >= listX && mouseX <= listX + listWidth
-                    && mouseY >= listY && mouseY <= listY + listHeight) {
-                // Determine which entry was clicked
+            // Check entity list entries
+            int listX = guiLeft + LIST_X;
+            int listY = guiTop + LIST_Y;
+            if (mouseX >= listX && mouseX <= listX + ENTRY_W
+                    && mouseY >= listY && mouseY <= listY + LIST_HEIGHT) {
                 double relativeY = mouseY - listY + mobListScrollOffset;
-                int index = (int) (relativeY / ENTITY_ENTRY_HEIGHT);
-                if (index >= 0 && index < availableMobs.size()) {
-                    onMobSelected(availableMobs.get(index).entity());
-                    return true;
+                if (relativeY % ENTRY_STRIDE < ENTRY_H) {
+                    int index = (int) (relativeY / ENTRY_STRIDE);
+                    if (index >= 0 && index < availableMobs.size()) {
+                        onMobSelected(availableMobs.get(index).entity());
+                        return true;
+                    }
                 }
             }
 
-            // Check for preview dragging
+            // Check preview dragging
             int previewScreenX = guiLeft + PREVIEW_X;
             int previewScreenY = guiTop + PREVIEW_Y;
             if (mouseX >= previewScreenX && mouseX <= previewScreenX + PREVIEW_WIDTH
@@ -376,20 +339,14 @@ public class ChimeraAssemblyScreen extends Screen {
             return true;
         }
 
-        // Scrollbar dragging
-        int listX = guiLeft + RIGHT_PANEL_X;
-        int listWidth = GUI_WIDTH - RIGHT_PANEL_X - 5;
-        int scrollbarX = listX + listWidth - SCROLLBAR_WIDTH;
-        int listY = guiTop + ENTITY_LIST_PADDING + 18;
-        int listHeight = getEntityListHeight();
-
-        if (button == 0 && mouseX >= scrollbarX && mouseX <= scrollbarX + SCROLLBAR_WIDTH
-                && mouseY >= listY && mouseY <= listY + listHeight) {
+        int scrollbarX = guiLeft + SCROLLBAR_X;
+        int listY = guiTop + LIST_Y;
+        if (button == 0 && mouseX >= scrollbarX && mouseX <= scrollbarX + SCROLLBAR_W
+                && mouseY >= listY && mouseY <= listY + LIST_HEIGHT) {
             double maxScroll = getMaxScrollOffset();
             if (maxScroll > 0) {
-                double ratio = (mouseY - listY) / listHeight;
-                mobListScrollOffset = ratio * maxScroll;
-                mobListScrollOffset = Math.max(0, Math.min(mobListScrollOffset, maxScroll));
+                double ratio = (mouseY - listY) / LIST_HEIGHT;
+                mobListScrollOffset = Math.max(0, Math.min(ratio * maxScroll, maxScroll));
             }
             return true;
         }
@@ -407,9 +364,8 @@ public class ChimeraAssemblyScreen extends Screen {
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        // Let the name field consume key presses when focused
         if (nameField != null && nameField.isFocused()) {
-            if (keyCode == 256) { // Escape
+            if (keyCode == 256) {
                 nameField.setFocused(false);
                 return true;
             }
@@ -418,64 +374,44 @@ public class ChimeraAssemblyScreen extends Screen {
         return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
-    //  Rendering
-
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        // Darken background
-        renderBackground(graphics, mouseX, mouseY, partialTick);
+        this.renderTransparentBackground(graphics);
 
-        // Main panel background
-        graphics.fill(guiLeft, guiTop, guiLeft + GUI_WIDTH, guiTop + GUI_HEIGHT, 0xE0101010);
+        graphics.blit(BG_TEXTURE, guiLeft, guiTop, 0, 0, GUI_WIDTH, GUI_HEIGHT, GUI_WIDTH, GUI_HEIGHT);
 
-        // Left panel background
-        graphics.fill(guiLeft + 2, guiTop + 2,
-                guiLeft + LEFT_PANEL_WIDTH, guiTop + GUI_HEIGHT - BOTTOM_BTN_Y_OFFSET - 5,
-                0xC0202020);
+        // Nameplate title
+        graphics.drawString(this.font, this.title,
+                guiLeft + 220 - this.font.width(this.title) / 2, guiTop + 11, 0xFF3B2818, false);
 
-        // Left panel border
-        drawBorder(graphics, guiLeft + 2, guiTop + 2,
-                LEFT_PANEL_WIDTH - 2, GUI_HEIGHT - BOTTOM_BTN_Y_OFFSET - 7, 0xFF555555);
+        // Left Entity List
+        renderEntityList(graphics, mouseX, mouseY);
 
-        // Preview area border
+        // Right 3D Chimera Preview + Leather Straps Overlay
         int previewScreenX = guiLeft + PREVIEW_X;
         int previewScreenY = guiTop + PREVIEW_Y;
-        drawBorder(graphics, previewScreenX - 1, previewScreenY - 1,
-                PREVIEW_WIDTH + 2, PREVIEW_HEIGHT + 2, 0xFF444444);
-        graphics.fill(previewScreenX, previewScreenY,
-                previewScreenX + PREVIEW_WIDTH, previewScreenY + PREVIEW_HEIGHT,
-                0xFF1A1A1A);
+        renderChimeraPreview(graphics, previewScreenX, previewScreenY);
 
-        // Render 3D Chimera Preview
-        renderChimeraPreview(graphics, previewScreenX, previewScreenY, mouseX, mouseY, partialTick);
+        graphics.pose().pushPose();
+        graphics.pose().translate(0, 0, 200);
+        graphics.blit(TABLE_STRAPS_TEXTURE, guiLeft + TABLE_X, guiTop + TABLE_Y, 0, 0, TABLE_W, TABLE_H, TABLE_W, TABLE_H);
+        graphics.pose().popPose();
 
-        // Slot completion indicator
+        // Slot completion indicator above name box
         int filled = 0;
         for (ChimeraSlot slot : ChimeraSlot.values()) {
             if (assembly.getEntityForSlot(slot).isPresent()) filled++;
         }
         graphics.drawCenteredString(this.font,
                 Component.literal(filled + "/6").withStyle(filled == 6 ? ChatFormatting.GREEN : ChatFormatting.GRAY),
-                previewScreenX + PREVIEW_WIDTH / 2, previewScreenY + PREVIEW_HEIGHT + 6, 0xFFFFFF);
+                guiLeft + 332, guiTop + 194, 0xFFFFFF);
 
-        // Right panel
-        renderEntityList(graphics, mouseX, mouseY, partialTick);
-
-        // Selected slot indicator
-        String slotName = formatSlotName(selectedSlot);
-        graphics.drawCenteredString(this.font,
-                Component.literal("Editing: " + slotName).withStyle(ChatFormatting.YELLOW),
-                guiLeft + RIGHT_PANEL_X + (GUI_WIDTH - RIGHT_PANEL_X - 5) / 2,
-                guiTop + ENTITY_LIST_PADDING + 4, 0xFFFFFF);
-
-        // Render all widgets (buttons, text field)
         super.render(graphics, mouseX, mouseY, partialTick);
     }
 
-    private void renderChimeraPreview(GuiGraphics graphics, int x, int y, int mouseX, int mouseY, float partialTick) {
+    private void renderChimeraPreview(GuiGraphics graphics, int x, int y) {
         if (previewChimera == null) return;
 
-        // Check if at least one slot is filled
         boolean hasAnySlot = false;
         for (ChimeraSlot slot : ChimeraSlot.values()) {
             if (assembly.getEntityForSlot(slot).isPresent()) {
@@ -484,22 +420,14 @@ public class ChimeraAssemblyScreen extends Screen {
             }
         }
         if (!hasAnySlot) {
-            graphics.drawCenteredString(this.font,
-                    Component.literal("No parts assigned").withStyle(ChatFormatting.DARK_GRAY),
-                    x + PREVIEW_WIDTH / 2, y + PREVIEW_HEIGHT / 2 - 4, 0x888888);
             return;
         }
 
-        int scale = 30;
-
-        // Use scissor to clip rendering to the preview area
+        int scale = 26;
         graphics.enableScissor(x, y, x + PREVIEW_WIDTH, y + PREVIEW_HEIGHT);
 
         try {
             float rotation = previewRotation;
-
-            // Set all rotation angles to our controlled rotation
-            // so the entity doesn't try to look at anything
             float oldYBodyRot = previewChimera.yBodyRot;
             float oldYRot = previewChimera.getYRot();
             float oldXRot = previewChimera.getXRot();
@@ -512,9 +440,8 @@ public class ChimeraAssemblyScreen extends Screen {
             previewChimera.yHeadRot = rotation;
             previewChimera.yHeadRotO = rotation;
 
-            // Use renderEntityInInventoryFollowsMouse but with fixed "mouse" coordinates at the center of the preview area so the entity looks straight ahead
             float fixedMouseX = x + PREVIEW_WIDTH / 2.0f;
-            float fixedMouseY = y + PREVIEW_HEIGHT / 3.0f; // slightly above center for natural look
+            float fixedMouseY = y + PREVIEW_HEIGHT / 3.0f;
             InventoryScreen.renderEntityInInventoryFollowsMouse(
                     graphics, x, y, x + PREVIEW_WIDTH, y + PREVIEW_HEIGHT,
                     scale, 0.0625F, fixedMouseX, fixedMouseY, previewChimera);
@@ -524,124 +451,91 @@ public class ChimeraAssemblyScreen extends Screen {
             previewChimera.setXRot(oldXRot);
             previewChimera.yHeadRot = oldYHeadRot;
             previewChimera.yHeadRotO = oldYHeadRotO;
-        } catch (Exception e) {
-            // Silently fail if rendering has issues
+        } catch (Exception ignored) {
         }
 
         graphics.disableScissor();
     }
 
-    private void renderEntityList(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        int listX = guiLeft + RIGHT_PANEL_X;
-        int headerY = guiTop + ENTITY_LIST_PADDING;
-        int listY = headerY + 18;
-        int listWidth = GUI_WIDTH - RIGHT_PANEL_X - 5;
-        int listHeight = getEntityListHeight();
-
-        // Right panel background
-        graphics.fill(listX, guiTop + 2, guiLeft + GUI_WIDTH - 2,
-                guiTop + GUI_HEIGHT - BOTTOM_BTN_Y_OFFSET - 5, 0xC0202020);
-        drawBorder(graphics, listX, guiTop + 2,
-                GUI_WIDTH - RIGHT_PANEL_X - 4, GUI_HEIGHT - BOTTOM_BTN_Y_OFFSET - 7, 0xFF555555);
+    private void renderEntityList(GuiGraphics graphics, int mouseX, int mouseY) {
+        int listX = guiLeft + LIST_X;
+        int listY = guiTop + LIST_Y;
 
         if (availableMobs.isEmpty()) {
             graphics.drawWordWrap(this.font,
                     Component.translatable("screen.magic_realms.assembly.no_unlocked_parts").withStyle(ChatFormatting.GRAY),
-                    listX + 6, listY + listHeight / 2 - 12, listWidth - 12, 0xAAAAAA);
+                    listX + 6, listY + LIST_HEIGHT / 2 - 12, ENTRY_W - 12, 0xAAAAAA);
             return;
         }
 
-        // Scissor for the list area
-        graphics.enableScissor(listX, listY, listX + listWidth, listY + listHeight);
-
-        int totalContentHeight = availableMobs.size() * ENTITY_ENTRY_HEIGHT;
+        graphics.enableScissor(listX, listY, listX + ENTRY_W, listY + LIST_HEIGHT);
 
         for (int i = 0; i < availableMobs.size(); i++) {
             ChimeraMobDefinition def = availableMobs.get(i);
             ResourceLocation entityId = def.entity();
+            int entryY = (int) (listY + i * ENTRY_STRIDE - mobListScrollOffset);
 
-            int entryY = (int) (listY + i * ENTITY_ENTRY_HEIGHT - mobListScrollOffset);
-
-            // Skip entries that are fully outside the visible area
-            if (entryY + ENTITY_ENTRY_HEIGHT < listY || entryY > listY + listHeight) continue;
+            if (entryY + ENTRY_H < listY || entryY > listY + LIST_HEIGHT) continue;
 
             boolean isAssigned = assembly.getEntityForSlot(selectedSlot)
                     .map(rl -> rl.equals(entityId))
                     .orElse(false);
 
-            boolean isHovered = mouseX >= listX && mouseX <= listX + listWidth - SCROLLBAR_WIDTH
+            boolean isHovered = mouseX >= listX && mouseX <= listX + ENTRY_W
                     && mouseY >= Math.max(listY, entryY)
-                    && mouseY <= Math.min(listY + listHeight, entryY + ENTITY_ENTRY_HEIGHT);
+                    && mouseY <= Math.min(listY + LIST_HEIGHT, entryY + ENTRY_H);
 
-            // Entry background
-            int bgColor = isAssigned ? 0x60306030 : (isHovered ? 0x40404040 : 0x30282828);
-            graphics.fill(listX + 2, entryY, listX + listWidth - SCROLLBAR_WIDTH - 2,
-                    entryY + ENTITY_ENTRY_HEIGHT - 2, bgColor);
+            graphics.blit(ENTRY_TEXTURE, listX, entryY, 0, 0, ENTRY_W, ENTRY_H, ENTRY_W, ENTRY_H);
 
-            // Entry border if assigned
             if (isAssigned) {
-                drawBorder(graphics, listX + 2, entryY,
-                        listWidth - SCROLLBAR_WIDTH - 4, ENTITY_ENTRY_HEIGHT - 2, 0xFF55FF55);
+                graphics.fill(listX + 1, entryY + 1, listX + ENTRY_W - 1, entryY + ENTRY_H - 1, 0x3030A030);
+                graphics.renderOutline(listX, entryY, ENTRY_W, ENTRY_H, 0xFF55FF55);
+            } else if (isHovered) {
+                graphics.fill(listX + 1, entryY + 1, listX + ENTRY_W - 1, entryY + ENTRY_H - 1, 0x20FFFFFF);
             }
 
-            // 3D Entity render
             LivingEntity entityInstance = getOrCreateEntity(entityId);
             if (entityInstance != null) {
-                int entityRenderX = listX + 26;
-                int entityRenderY = entryY + ENTITY_ENTRY_HEIGHT - 4;
                 int entityScale = getEntityRenderScale(entityInstance);
-
-                graphics.enableScissor(listX + 4, Math.max(listY, entryY),
-                        listX + 48, Math.min(listY + listHeight, entryY + ENTITY_ENTRY_HEIGHT - 2));
+                graphics.enableScissor(listX + 4, Math.max(listY, entryY + 4),
+                        listX + 42, Math.min(listY + LIST_HEIGHT, entryY + ENTRY_H - 4));
                 try {
                     InventoryScreen.renderEntityInInventoryFollowsMouse(
-                            graphics, listX + 4, Math.max(listY, entryY),
-                            listX + 48, Math.min(listY + listHeight, entryY + ENTITY_ENTRY_HEIGHT - 2),
-                            entityScale, 0.0625F, (float) listX + 26, (float) entryY + 10, entityInstance);
+                            graphics, listX + 4, Math.max(listY, entryY + 4),
+                            listX + 42, Math.min(listY + LIST_HEIGHT, entryY + ENTRY_H - 4),
+                            entityScale, 0.0625F, (float) listX + 23, (float) entryY + 12, entityInstance);
                 } catch (Exception e) {
-                    // Fallback: draw a placeholder
-                    graphics.drawCenteredString(this.font, "?", entityRenderX, entryY + 18, 0x888888);
+                    graphics.drawCenteredString(this.font, "?", listX + 23, entryY + 18, 0x888888);
                 }
                 graphics.disableScissor();
             }
 
-            // Entity name
             String translationKey = "entity." + entityId.getNamespace() + "." + entityId.getPath();
             Component name = Component.translatable(translationKey);
             ChatFormatting nameColor = isAssigned ? ChatFormatting.GREEN : ChatFormatting.WHITE;
             graphics.drawString(this.font, name.copy().withStyle(nameColor),
-                    listX + 52, entryY + 8, 0xFFFFFF, true);
+                    listX + 48, entryY + 9, 0xFFFFFF, true);
 
-            // Attribute info below the name
             String attrInfo = getAttributeInfo(entityId);
             if (!attrInfo.isEmpty()) {
                 graphics.drawString(this.font,
-                        Component.literal(attrInfo).withStyle(ChatFormatting.DARK_GRAY),
-                        listX + 52, entryY + 22, 0xAAAAAA, false);
+                        Component.literal(attrInfo).withStyle(ChatFormatting.GRAY),
+                        listX + 48, entryY + 23, 0xAAAAAA, false);
             }
-
-            // Separator line
-            graphics.fill(listX + 4, entryY + ENTITY_ENTRY_HEIGHT - 2,
-                    listX + listWidth - SCROLLBAR_WIDTH - 4, entryY + ENTITY_ENTRY_HEIGHT - 1,
-                    0x40FFFFFF);
         }
 
         graphics.disableScissor();
 
-        // Scrollbar
-        if (totalContentHeight > listHeight) {
-            int scrollbarX = listX + listWidth - SCROLLBAR_WIDTH;
-            // Track background
-            graphics.fill(scrollbarX, listY, scrollbarX + SCROLLBAR_WIDTH, listY + listHeight, 0x40FFFFFF);
-
-            // Thumb
+        int totalContentHeight = availableMobs.size() * ENTRY_STRIDE;
+        if (totalContentHeight > LIST_HEIGHT) {
+            int scrollbarX = guiLeft + SCROLLBAR_X;
             double maxScroll = getMaxScrollOffset();
             double scrollRatio = maxScroll > 0 ? mobListScrollOffset / maxScroll : 0;
-            int thumbHeight = Math.max(20, (int) ((double) listHeight * listHeight / totalContentHeight));
-            int thumbY = listY + (int) (scrollRatio * (listHeight - thumbHeight));
+            int thumbHeight = Math.max(20, (int) ((double) LIST_HEIGHT * LIST_HEIGHT / totalContentHeight));
+            int thumbY = listY + (int) (scrollRatio * (LIST_HEIGHT - thumbHeight));
 
-            graphics.fill(scrollbarX + 1, thumbY, scrollbarX + SCROLLBAR_WIDTH - 1,
-                    thumbY + thumbHeight, 0xC0888888);
+            graphics.fill(scrollbarX, thumbY, scrollbarX + SCROLLBAR_W, thumbY + thumbHeight, 0xFFE0B354);
+            graphics.fill(scrollbarX + 1, thumbY + 1, scrollbarX + SCROLLBAR_W - 1, thumbY + thumbHeight - 1, 0xFFB0822B);
         }
     }
 
@@ -662,44 +556,20 @@ public class ChimeraAssemblyScreen extends Screen {
 
     private int getEntityRenderScale(LivingEntity entity) {
         float height = entity.getBbHeight();
-        if (height <= 0.5f) return 28;
-        if (height <= 1.0f) return 22;
-        if (height <= 2.0f) return 16;
-        if (height <= 3.0f) return 12;
+        if (height <= 0.5f) return 26;
+        if (height <= 1.0f) return 20;
+        if (height <= 2.0f) return 15;
+        if (height <= 3.0f) return 11;
         return 8;
     }
 
-    private int getEntityListHeight() {
-        return GUI_HEIGHT - BOTTOM_BTN_Y_OFFSET - 5 - ENTITY_LIST_PADDING - 18 - 4;
-    }
-
     private double getMaxScrollOffset() {
-        int totalContentHeight = availableMobs.size() * ENTITY_ENTRY_HEIGHT;
-        int listHeight = getEntityListHeight();
-        return Math.max(0, totalContentHeight - listHeight);
-    }
-
-    //  Utility
-
-    private void drawBorder(GuiGraphics graphics, int x, int y, int width, int height, int color) {
-        // Top
-        graphics.fill(x, y, x + width, y + 1, color);
-        // Bottom
-        graphics.fill(x, y + height - 1, x + width, y + height, color);
-        // Left
-        graphics.fill(x, y, x + 1, y + height, color);
-        // Right
-        graphics.fill(x + width - 1, y, x + width, y + height, color);
-    }
-
-    private String formatSlotName(ChimeraSlot slot) {
-        String name = slot.getSerializedName().replace('_', ' ');
-        return name.substring(0, 1).toUpperCase() + name.substring(1);
+        int totalContentHeight = Math.max(0, availableMobs.size() * ENTRY_STRIDE - 2);
+        return Math.max(0, totalContentHeight - LIST_HEIGHT);
     }
 
     @Override
     public void renderBackground(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-
     }
 
     @Override

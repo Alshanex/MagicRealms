@@ -11,7 +11,6 @@ import net.alshanex.magic_realms.data.*;
 import net.alshanex.magic_realms.entity.humans.AbstractMercenaryEntity;
 import net.alshanex.magic_realms.entity.flying_arrow.FloatingArrowEntity;
 import net.alshanex.magic_realms.entity.humans.RandomHumanEntity;
-import net.alshanex.magic_realms.item.ChimeraCatalystItem;
 import net.alshanex.magic_realms.item.FloatingArrowItem;
 import net.alshanex.magic_realms.network.*;
 import net.alshanex.magic_realms.registry.ChimeraPartRegistry;

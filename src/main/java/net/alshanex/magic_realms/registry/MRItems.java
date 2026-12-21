@@ -166,11 +166,6 @@ public class MRItems {
                     )
             );
 
-    public static final DeferredHolder<Item, ChimeraCatalystItem> CHIMERA_CATALYST =
-            ITEMS.register("chimera_catalyst", () ->
-                    new ChimeraCatalystItem(new Item.Properties())
-            );
-
     public static final DeferredHolder<Item, LostPagesBookItem> LOST_PAGES_BOOK =
             ITEMS.register("lost_pages_book", () ->
                     new LostPagesBookItem(new Item.Properties().stacksTo(1))

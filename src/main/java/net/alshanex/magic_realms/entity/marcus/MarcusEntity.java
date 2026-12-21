@@ -495,9 +495,9 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
 
         // Update boss bar (overlay rendered on client via DATA_SHIELD_BAR, no text suffix)
         this.bossEvent.setVisible(getIntroState() == INTRO_ACTIVE && !isDying());
-        this.bossEvent.setProgress(getHealth() / getMaxHealth());
-        this.bossEvent.setName(Component.translatable("entity.magic_realms.marcus"));
         int phase = getPhase();
+        this.bossEvent.setProgress(phase == 3 ? 1.0f : getHealth() / getMaxHealth());
+        this.bossEvent.setName(Component.translatable("entity.magic_realms.marcus"));
         boolean invulnerable = isTransitioning() || isSummoningBlizzard() || phaseMurmurWaitTicks > 0 || isPhase3Frenzy() || isStunned() || phase == 3;
         if (invulnerable) {
             this.bossEvent.setColor(BossEvent.BossBarColor.WHITE);

@@ -9,6 +9,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import net.minecraft.world.BossEvent;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -18,9 +19,6 @@ import net.neoforged.neoforge.client.event.CustomizeGuiOverlayEvent;
 import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
-
-import java.util.ArrayList;
-import java.util.List;
 
 import static net.alshanex.magic_realms.setup.KeyMappings.OPEN_ASSEMBLY;
 
@@ -112,8 +110,23 @@ public class ClientEvents {
         }
     }
 
-    private record MarcusBossBarOverlay(int x, int y, int phase, float shield) {}
-    private static final List<MarcusBossBarOverlay> PENDING_BOSS_BARS = new ArrayList<>();
+    private static final ResourceLocation[] MARCUS_BOSSBAR_BG = {
+            ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "textures/gui/bossbars/marcus_phase1_bg.png"),
+            ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "textures/gui/bossbars/marcus_phase2_bg.png"),
+            ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "textures/gui/bossbars/marcus_phase3_bg.png")
+    };
+    private static final ResourceLocation[] MARCUS_BOSSBAR_FILL = {
+            ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "textures/gui/bossbars/marcus_phase1_fill.png"),
+            ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "textures/gui/bossbars/marcus_phase2_fill.png"),
+            ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "textures/gui/bossbars/marcus_phase3_fill.png")
+    };
+    private static final ResourceLocation[] MARCUS_BOSSBAR_FG = {
+            ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "textures/gui/bossbars/marcus_phase1_fg.png"),
+            ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "textures/gui/bossbars/marcus_phase2_fg.png"),
+            ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "textures/gui/bossbars/marcus_phase3_fg.png")
+    };
+    private static final ResourceLocation MARCUS_BOSSBAR_INVINCIBLE_FILL =
+            ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "textures/gui/bossbars/marcus_invincible_fill.png");
 
     @SubscribeEvent
     public static void onBossBarPre(CustomizeGuiOverlayEvent.BossEventProgress event) {
@@ -122,37 +135,65 @@ public class ClientEvents {
         String eventId = event.getBossEvent().getId().toString();
         for (MarcusEntity marcus : mc.level.getEntitiesOfClass(MarcusEntity.class, mc.player.getBoundingBox().inflate(128.0))) {
             if (eventId.equals(marcus.getBossBarIdString())) {
-                PENDING_BOSS_BARS.add(new MarcusBossBarOverlay(event.getX(), event.getY(), marcus.getPhase(), marcus.getShieldBarValue()));
+                event.setCanceled(true);
+                event.setIncrement(36);
+
+                int phaseIdx = Mth.clamp(marcus.getPhase() - 1, 0, 2);
+                float progress = phaseIdx == 2 ? 1.0f : Mth.clamp(event.getBossEvent().getProgress(), 0.0f, 1.0f);
+                float shield = marcus.getShieldBarValue();
+
+                final int texW = 320;
+                final int texH = 76;
+                final int barWidth = 232;
+                final int barHeight = 7;
+                final float scale = 0.62f;
+
+                int centerX = event.getX() + 91;
+                int baseY = event.getY();
+
+                GuiGraphics g = event.getGuiGraphics();
+
+                g.pose().pushPose();
+                g.pose().translate(centerX, baseY - 11, 0);
+                g.pose().scale(scale, scale, 1.0f);
+
+                int texX = -texW / 2;
+                int texY = 0;
+                int fillX = texX + 44;
+                int fillY = texY + 32;
+
+                // 1. Background frame, wings, horns, snow, and crystals
+                g.blit(MARCUS_BOSSBAR_BG[phaseIdx], texX, texY, 0, 0, texW, texH, texW, texH);
+
+                // 2. Clipped health bar fill (swaps to white faceted fill when invulnerable)
+                boolean invulnerable = shield < 0.0f
+                        || marcus.isSummoningBlizzard()
+                        || event.getBossEvent().getColor() == BossEvent.BossBarColor.WHITE;
+                ResourceLocation fillTex = invulnerable ? MARCUS_BOSSBAR_INVINCIBLE_FILL : MARCUS_BOSSBAR_FILL[phaseIdx];
+                int filledWidth = Math.round(barWidth * progress);
+                if (filledWidth > 0) {
+                    g.blit(fillTex, fillX, fillY, 0, 0, filledWidth, barHeight, barWidth, barHeight);
+                }
+
+                // 3. Damage reduction overlay (underneath portrait & Phase 3 chains)
+                if (!invulnerable && shield > 0.001f) {
+                    int drWidth = Math.max(1, Math.round(barWidth * Math.min(1.0f, shield)));
+                    int fillColor = phaseIdx == 0 ? 0x9955DDFF : 0x99EE2233;
+                    int edgeColor = phaseIdx == 0 ? 0xFFAAEEFF : 0xFFFF8899;
+                    g.fill(fillX, fillY, fillX + drWidth, fillY + barHeight, fillColor);
+                    g.fill(fillX + drWidth - 1, fillY, fillX + drWidth, fillY + barHeight, edgeColor);
+                }
+
+                // 4. Foreground Marcus portrait and Phase 3 chains
+                g.blit(MARCUS_BOSSBAR_FG[phaseIdx], texX, texY, 0, 0, texW, texH, texW, texH);
+
+                g.pose().popPose();
+
+                // 5. Boss name centered above the bar at normal font scale
+                g.drawCenteredString(mc.font, event.getBossEvent().getName(), centerX, baseY - 9, 0xFFFFFF);
                 break;
             }
         }
-    }
-
-    @SubscribeEvent
-    public static void onBossBarPost(RenderGuiLayerEvent.Post event) {
-        if (!event.getName().equals(VanillaGuiLayers.BOSS_OVERLAY) || PENDING_BOSS_BARS.isEmpty()) return;
-        GuiGraphics g = event.getGuiGraphics();
-        final int barWidth = 182;
-        final int barHeight = 5;
-
-        for (MarcusBossBarOverlay bar : PENDING_BOSS_BARS) {
-            int x = bar.x();
-            int y = bar.y();
-            if (bar.shield() < 0.0f) {
-                // Invulnerable overlay across the full boss bar
-                g.fill(x, y, x + barWidth, y + barHeight, 0x66FFFFFF);
-                g.fill(x, y, x + barWidth, y + 1, 0xCCFFFFFF);
-                g.fill(x, y + barHeight - 1, x + barWidth, y + barHeight, 0xCCFFFFFF);
-            } else if (bar.shield() > 0.001f) {
-                // Damage reduction overlay on the boss health bar
-                int drWidth = Math.max(1, Math.round(barWidth * Math.min(1.0f, bar.shield())));
-                int fillColor = bar.phase() == 1 ? 0x9955DDFF : 0x99EE2233;
-                int edgeColor = bar.phase() == 1 ? 0xFFAAEEFF : 0xFFFF8899;
-                g.fill(x, y, x + drWidth, y + barHeight, fillColor);
-                g.fill(x + drWidth - 1, y, x + drWidth, y + barHeight, edgeColor);
-            }
-        }
-        PENDING_BOSS_BARS.clear();
     }
 
     @SubscribeEvent

@@ -17,20 +17,24 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.gossip.GossipType;
 import net.minecraft.world.entity.animal.IronGolem;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.boss.wither.WitherBoss;
 import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.monster.Vex;
 import net.minecraft.world.entity.monster.ZombieVillager;
 import net.minecraft.world.entity.monster.warden.Warden;
 import net.minecraft.world.entity.npc.AbstractVillager;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.npc.WanderingTrader;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.raid.Raider;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent;
 import net.neoforged.neoforge.event.entity.living.LivingConversionEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
@@ -103,8 +107,10 @@ public class GodsReputationEvents {
             GodsReputationManager.shiftReputation(killer, 15, null);
         } else if (victim instanceof Raider) {
             GodsReputationManager.shiftReputation(killer, 3, null);
-        } else if (victim instanceof HostileRandomHumanEntity) {
-            GodsReputationManager.shiftReputation(killer, 2, null);
+        } else if (victim instanceof HostileRandomHumanEntity bandit) {
+            if (bandit.getSummonerUUID() == null) {
+                GodsReputationManager.shiftReputation(killer, 2, null);
+            }
         } else if (victim instanceof Monster
                 && !(victim instanceof Warden)
                 && !(victim instanceof MarcusIceCloneEntity)
@@ -165,6 +171,21 @@ public class GodsReputationEvents {
             if (villager instanceof Villager v) {
                 v.getGossips().add(player.getUUID(), GossipType.MINOR_POSITIVE, 20);
             }
+        }
+    }
+
+    @SubscribeEvent
+    public static void onLivingChangeTarget(LivingChangeTargetEvent event) {
+        if (!(event.getEntity() instanceof Mob mob)) return;
+        if (!(event.getNewAboutToBeSetTarget() instanceof Player player)) return;
+
+        boolean isEradicatorAlly = mob instanceof Raider
+                || mob instanceof Vex
+                || (mob instanceof HostileRandomHumanEntity bandit && bandit.isContractable());
+        if (!isEradicatorAlly) return;
+
+        if (GodsReputationManager.getReputation(player) <= -20 && mob.getLastHurtByMob() != player) {
+            event.setCanceled(true);
         }
     }
 }

@@ -99,35 +99,6 @@ public class CatasEntity extends AbstractMercenaryEntity implements IExclusiveMe
     }
 
     @Override
-    protected InteractionResult mobInteract(Player player, InteractionHand hand) {
-        ItemStack heldItem = player.getItemInHand(hand);
-        if(heldItem.is(Items.PUMPKIN_PIE)){
-            if(!this.level().isClientSide) {
-                Component line = Component.translatable("message.magic_realms.catas.pumpkin_pie.thanks");
-                MurmurManager.speak(this, line, MurmurManager.EARSHOT);
-                heldItem.shrink(1);
-                playSound(SoundEvents.GENERIC_EAT, 1.0F, (this.random.nextFloat() - this.random.nextFloat()) * 0.2F + 1.0F);
-            } else {
-                spawnParticles();
-            }
-            return InteractionResult.SUCCESS;
-        }
-
-        return super.mobInteract(player, hand);
-    }
-
-    protected void spawnParticles() {
-        ParticleOptions particleoptions = ParticleTypes.HEART;
-
-        for (int i = 0; i < 7; i++) {
-            double d0 = this.random.nextGaussian() * 0.02;
-            double d1 = this.random.nextGaussian() * 0.02;
-            double d2 = this.random.nextGaussian() * 0.02;
-            this.level().addParticle(particleoptions, this.getRandomX(1.0), this.getRandomY() + 0.5, this.getRandomZ(1.0), d0, d1, d2);
-        }
-    }
-
-    @Override
     public boolean isExclusiveMercenary() {
         return true;
     }

@@ -66,6 +66,43 @@ public class MobSpawnHandler {
             event.setSpawnCancelled(true);
         }
     }
+
+    @SubscribeEvent
+    public static void onIllagerSpawn(FinalizeSpawnEvent event) {
+        if (!(event.getEntity() instanceof AbstractIllager illager)) return;
+        if (!(illager instanceof Pillager || illager instanceof Vindicator || illager instanceof Evoker)) return;
+        if (event.getSpawnType() != MobSpawnType.NATURAL && event.getSpawnType() != MobSpawnType.STRUCTURE) return;
+
+        ServerLevelAccessor accessor = event.getLevel();
+        ServerLevel serverLevel = accessor.getLevel();
+        BlockPos pos = illager.blockPosition();
+
+        float chance;
+        if (isInsideStructure(serverLevel, pos, BuiltinStructures.PILLAGER_OUTPOST)) {
+            chance = 0.18f;
+        } else if (isInsideStructure(serverLevel, pos, BuiltinStructures.WOODLAND_MANSION)) {
+            chance = 0.20f;
+        } else {
+            return;
+        }
+
+        if (illager.getRandom().nextFloat() >= chance) return;
+
+        HostileRandomHumanEntity bandit = new HostileRandomHumanEntity(serverLevel, "magic_realms:normal_bandit");
+        bandit.moveTo(illager.getX(), illager.getY(), illager.getZ(), illager.getYRot(), illager.getXRot());
+        bandit.finalizeSpawn(accessor, serverLevel.getCurrentDifficultyAt(pos), event.getSpawnType(), null);
+        if (accessor.addFreshEntity(bandit)) {
+            event.setSpawnCancelled(true);
+        }
+    }
+
+    private static boolean isInsideStructure(ServerLevel level, BlockPos pos, net.minecraft.resources.ResourceKey<Structure> structureKey) {
+        var registry = level.registryAccess().registryOrThrow(Registries.STRUCTURE);
+        Structure structure = registry.get(structureKey);
+        if (structure == null) return false;
+        StructureStart start = level.structureManager().getStructureWithPieceAt(pos, structure);
+        return start != null && start.isValid();
+    }
 /*
     @SubscribeEvent
     public static void onPillagerSpawn(FinalizeSpawnEvent event) {

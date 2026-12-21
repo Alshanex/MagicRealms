@@ -644,6 +644,11 @@ public class MRUtils {
         Minecraft.getInstance().setScreen(new SkinCustomizerScreen(packet));
     }
 
+    @OnlyIn(Dist.CLIENT)
+    public static void openMercenaryGiftScreen(net.alshanex.magic_realms.network.OpenMercenaryGiftPacket packet) {
+        Minecraft.getInstance().setScreen(new net.alshanex.magic_realms.screens.MercenaryGiftScreen(packet));
+    }
+
     public static void handleTextureCustomizationSave(Player player, String name, UUID entityUUID, String skin, String clothes, String eyes, String hair){
         if (!(player instanceof ServerPlayer sp)) return;
         if (!sp.getAbilities().instabuild && !sp.hasPermissions(2)) return;

@@ -224,17 +224,4 @@ public class JaraEntity extends AbstractMercenaryEntity implements IExclusiveMer
                 "message.magic_realms.jara.special_phrase.2"
         );
     }
-
-    @Override
-    protected InteractionResult mobInteract(Player player, InteractionHand hand) {
-        ItemStack item = player.getItemInHand(hand);
-
-        if(item.is(Items.CARROT)){
-            item.shrink(1);
-            this.addEffect(new MobEffectInstance(MobEffects.POISON, 100, 0));
-            return InteractionResult.SUCCESS;
-        }
-
-        return super.mobInteract(player, hand);
-    }
 }

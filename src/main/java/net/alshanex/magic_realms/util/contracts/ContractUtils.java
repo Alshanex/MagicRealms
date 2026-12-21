@@ -170,6 +170,29 @@ public class ContractUtils {
      * </ul>
      */
     private static boolean canEstablishOrRenewContract(Player player, AbstractMercenaryEntity humanEntity) {
+        if (humanEntity instanceof net.alshanex.magic_realms.entity.humans.HostileRandomHumanEntity bandit) {
+            if (!bandit.isContractable()) {
+                return false;
+            }
+            if (GodsReputationManager.getReputation(player) > -20) {
+                if (player instanceof ServerPlayer serverPlayer) {
+                    Component msg = Component.translatable("message.magic_realms.bandit.refuse_non_eradicator");
+                    MurmurManager.speak(humanEntity, msg, MurmurManager.EARSHOT);
+                    serverPlayer.connection.send(new ClientboundSetActionBarTextPacket(msg.copy().withStyle(ChatFormatting.RED)));
+                }
+                return false;
+            }
+            if (MercenaryRelationManager.getRelation(humanEntity, player.getUUID()) <= -50) {
+                if (player instanceof ServerPlayer serverPlayer) {
+                    Component msg = Component.translatable("message.magic_realms.relation.refuse_contract");
+                    MurmurManager.speak(humanEntity, msg, MurmurManager.EARSHOT);
+                    serverPlayer.connection.send(new ClientboundSetActionBarTextPacket(msg.copy().withStyle(ChatFormatting.RED)));
+                }
+                return false;
+            }
+            return true;
+        }
+
         if (!ExclusiveContractRequirements.isEradicatorExclusive(humanEntity)
                 && GodsReputationManager.isEnemyOfHumanity(player)) {
             if (player instanceof ServerPlayer serverPlayer) {

@@ -56,23 +56,25 @@ public final class MarcusSanctuaryGenerator {
     private static final int ARENA_MAX_Z = 30;
 
     private static final int SURFACE_Y = 64;
+    private static final double SANCTUARY_BORDER_SIZE = 200.0;
+    private static final AABB SANCTUARY_BOUNDS = new AABB(-100, -64, -100, 100, 320, 100);
+
+    private static final java.util.Queue<Runnable> PENDING_STAGES = new java.util.ArrayDeque<>();
 
     public static void ensureInitialized(ServerLevel level) {
+        flushPendingGeneration();
         MarcusSanctuarySavedData data = MarcusSanctuarySavedData.get(level);
         if (!data.isInitialized()) {
-            buildSanctuary(level);
-            generateSurroundingIceSpikes(level);
-            data.setInitialized(true);
-            data.setArenaDirty(false);
+            enqueueSanctuaryStages(level, true);
+            flushPendingGeneration();
         }
     }
 
     public static boolean needsReset(ServerLevel level) {
-        AABB bounds = new AABB(-200, -64, -200, 200, 320, 200);
-        if (!level.getEntitiesOfClass(net.alshanex.magic_realms.entity.chimera.ChimeraEntity.class, bounds).isEmpty()) {
+        if (!level.getEntitiesOfClass(net.alshanex.magic_realms.entity.chimera.ChimeraEntity.class, SANCTUARY_BOUNDS).isEmpty()) {
             return true;
         }
-        var marcuses = level.getEntitiesOfClass(MarcusEntity.class, bounds);
+        var marcuses = level.getEntitiesOfClass(MarcusEntity.class, SANCTUARY_BOUNDS);
         if (marcuses.size() != 1) {
             return true;
         }
@@ -85,34 +87,63 @@ public final class MarcusSanctuaryGenerator {
 
     public static void resetIfNeeded(ServerLevel level) {
         if (!level.players().isEmpty()) return;
+        if (!PENDING_STAGES.isEmpty()) return;
         MarcusSanctuarySavedData data = MarcusSanctuarySavedData.get(level);
         if (data.isArenaDirty()) {
-            buildSanctuary(level);
-            data.setInitialized(true);
-            data.setArenaDirty(false);
-            MagicRealms.LOGGER.info("Reset Marcus Sanctuary dimension to initial state.");
+            enqueueSanctuaryStages(level, false);
         }
     }
 
-    public static void buildSanctuary(ServerLevel level) {
-        level.getWorldBorder().setCenter(0.0, 0.0);
-        level.getWorldBorder().setSize(400.0);
+    public static void tickPendingGeneration() {
+        Runnable stage = PENDING_STAGES.poll();
+        if (stage != null) {
+            stage.run();
+        }
+    }
 
-        for (int cx = -2; cx <= 2; cx++) {
-            for (int cz = -2; cz <= 2; cz++) {
-                level.getChunk(cx, cz);
+    public static void flushPendingGeneration() {
+        while (!PENDING_STAGES.isEmpty()) {
+            Runnable stage = PENDING_STAGES.poll();
+            if (stage != null) {
+                stage.run();
             }
         }
+    }
 
-        clearNonPlayerEntities(level);
-        restoreBaselineTerrain(level);
-        placeUndergroundNest(level);
-        carveOrganicCavern(level);
-        buildHugeIgloo(level);
-        buildHiddenConnection(level);
-        buildFrozenGraves(level);
-        clearNonPlayerEntities(level);
-        spawnMarcusBoss(level);
+    private static void enqueueSanctuaryStages(ServerLevel level, boolean includeSpikes) {
+        PENDING_STAGES.clear();
+        PENDING_STAGES.add(() -> {
+            level.getWorldBorder().setCenter(0.0, 0.0);
+            level.getWorldBorder().setSize(SANCTUARY_BORDER_SIZE);
+            for (int cx = -2; cx <= 2; cx++) {
+                for (int cz = -2; cz <= 2; cz++) {
+                    level.getChunk(cx, cz);
+                }
+            }
+            clearNonPlayerEntities(level);
+        });
+        PENDING_STAGES.add(() -> restoreBaselineTerrain(level));
+        PENDING_STAGES.add(() -> placeUndergroundNest(level));
+        PENDING_STAGES.add(() -> carveOrganicCavern(level));
+        PENDING_STAGES.add(() -> buildHugeIgloo(level));
+        PENDING_STAGES.add(() -> buildHiddenConnection(level));
+        PENDING_STAGES.add(() -> buildFrozenGraves(level));
+        if (includeSpikes) {
+            PENDING_STAGES.add(() -> generateSurroundingIceSpikes(level));
+        }
+        PENDING_STAGES.add(() -> {
+            clearNonPlayerEntities(level);
+            spawnMarcusBoss(level);
+            MarcusSanctuarySavedData data = MarcusSanctuarySavedData.get(level);
+            data.setInitialized(true);
+            data.setArenaDirty(false);
+            MagicRealms.LOGGER.info("Reset Marcus Sanctuary dimension to initial state.");
+        });
+    }
+
+    public static void buildSanctuary(ServerLevel level) {
+        enqueueSanctuaryStages(level, false);
+        flushPendingGeneration();
     }
 
     /**
@@ -124,11 +155,11 @@ public final class MarcusSanctuaryGenerator {
         int spikesPlaced = 0;
         int attempts = 0;
 
-        while (spikesPlaced < 110 && attempts < 500) {
+        while (spikesPlaced < 65 && attempts < 320) {
             attempts++;
             double angle = rand.nextDouble() * Math.PI * 2.0;
-            // Cluster closer to the igloo (29..125 blocks) while leaving the igloo & spawn path clear
-            double dist = 29.0 + Math.pow(rand.nextDouble(), 0.85) * 96.0;
+            // Cluster closer to the igloo (29..85 blocks) inside the 200x200 Sanctuary
+            double dist = 29.0 + Math.pow(rand.nextDouble(), 0.85) * 56.0;
             int x = (int) Math.round(Math.cos(angle) * dist);
             int z = (int) Math.round(Math.sin(angle) * dist);
 
@@ -147,14 +178,14 @@ public final class MarcusSanctuaryGenerator {
                         BlockState base = (dx == 0 && dz == 0) || rand.nextFloat() < 0.72f
                                 ? Blocks.SNOW_BLOCK.defaultBlockState()
                                 : Blocks.PACKED_ICE.defaultBlockState();
-                        level.setBlock(groundPos, base, Block.UPDATE_CLIENTS);
+                        setBlockIfChanged(level, groundPos, base);
                     }
                 }
             }
 
             BlockPos spikePos = new BlockPos(x, SURFACE_Y, z);
             if (!level.isEmptyBlock(spikePos)) {
-                level.setBlock(spikePos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                setBlockIfChanged(level, spikePos, Blocks.AIR.defaultBlockState());
             }
 
             var ctx = new FeaturePlaceContext<>(
@@ -172,8 +203,7 @@ public final class MarcusSanctuaryGenerator {
     }
 
     private static void spawnMarcusBoss(ServerLevel level) {
-        AABB bounds = new AABB(-200, -64, -200, 200, 320, 200);
-        for (MarcusEntity existing : level.getEntitiesOfClass(MarcusEntity.class, bounds)) {
+        for (MarcusEntity existing : level.getEntitiesOfClass(MarcusEntity.class, SANCTUARY_BOUNDS)) {
             existing.discard();
         }
         MarcusEntity marcus = new MarcusEntity(MREntityRegistry.MARCUS.get(), level);
@@ -210,7 +240,7 @@ public final class MarcusSanctuaryGenerator {
                     else if (y == 63) state = Blocks.GRASS_BLOCK.defaultBlockState();
                     else if (y == 64) state = Blocks.SNOW.defaultBlockState();
                     else state = Blocks.AIR.defaultBlockState();
-                    level.setBlock(pos, state, Block.UPDATE_CLIENTS);
+                    setBlockIfChanged(level, pos, state);
                 }
             }
         }
@@ -257,7 +287,7 @@ public final class MarcusSanctuaryGenerator {
                     pos.set(x, y, z);
                     if (dome <= 0.88) {
                         if (y >= 24) {
-                            level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                            setBlockIfChanged(level, pos, Blocks.AIR.defaultBlockState());
                         }
                     } else if (dome <= 1.12) {
                         int hash = Math.abs(x * 73856093 ^ y * 19349663 ^ z * 83492791);
@@ -266,7 +296,7 @@ public final class MarcusSanctuaryGenerator {
                         else if (hash % 11 == 0) shell = Blocks.BLUE_ICE.defaultBlockState();
                         else if (y <= 28 && hash % 4 == 0) shell = Blocks.DEEPSLATE.defaultBlockState();
                         else shell = Blocks.STONE.defaultBlockState();
-                        level.setBlock(pos, shell, Block.UPDATE_CLIENTS);
+                        setBlockIfChanged(level, pos, shell);
                     }
                 }
 
@@ -281,9 +311,7 @@ public final class MarcusSanctuaryGenerator {
                                 for (int k = 0; k < len; k++) {
                                     BlockPos spikePos = new BlockPos(x, y - k, z);
                                     if (spikePos.getY() >= 29 && level.getBlockState(spikePos).isAir()) {
-                                        level.setBlock(spikePos,
-                                                (k == len - 1) ? Blocks.BLUE_ICE.defaultBlockState() : Blocks.PACKED_ICE.defaultBlockState(),
-                                                Block.UPDATE_CLIENTS);
+                                        setBlockIfChanged(level, spikePos, (k == len - 1) ? Blocks.BLUE_ICE.defaultBlockState() : Blocks.PACKED_ICE.defaultBlockState());
                                     }
                                 }
                                 break;
@@ -312,10 +340,10 @@ public final class MarcusSanctuaryGenerator {
                     boolean isBorder = horizDist >= radius - 1.5;
                     BlockState floor = isBorder ? Blocks.DEEPSLATE_TILES.defaultBlockState()
                             : (isRunner ? Blocks.BLUE_ICE.defaultBlockState() : Blocks.PACKED_ICE.defaultBlockState());
-                    level.setBlock(pos, floor, Block.UPDATE_CLIENTS);
+                    setBlockIfChanged(level, pos, floor);
 
                     pos.set(x, 64, z);
-                    level.setBlock(pos, isRunner ? Blocks.RED_CARPET.defaultBlockState() : Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                    setBlockIfChanged(level, pos, isRunner ? Blocks.RED_CARPET.defaultBlockState() : Blocks.AIR.defaultBlockState());
                 }
 
                 // Dome shell
@@ -339,10 +367,10 @@ public final class MarcusSanctuaryGenerator {
                         } else {
                             wall = Blocks.SNOW_BLOCK.defaultBlockState();
                         }
-                        level.setBlock(pos, wall, Block.UPDATE_CLIENTS);
+                        setBlockIfChanged(level, pos, wall);
                     } else if (ellip < 0.76 && dy >= 1) {
                         pos.set(x, y, z);
-                        level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                        setBlockIfChanged(level, pos, Blocks.AIR.defaultBlockState());
                     }
                 }
             }
@@ -351,15 +379,13 @@ public final class MarcusSanctuaryGenerator {
         // 2. Grand South Entrance Tunnel (z = +20 .. +25)
         for (int z = 20; z <= 25; z++) {
             for (int x = -3; x <= 3; x++) {
-                level.setBlock(new BlockPos(x, 63, z),
-                        Math.abs(x) <= 1 ? Blocks.DEEPSLATE_TILES.defaultBlockState() : Blocks.PACKED_ICE.defaultBlockState(),
-                        Block.UPDATE_CLIENTS);
+                setBlockIfChanged(level, new BlockPos(x, 63, z), Math.abs(x) <= 1 ? Blocks.DEEPSLATE_TILES.defaultBlockState() : Blocks.PACKED_ICE.defaultBlockState());
                 for (int y = 64; y <= 68; y++) {
                     boolean isFrame = Math.abs(x) == 3 || y == 68;
                     BlockState state = isFrame
                             ? (y == 68 ? Blocks.BLUE_ICE.defaultBlockState() : Blocks.SNOW_BLOCK.defaultBlockState())
                             : Blocks.AIR.defaultBlockState();
-                    level.setBlock(new BlockPos(x, y, z), state, Block.UPDATE_CLIENTS);
+                    setBlockIfChanged(level, new BlockPos(x, y, z), state);
                 }
             }
         }
@@ -371,9 +397,7 @@ public final class MarcusSanctuaryGenerator {
         // 3. Ice Throne at the far North end of the igloo (z = -17..-15), leaving the center open for the bossfight
         for (int x = -3; x <= 3; x++) {
             for (int z = -19; z <= -15; z++) {
-                level.setBlock(new BlockPos(x, 64, z),
-                        (Math.abs(x) <= 1 && z <= -16 && z >= -18) ? Blocks.BLUE_ICE.defaultBlockState() : Blocks.PACKED_ICE.defaultBlockState(),
-                        Block.UPDATE_CLIENTS);
+                setBlockIfChanged(level, new BlockPos(x, 64, z), (Math.abs(x) <= 1 && z <= -16 && z >= -18) ? Blocks.BLUE_ICE.defaultBlockState() : Blocks.PACKED_ICE.defaultBlockState());
             }
         }
         // Throne seat (full Blue Ice block so Marcus sits cleanly without stair clipping) & ice backrest
@@ -427,10 +451,10 @@ public final class MarcusSanctuaryGenerator {
                 if (level.getBlockState(p).isAir()) {
                     if (y == 74) {
                         if (!level.getBlockState(p.above()).isAir()) {
-                            level.setBlock(p, Blocks.SOUL_LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true), Block.UPDATE_CLIENTS);
+                            setBlockIfChanged(level, p, Blocks.SOUL_LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true));
                         }
                     } else {
-                        level.setBlock(p, Blocks.CHAIN.defaultBlockState(), Block.UPDATE_CLIENTS);
+                        setBlockIfChanged(level, p, Blocks.CHAIN.defaultBlockState());
                     }
                 }
             }
@@ -445,35 +469,29 @@ public final class MarcusSanctuaryGenerator {
                     boolean isWall = (x == -1 || x == 1 || z == -19 || z == -17);
                     boolean isCavernExit = (x == 0 && z == -17 && y >= 24 && y <= 26);
                     if (isCavernExit) {
-                        level.setBlock(new BlockPos(x, y, z), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                        setBlockIfChanged(level, new BlockPos(x, y, z), Blocks.AIR.defaultBlockState());
                     } else if (isWall) {
-                        level.setBlock(new BlockPos(x, y, z),
-                                (y % 3 == 0) ? Blocks.PACKED_ICE.defaultBlockState() : Blocks.DEEPSLATE_BRICKS.defaultBlockState(),
-                                Block.UPDATE_CLIENTS);
+                        setBlockIfChanged(level, new BlockPos(x, y, z), (y % 3 == 0) ? Blocks.PACKED_ICE.defaultBlockState() : Blocks.DEEPSLATE_BRICKS.defaultBlockState());
                     } else {
-                        level.setBlock(new BlockPos(x, y, z),
-                                Blocks.LADDER.defaultBlockState().setValue(LadderBlock.FACING, Direction.SOUTH),
-                                Block.UPDATE_CLIENTS);
+                        setBlockIfChanged(level, new BlockPos(x, y, z), Blocks.LADDER.defaultBlockState().setValue(LadderBlock.FACING, Direction.SOUTH));
                     }
                 }
             }
         }
 
         // Hidden iron trapdoor flush on the back of the North Ice Throne dais (unlocked with Key to the Den)
-        level.setBlock(new BlockPos(0, 64, -18),
-                Blocks.IRON_TRAPDOOR.defaultBlockState()
+        setBlockIfChanged(level, new BlockPos(0, 64, -18), Blocks.IRON_TRAPDOOR.defaultBlockState()
                         .setValue(TrapDoorBlock.FACING, Direction.SOUTH)
-                        .setValue(TrapDoorBlock.HALF, Half.TOP),
-                Block.UPDATE_CLIENTS);
+                        .setValue(TrapDoorBlock.HALF, Half.TOP));
 
         // Ensure clear passage from bottom of shaft (0, 24..26, -17) into the cavern
         for (int z = -17; z <= -12; z++) {
             for (int y = 24; y <= 26; y++) {
-                level.setBlock(new BlockPos(0, y, z), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                setBlockIfChanged(level, new BlockPos(0, y, z), Blocks.AIR.defaultBlockState());
             }
-            level.setBlock(new BlockPos(0, 23, z), Blocks.DEEPSLATE_TILES.defaultBlockState(), Block.UPDATE_CLIENTS);
+            setBlockIfChanged(level, new BlockPos(0, 23, z), Blocks.DEEPSLATE_TILES.defaultBlockState());
         }
-        level.setBlock(new BlockPos(0, 23, -18), Blocks.DEEPSLATE_TILES.defaultBlockState(), Block.UPDATE_CLIENTS);
+        setBlockIfChanged(level, new BlockPos(0, 23, -18), Blocks.DEEPSLATE_TILES.defaultBlockState());
     }
 
     private static void buildFrozenGraves(ServerLevel level) {
@@ -486,7 +504,7 @@ public final class MarcusSanctuaryGenerator {
                     pos.set(x, y, z);
                     Block block = level.getBlockState(pos).getBlock();
                     if (block == BlockRegistry.ICE_SPIDER_EGG.get() || block == Blocks.SPAWNER) {
-                        level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                        setBlockIfChanged(level, pos, Blocks.AIR.defaultBlockState());
                     }
                 }
             }
@@ -533,14 +551,14 @@ public final class MarcusSanctuaryGenerator {
 
                     BlockState subIce = (roll < redChance + 15) ? redIce : Blocks.PACKED_ICE.defaultBlockState();
 
-                    level.setBlock(new BlockPos(x, 21, z), Blocks.DEEPSLATE.defaultBlockState(), Block.UPDATE_CLIENTS);
-                    level.setBlock(new BlockPos(x, 22, z), subIce, Block.UPDATE_CLIENTS);
-                    level.setBlock(new BlockPos(x, 23, z), topIce, Block.UPDATE_CLIENTS);
+                    setBlockIfChanged(level, new BlockPos(x, 21, z), Blocks.DEEPSLATE.defaultBlockState());
+                    setBlockIfChanged(level, new BlockPos(x, 22, z), subIce);
+                    setBlockIfChanged(level, new BlockPos(x, 23, z), topIce);
 
                     for (int y = 24; y <= 29; y++) {
                         pos.set(x, y, z);
                         if (!level.getBlockState(pos).isAir()) {
-                            level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                            setBlockIfChanged(level, pos, Blocks.AIR.defaultBlockState());
                         }
                     }
                 }
@@ -550,9 +568,7 @@ public final class MarcusSanctuaryGenerator {
         // 3. Single Central Altar of Frozen Blood (0, 24, 0)
         for (int x = -1; x <= 1; x++) {
             for (int z = -1; z <= 1; z++) {
-                level.setBlock(new BlockPos(x, 24, z),
-                        (x == 0 && z == 0) ? redIce : Blocks.DEEPSLATE_TILES.defaultBlockState(),
-                        Block.UPDATE_CLIENTS);
+                setBlockIfChanged(level, new BlockPos(x, 24, z), (x == 0 && z == 0) ? redIce : Blocks.DEEPSLATE_TILES.defaultBlockState());
             }
         }
         placeIcePedestal(level, 0, 25, 0, Direction.SOUTH);
@@ -587,19 +603,23 @@ public final class MarcusSanctuaryGenerator {
         // 5. Butchered spider remains & frost around outer edges
         int[][] remains = {{-9, -2}, {9, -2}, {-9, 2}, {9, 2}, {-2, 9}, {2, 9}};
         for (int[] r : remains) {
-            level.setBlock(new BlockPos(r[0], 24, r[1]), Blocks.BONE_BLOCK.defaultBlockState(), Block.UPDATE_CLIENTS);
-            level.setBlock(new BlockPos(r[0], 25, r[1]), Blocks.COBWEB.defaultBlockState(), Block.UPDATE_CLIENTS);
+            setBlockIfChanged(level, new BlockPos(r[0], 24, r[1]), Blocks.BONE_BLOCK.defaultBlockState());
+            setBlockIfChanged(level, new BlockPos(r[0], 25, r[1]), Blocks.COBWEB.defaultBlockState());
+        }
+    }
+
+    private static void setBlockIfChanged(ServerLevel level, BlockPos pos, BlockState state) {
+        if (!level.getBlockState(pos).equals(state)) {
+            level.setBlock(pos, state, Block.UPDATE_CLIENTS);
         }
     }
 
     private static void placeBlock(ServerLevel level, int x, int y, int z, BlockState state) {
-        level.setBlock(new BlockPos(x, y, z), state, Block.UPDATE_CLIENTS);
+        setBlockIfChanged(level, new BlockPos(x, y, z), state);
     }
 
     private static void placeIcePedestal(ServerLevel level, int x, int y, int z, Direction facing) {
-        level.setBlock(new BlockPos(x, y, z),
-                MRBlocks.ICE_PEDESTAL.get().defaultBlockState().setValue(IcePedestalBlock.FACING, facing),
-                Block.UPDATE_CLIENTS);
+        setBlockIfChanged(level, new BlockPos(x, y, z), MRBlocks.ICE_PEDESTAL.get().defaultBlockState().setValue(IcePedestalBlock.FACING, facing));
     }
 
     private static void placeIceTomb(ServerLevel level, int footX, int y, int footZ, Direction facing, boolean withHat) {
@@ -607,7 +627,7 @@ public final class MarcusSanctuaryGenerator {
         BlockPos footPos = new BlockPos(footX, y, footZ);
         BlockPos headPos = footPos.relative(facing.getOpposite());
         BlockState base = tombBlock.defaultBlockState().setValue(IceTombBlock.FACING, facing);
-        level.setBlock(footPos, base.setValue(IceTombBlock.PART, BedPart.FOOT), Block.UPDATE_CLIENTS);
-        level.setBlock(headPos, base.setValue(IceTombBlock.PART, BedPart.HEAD), Block.UPDATE_CLIENTS);
+        setBlockIfChanged(level, footPos, base.setValue(IceTombBlock.PART, BedPart.FOOT));
+        setBlockIfChanged(level, headPos, base.setValue(IceTombBlock.PART, BedPart.HEAD));
     }
 }

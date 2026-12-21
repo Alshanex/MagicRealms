@@ -51,5 +51,6 @@
   "is_mini_boss": true,
   "immortal": false,
   "fixed_personality_id": "magic_realms:marcus",
-  "in_random_pool": false
+  "in_random_pool": false,
+  "contractable": false
 }

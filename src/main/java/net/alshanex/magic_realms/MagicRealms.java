@@ -124,6 +124,8 @@ public class MagicRealms
                     TavernkeeperTrading.CODEC);
             DialogueAction.register(ResourceLocation.fromNamespaceAndPath(MODID, "mercenary_interact"),
                     MercenaryInteractAction.CODEC);
+            DialogueAction.register(ResourceLocation.fromNamespaceAndPath(MODID, "mercenary_open_gift"),
+                    net.alshanex.magic_realms.util.rpgdialogues.actions.MercenaryOpenGiftAction.CODEC);
 
             DialogueCondition.register(ResourceLocation.fromNamespaceAndPath(MODID, "tavernkeeper_tip"),
                     TavernkeeperTipCondition.CODEC);

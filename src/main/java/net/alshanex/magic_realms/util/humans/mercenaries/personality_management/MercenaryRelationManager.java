@@ -60,6 +60,7 @@ public final class MercenaryRelationManager {
             ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "bond_attack_speed");
 
     private enum GiftReaction {
+        EXCLUSIVE_LOVED(18),
         LOVED(10),
         LIKED(5),
         NEUTRAL(2),
@@ -70,6 +71,14 @@ public final class MercenaryRelationManager {
         GiftReaction(int delta) {
             this.delta = delta;
         }
+    }
+
+    public static boolean isExclusiveSignatureGift(net.minecraft.world.entity.Entity merc, ItemStack stack) {
+        if (stack.isEmpty()) return false;
+        if (merc instanceof net.alshanex.magic_realms.entity.humans.exclusive.catas.CatasEntity) {
+            return stack.is(Items.PUMPKIN_PIE);
+        }
+        return false;
     }
 
     private MercenaryRelationManager() {}
@@ -141,12 +150,21 @@ public final class MercenaryRelationManager {
 
         if (merc.level() instanceof ServerLevel serverLevel) {
             var particle = reaction == GiftReaction.DISLIKED ? ParticleTypes.ANGRY_VILLAGER : ParticleTypes.HEART;
-            serverLevel.sendParticles(particle, merc.getX(), merc.getY() + 1.6, merc.getZ(), 6, 0.35, 0.3, 0.35, 0.05);
+            serverLevel.sendParticles(particle, merc.getX(), merc.getY() + 1.6, merc.getZ(),
+                    reaction == GiftReaction.EXCLUSIVE_LOVED ? 10 : 6, 0.35, 0.3, 0.35, 0.05);
+        }
+        if (reaction == GiftReaction.EXCLUSIVE_LOVED) {
+            merc.playSound(SoundEvents.GENERIC_EAT, 1.0f, (merc.getRandom().nextFloat() - merc.getRandom().nextFloat()) * 0.2f + 1.0f);
+            MurmurManager.speak(merc, Component.translatable("message.magic_realms.catas.pumpkin_pie.thanks"), MurmurManager.EARSHOT);
+            return true;
+        }
+        if (merc instanceof net.alshanex.magic_realms.entity.humans.exclusive.jara.JaraEntity && stack.is(Items.CARROT)) {
+            merc.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.POISON, 100, 0));
         }
         merc.playSound(reaction == GiftReaction.DISLIKED ? SoundEvents.VILLAGER_NO : SoundEvents.VILLAGER_YES, 1.0f, 1.0f);
 
         String msgKey = switch (reaction) {
-            case LOVED -> pickVariant(merc, "message.magic_realms.relation.gift_loved", 3);
+            case EXCLUSIVE_LOVED, LOVED -> pickVariant(merc, "message.magic_realms.relation.gift_loved", 3);
             case LIKED -> pickVariant(merc, "message.magic_realms.relation.gift_liked", 3);
             case NEUTRAL -> pickVariant(merc, "message.magic_realms.relation.gift_neutral", 3);
             case DISLIKED -> pickVariant(merc, "message.magic_realms.relation.gift_disliked", 3);
@@ -156,7 +174,13 @@ public final class MercenaryRelationManager {
     }
 
     private static GiftReaction evaluateGift(AbstractMercenaryEntity merc, ItemStack stack) {
+        if (isExclusiveSignatureGift(merc, stack)) {
+            return GiftReaction.EXCLUSIVE_LOVED;
+        }
         Item item = stack.getItem();
+        if (merc instanceof net.alshanex.magic_realms.entity.humans.exclusive.jara.JaraEntity && item == Items.CARROT) {
+            return GiftReaction.DISLIKED;
+        }
         if (item == Items.ROTTEN_FLESH || item == Items.SPIDER_EYE || item == Items.POISONOUS_POTATO || item == Items.PUFFERFISH) {
             return GiftReaction.DISLIKED;
         }

@@ -70,6 +70,7 @@ public class ServerEvents {
         }
 
         BloodSiphonManager.tick();
+        net.alshanex.magic_realms.world.dimension.MarcusSanctuaryGenerator.tickPendingGeneration();
     }
 
     @SubscribeEvent

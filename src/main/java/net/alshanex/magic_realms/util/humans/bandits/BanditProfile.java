@@ -103,7 +103,8 @@ public record BanditProfile(
         boolean isMiniBoss,
         boolean immortal,
         Optional<String> fixedPersonalityId,
-        boolean inRandomPool
+        boolean inRandomPool,
+        boolean contractable
 ) {
 
     public static final BanditProfile EMPTY = new BanditProfile(
@@ -116,7 +117,7 @@ public record BanditProfile(
             Map.of(),
             List.of(),
             Optional.empty(),
-            false, false, Optional.empty(), true
+            false, false, Optional.empty(), true, true
     );
 
     /**
@@ -194,7 +195,8 @@ public record BanditProfile(
             boolean isMiniBoss,
             boolean immortal,
             Optional<String> fixedPersonalityId,
-            boolean inRandomPool
+            boolean inRandomPool,
+            boolean contractable
     ) {}
 
     private static final MapCodec<Half1> HALF1_CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
@@ -224,7 +226,8 @@ public record BanditProfile(
             Codec.BOOL.optionalFieldOf("is_mini_boss", false).forGetter(Half2::isMiniBoss),
             Codec.BOOL.optionalFieldOf("immortal", false).forGetter(Half2::immortal),
             Codec.STRING.optionalFieldOf("fixed_personality_id").forGetter(Half2::fixedPersonalityId),
-            Codec.BOOL.optionalFieldOf("in_random_pool", true).forGetter(Half2::inRandomPool)
+            Codec.BOOL.optionalFieldOf("in_random_pool", true).forGetter(Half2::inRandomPool),
+            Codec.BOOL.optionalFieldOf("contractable", true).forGetter(Half2::contractable)
     ).apply(instance, Half2::new));
 
     /**
@@ -248,7 +251,7 @@ public record BanditProfile(
                 h2.equipment(),
                 h2.attributeBoosts(),
                 h2.lootTable(),
-                h2.isMiniBoss(), h2.immortal(), h2.fixedPersonalityId(), h2.inRandomPool());
+                h2.isMiniBoss(), h2.immortal(), h2.fixedPersonalityId(), h2.inRandomPool(), h2.contractable());
     }
 
     private Half1 splitHalf1() {
@@ -264,7 +267,7 @@ public record BanditProfile(
                 equipment,
                 attributeBoosts,
                 lootTable,
-                isMiniBoss, immortal, fixedPersonalityId, inRandomPool);
+                isMiniBoss, immortal, fixedPersonalityId, inRandomPool, contractable);
     }
 
     /** Returns a copy of this profile with the id filled in (used by the reload listener). */
@@ -277,7 +280,7 @@ public record BanditProfile(
                 equipment,
                 attributeBoosts,
                 lootTable,
-                isMiniBoss, immortal, fixedPersonalityId, inRandomPool);
+                isMiniBoss, immortal, fixedPersonalityId, inRandomPool, contractable);
     }
 
     // Combat class resolution
@@ -389,6 +392,7 @@ public record BanditProfile(
         buf.writeBoolean(p.immortal);
         writeOptString(buf, p.fixedPersonalityId);
         buf.writeBoolean(p.inRandomPool);
+        buf.writeBoolean(p.contractable);
     }
 
     public static BanditProfile readFromBuf(FriendlyByteBuf buf) {
@@ -436,6 +440,7 @@ public record BanditProfile(
         boolean immortal = buf.readBoolean();
         Optional<String> fpId = readOptString(buf);
         boolean inPool = buf.readBoolean();
+        boolean contractable = buf.readBoolean();
 
         return new BanditProfile(id, weight, classId, g, hs, ia, sl,
                 titles, displayedTitle,
@@ -445,7 +450,7 @@ public record BanditProfile(
                 equip,
                 boosts,
                 lootTable,
-                miniBoss, immortal, fpId, inPool);
+                miniBoss, immortal, fpId, inPool, contractable);
     }
 
     // Optional<T> network helpers

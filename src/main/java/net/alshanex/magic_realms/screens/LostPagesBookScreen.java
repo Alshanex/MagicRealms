@@ -214,6 +214,15 @@ public class LostPagesBookScreen extends Screen {
         graphics.drawString(this.font, text, cx - this.font.width(text) / 2, y, color, false);
     }
 
+    private int drawCenteredWrappedNoShadow(GuiGraphics graphics, Component text, int cx, int y, int maxWidth, int color) {
+        List<FormattedCharSequence> lines = this.font.split(text, maxWidth);
+        for (int i = 0; i < lines.size(); i++) {
+            drawCenteredNoShadow(graphics, lines.get(i), cx, y, color);
+            y += this.font.lineHeight + (i + 1 < lines.size() ? 2 : 0);
+        }
+        return y;
+    }
+
     //  Rendering
 
     @Override
@@ -248,10 +257,10 @@ public class LostPagesBookScreen extends Screen {
         int y = pageContentTop + 4;
 
         // Title in parchment dark-brown ink
+        int maxTitleWidth = Math.max(80, pw - 20);
         Component title = Component.translatable("reputation.magic_realms.book.title")
                 .withStyle(Style.EMPTY.withBold(true));
-        drawCenteredNoShadow(graphics, title, cx, y, 0x4A3728);
-        y += this.font.lineHeight + 6;
+        y = drawCenteredWrappedNoShadow(graphics, title, cx, y, maxTitleWidth, 0x4A3728) + 6;
 
         // Decorative divider
         int divW = Math.min(110, pw - 16);
@@ -267,8 +276,7 @@ public class LostPagesBookScreen extends Screen {
             case ERADICATORS -> 0x8B1E1E;
             case NEUTRAL -> 0x4A3728;
         };
-        drawCenteredNoShadow(graphics, tierComp, cx, y, tierColor);
-        y += this.font.lineHeight + 3;
+        y = drawCenteredWrappedNoShadow(graphics, tierComp, cx, y, maxTitleWidth, tierColor) + 3;
         drawCenteredNoShadow(graphics, "(" + sign + score + ")", cx, y, 0x6B5B4A);
         y += this.font.lineHeight + 14;
 

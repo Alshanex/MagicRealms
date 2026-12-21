@@ -21,6 +21,7 @@ import net.alshanex.magic_realms.util.humans.mercenaries.personality_management.
 import net.alshanex.magic_realms.util.humans.mercenaries.personality_management.PersonalityInitializer;
 import net.alshanex.magic_realms.util.humans.mercenaries.skins_management.SkinCatalogHolder;
 import net.alshanex.magic_realms.util.humans.mercenaries.skins_management.SkinPreset;
+import net.alshanex.magic_realms.util.reputation.GodsReputationManager;
 import net.minecraft.ChatFormatting;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -100,38 +101,56 @@ public class HostileRandomHumanEntity extends RandomHumanEntity {
         this.pendingProfileId = profileId;
     }
 
+    public boolean isContractable() {
+        BanditProfile profile = resolveProfile();
+        return profile == null || (profile.contractable() && !profile.isMiniBoss());
+    }
+
     @Override
     protected void registerGoals() {
         this.goalSelector.addGoal(1, new FloatGoal(this));
         this.goalSelector.addGoal(2, new WizardRecoverGoal(this));
+        this.goalSelector.addGoal(3, new HumanGoals.HumanFollowOwnerGoal(this, this::getSummoner, 1.3f, 15, 5, false, 25));
         this.goalSelector.addGoal(4, new HumanGoals.PickupMobDropsGoal(this));
         this.goalSelector.addGoal(10, new WaterAvoidingRandomStrollGoal(this, 0.8D));
         this.goalSelector.addGoal(11, new LookAtPlayerGoal(this, Player.class, 8.0F));
 
-        this.targetSelector.addGoal(1, new HurtByTargetGoal(this));
-        this.targetSelector.addGoal(3, new NearestAttackableTargetGoal<>(this, Player.class, true, false));
+        this.targetSelector.addGoal(1, new HumanGoals.SafeGenericOwnerHurtByTargetGoal(this, this::getSummoner));
+        this.targetSelector.addGoal(2, new HumanGoals.SafeGenericOwnerHurtTargetGoal(this, this::getSummoner));
+        this.targetSelector.addGoal(3, new HumanGoals.SafeGenericCopyOwnerTargetGoal(this, this::getSummoner));
+        this.targetSelector.addGoal(4, new HurtByTargetGoal(this) {
+            @Override
+            public boolean canUse() {
+                LivingEntity attacker = this.mob.getLastHurtByMob();
+                if (attacker != null && HostileRandomHumanEntity.this.isAlliedTo(attacker)) {
+                    return false;
+                }
+                return super.canUse();
+            }
+        });
+        this.targetSelector.addGoal(5, new HumanGoals.SafeGenericProtectOwnerTargetGoal(this, this::getSummoner));
+        this.targetSelector.addGoal(6, new NearestAttackableTargetGoal<>(this, Player.class, 10, true, false, this::shouldAttackPlayer));
+    }
+
+    private boolean shouldAttackPlayer(LivingEntity target) {
+        if (this.getSummonerUUID() != null) return false;
+        if (this.isAlliedTo(target)) return false;
+        if (!isContractable()) return true;
+        if (target instanceof Player player && GodsReputationManager.getReputation(player) <= -20) {
+            return false;
+        }
+        return true;
     }
 
     @Override
     protected InteractionResult mobInteract(Player player, InteractionHand hand) {
         if (level().isClientSide()) return InteractionResult.FAIL;
         if (player.level().isClientSide()) return InteractionResult.FAIL;
+        if (hand != InteractionHand.MAIN_HAND) return InteractionResult.FAIL;
+        if (!isContractable()) return InteractionResult.FAIL;
 
-        ItemStack heldItem = player.getItemInHand(hand);
-
-        if (hand != InteractionHand.MAIN_HAND) {
-            return InteractionResult.FAIL;
-        }
-        if (heldItem.is(Items.EMERALD)) {
-            return InteractionResult.FAIL;
-        }
-        if (heldItem.is(MRItems.HELL_PASS.get())) {
-            return InteractionResult.FAIL;
-        }
-        if (heldItem.is(MRItems.SKIN_CUSTOMIZER.get())) {
-            return InteractionResult.FAIL;
-        }
-        if (heldItem.getItem() instanceof TemporaryContractItem || heldItem.getItem() instanceof PermanentContractItem) {
+        // Uncontracted bandits refuse interaction unless the player is Eradicator-aligned (<= -20)
+        if (this.getSummonerUUID() == null && GodsReputationManager.getReputation(player) > -20) {
             return InteractionResult.FAIL;
         }
 
@@ -140,7 +159,8 @@ public class HostileRandomHumanEntity extends RandomHumanEntity {
 
     @Override
     public void handleContractInteraction(Player player, ContractData contractData, ItemStack heldItem) {
-        // Bandits cannot be contracted.
+        if (!isContractable()) return;
+        super.handleContractInteraction(player, contractData, heldItem);
     }
 
     // Profile-aware appearance hooks
@@ -268,27 +288,16 @@ public class HostileRandomHumanEntity extends RandomHumanEntity {
 
     @Override
     protected boolean isHostileHuman() {
-        return true;
-    }
-
-    @Override
-    public LivingEntity getSummoner() {
-        return null;
-    }
-
-    @Override
-    public void setSummoner(@Nullable LivingEntity owner) {
-        // Bandits have no summoner.
+        return this.getSummonerUUID() == null;
     }
 
     @Override
     public @Nullable Component getCustomName() {
         Component prevName = super.getCustomName();
-        if(prevName != null){
-            Component newName = super.getCustomName().copy().withStyle(ChatFormatting.RED);
-            return newName;
+        if (prevName != null && this.getSummonerUUID() == null) {
+            return prevName.copy().withStyle(ChatFormatting.RED);
         }
-        return super.getCustomName();
+        return prevName;
     }
 
     @Override
@@ -324,7 +333,13 @@ public class HostileRandomHumanEntity extends RandomHumanEntity {
     }
 
     private boolean isAlliedHelper(Entity entity) {
-        return entity instanceof HostileRandomHumanEntity;
+        if (this.getSummonerUUID() != null) {
+            return false;
+        }
+        if (entity instanceof Player player && isContractable() && GodsReputationManager.getReputation(player) <= -20) {
+            return false;
+        }
+        return entity instanceof HostileRandomHumanEntity other && other.getSummonerUUID() == null;
     }
 
     // Profile resolution helpers

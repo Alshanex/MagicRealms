@@ -32,6 +32,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundInitializeBorderPacket;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -176,7 +177,7 @@ public class MarcusSanctuaryEvents {
     public static void onLevelLoad(LevelEvent.Load event) {
         if (event.getLevel() instanceof ServerLevel serverLevel && isSanctuary(serverLevel)) {
             serverLevel.getWorldBorder().setCenter(0.0, 0.0);
-            serverLevel.getWorldBorder().setSize(400.0);
+            serverLevel.getWorldBorder().setSize(200.0);
             MarcusSanctuaryGenerator.ensureInitialized(serverLevel);
         }
     }
@@ -717,6 +718,8 @@ public class MarcusSanctuaryEvents {
     public static void onPlayerChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
         if (event.getFrom().equals(MRDimensions.MARCUS_SANCTUARY) && event.getEntity() instanceof ServerPlayer player) {
             returnMercenariesWithPlayer(player, player.serverLevel(), player.getX(), player.getY(), player.getZ());
+            player.server.execute(() ->
+                    player.connection.send(new ClientboundInitializeBorderPacket(player.serverLevel().getWorldBorder())));
             ServerLevel sanctuary = player.server.getLevel(MRDimensions.MARCUS_SANCTUARY);
             if (sanctuary != null) {
                 sanctuary.getServer().execute(() -> MarcusSanctuaryGenerator.resetIfNeeded(sanctuary));
@@ -724,6 +727,10 @@ public class MarcusSanctuaryEvents {
         } else if (event.getTo().equals(MRDimensions.MARCUS_SANCTUARY) && event.getEntity() instanceof ServerPlayer player) {
             ServerLevel sanctuary = player.server.getLevel(MRDimensions.MARCUS_SANCTUARY);
             if (sanctuary != null) {
+                sanctuary.getWorldBorder().setCenter(0.0, 0.0);
+                sanctuary.getWorldBorder().setSize(200.0);
+                player.server.execute(() ->
+                        player.connection.send(new ClientboundInitializeBorderPacket(sanctuary.getWorldBorder())));
                 if (sanctuary.players().size() <= 1 && MarcusSanctuarySavedData.get(sanctuary).isArenaDirty()) {
                     MarcusSanctuaryGenerator.buildSanctuary(sanctuary);
                     MarcusSanctuarySavedData.get(sanctuary).setInitialized(true);
@@ -756,6 +763,7 @@ public class MarcusSanctuaryEvents {
         if (player.getTicksFrozen() > 0 && net.alshanex.magic_realms.spells.MRBossSpellHelper.isWarmFromFire(player)) {
             player.setTicksFrozen(Math.max(0, player.getTicksFrozen() - 3));
         }
+
         if (player.tickCount % 5 != 0) return;
 
         if (!isBossfightActive(sl)) return;
@@ -781,12 +789,36 @@ public class MarcusSanctuaryEvents {
     }
 
     @SubscribeEvent
+    public static void onPlayerLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player && isSanctuary(player.level())) {
+            ServerLevel sanctuary = player.serverLevel();
+            sanctuary.getWorldBorder().setCenter(0.0, 0.0);
+            sanctuary.getWorldBorder().setSize(200.0);
+            player.server.execute(() ->
+                    player.connection.send(new ClientboundInitializeBorderPacket(sanctuary.getWorldBorder())));
+        }
+    }
+
+    @SubscribeEvent
     public static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
         if (event.getEntity() instanceof ServerPlayer player && isSanctuary(player.level())) {
             ServerLevel sanctuary = player.server.getLevel(MRDimensions.MARCUS_SANCTUARY);
             if (sanctuary != null) {
                 sanctuary.getServer().execute(() -> MarcusSanctuaryGenerator.resetIfNeeded(sanctuary));
             }
+        }
+    }
+
+    @SubscribeEvent
+    public static void onIceTombDismount(net.neoforged.neoforge.event.entity.EntityMountEvent event) {
+        if (!event.isDismounting()) return;
+        if (!(event.getEntity() instanceof Player player) || player.isCreative() || player.isSpectator()) return;
+        if (event.getEntityBeingMounted() instanceof io.redspace.ironsspellbooks.entity.spells.ice_tomb.IceTombEntity tomb
+                && !tomb.isRemoved()
+                && !player.isRemoved()
+                && player.isShiftKeyDown()
+                && !tomb.canEntityDismount(player)) {
+            event.setCanceled(true);
         }
     }
 

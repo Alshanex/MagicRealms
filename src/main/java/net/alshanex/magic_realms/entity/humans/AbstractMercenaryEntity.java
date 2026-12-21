@@ -949,6 +949,16 @@ public abstract class AbstractMercenaryEntity extends NeutralWizard implements I
     }
 
     @Override
+    protected void dropEquipment() {
+        if (this.getSummonerUUID() != null) {
+            for (EquipmentSlot slot : EquipmentSlot.values()) {
+                this.setDropChance(slot, 1.0F);
+            }
+        }
+        super.dropEquipment();
+    }
+
+    @Override
     public boolean hurt(DamageSource pSource, float pAmount) {
         if (isStunned()) {
             if (pSource.getDirectEntity() instanceof DevourJaw) {

@@ -6,12 +6,14 @@ import io.redspace.ironsspellbooks.registries.SoundRegistry;
 import net.alshanex.magic_realms.MagicRealms;
 import net.alshanex.magic_realms.entity.tavernkeep.TrialTavernKeeperEntity;
 import net.alshanex.magic_realms.registry.MRItems;
+import net.alshanex.magic_realms.story.StoryHelper;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundInitializeBorderPacket;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -46,6 +48,9 @@ import java.util.List;
 @EventBusSubscriber(modid = MagicRealms.MODID, bus = EventBusSubscriber.Bus.GAME)
 public final class TavernTrialEvents {
     private static final int ARENA_SPACING = 512;
+    private static final ResourceLocation MARCUS_STORY_ID =
+            ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "marcus_thorpan");
+    private static final int TOMBS_SUBSTORY_CHAPTER = 6;
 
     private TavernTrialEvents() {}
 
@@ -55,6 +60,9 @@ public final class TavernTrialEvents {
 
     public static void startTrial(ServerPlayer player) {
         if (isTrial(player.level())) return;
+        if (!StoryHelper.getPlayerLoreProgress(player).hasPage(MARCUS_STORY_ID, TOMBS_SUBSTORY_CHAPTER)) {
+            return;
+        }
         ServerLevel trialLevel = player.server.getLevel(MRDimensions.TAVERNKEEPER_TRIAL);
         if (trialLevel == null) {
             player.sendSystemMessage(Component.literal("Trial dimension is not loaded.").withStyle(ChatFormatting.RED));

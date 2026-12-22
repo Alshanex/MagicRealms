@@ -22,6 +22,9 @@
     },
     {
       "label": { "translate": "message.magic_realms.tavernkeep_choice.trial" },
+      "requires": [
+        { "condition": "magic_realms:tavernkeeper_tip", "story": "magic_realms:marcus_thorpan", "chapter": 6 }
+      ],
       "actions": [
         { "type": "magic_realms:tavernkeeper_trial" }
       ]

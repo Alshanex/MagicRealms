@@ -11,13 +11,16 @@ import net.alshanex.magic_realms.entity.tavernkeep.TavernKeeperEntity;
 import net.alshanex.magic_realms.util.reputation.GodsReputationManager;
 import net.alshanex.magic_realms.util.reputation.RaidManagerHelper;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundSetActionBarTextPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -36,6 +39,8 @@ import net.minecraft.world.entity.npc.WanderingTrader;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.raid.Raid;
 import net.minecraft.world.entity.raid.Raider;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -224,5 +229,29 @@ public class GodsReputationEvents {
                 && GodsReputationManager.getFaction(player) == GodsReputationData.GodFaction.ERADICATORS) {
             event.setResult(MobEffectEvent.Applicable.Result.DO_NOT_APPLY);
         }
+    }
+
+    @SubscribeEvent
+    public static void onOminousBannerUse(PlayerInteractEvent.RightClickItem event) {
+        Player player = event.getEntity();
+        ItemStack stack = event.getItemStack();
+        if (!stack.is(Items.WHITE_BANNER)) return;
+        if (!GodsReputationManager.isEnemyOfHumanity(player)) return;
+
+        ItemStack ominousBanner = Raid.getLeaderBannerInstance(player.registryAccess().lookupOrThrow(Registries.BANNER_PATTERN));
+        if (!ItemStack.isSameItemSameComponents(stack, ominousBanner)) return;
+
+        if (player.getCooldowns().isOnCooldown(stack.getItem())) return;
+
+        if (player instanceof ServerPlayer serverPlayer) {
+            serverPlayer.addEffect(new MobEffectInstance(MobEffects.BAD_OMEN, 12000, 0, false, true, true));
+            serverPlayer.level().playSound(null, serverPlayer.getX(), serverPlayer.getY(), serverPlayer.getZ(),
+                    SoundEvents.EVOKER_CELEBRATE, SoundSource.PLAYERS, 1.4f, 0.85f);
+            serverPlayer.level().playSound(null, serverPlayer.getX(), serverPlayer.getY(), serverPlayer.getZ(),
+                    SoundEvents.GOAT_HORN_SOUND_VARIANTS.get(2).value(), SoundSource.PLAYERS, 2.0f, 0.8f);
+            serverPlayer.getCooldowns().addCooldown(stack.getItem(), 200);
+        }
+        event.setCancellationResult(InteractionResult.SUCCESS);
+        event.setCanceled(true);
     }
 }

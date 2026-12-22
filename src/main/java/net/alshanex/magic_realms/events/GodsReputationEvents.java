@@ -16,6 +16,7 @@ import net.minecraft.network.protocol.game.ClientboundSetActionBarTextPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
@@ -36,6 +37,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.raid.Raid;
 import net.minecraft.world.entity.raid.Raider;
 import net.minecraft.world.phys.AABB;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent;
@@ -141,38 +143,54 @@ public class GodsReputationEvents {
         }
     }
 
-    @SubscribeEvent
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onVillagerInteract(PlayerInteractEvent.EntityInteract event) {
-        if (!(event.getTarget() instanceof AbstractVillager villager)) return;
-        if (!(event.getEntity() instanceof ServerPlayer player)) return;
+        if (handleVillagerInteract(event.getTarget(), event.getEntity(), event.getHand() == InteractionHand.MAIN_HAND)) {
+            event.setCanceled(true);
+            event.setCancellationResult(InteractionResult.FAIL);
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onVillagerInteractSpecific(PlayerInteractEvent.EntityInteractSpecific event) {
+        if (handleVillagerInteract(event.getTarget(), event.getEntity(), event.getHand() == InteractionHand.MAIN_HAND)) {
+            event.setCanceled(true);
+            event.setCancellationResult(InteractionResult.FAIL);
+        }
+    }
+
+    private static boolean handleVillagerInteract(Entity target, Player player, boolean mainHand) {
+        if (!(target instanceof AbstractVillager villager)) return false;
 
         int rep = GodsReputationManager.getReputation(player);
         if (rep <= -20) {
-            event.setCanceled(true);
-            event.setCancellationResult(InteractionResult.FAIL);
-            villager.playSound(SoundEvents.VILLAGER_NO, 1.0f, 0.9f);
-            if (villager instanceof Villager v) {
-                v.getGossips().add(player.getUUID(), GossipType.MINOR_NEGATIVE, 20);
-            }
-            player.connection.send(new ClientboundSetActionBarTextPacket(
-                    Component.translatable("message.magic_realms.reputation.villager_refuse").withStyle(ChatFormatting.RED)
-            ));
+            if (player instanceof ServerPlayer serverPlayer && mainHand) {
+                villager.playSound(SoundEvents.VILLAGER_NO, 1.0f, 0.9f);
+                if (villager instanceof Villager v) {
+                    v.getGossips().add(serverPlayer.getUUID(), GossipType.MINOR_NEGATIVE, 20);
+                }
+                serverPlayer.connection.send(new ClientboundSetActionBarTextPacket(
+                        Component.translatable("message.magic_realms.reputation.villager_refuse").withStyle(ChatFormatting.RED)
+                ));
 
-            // Nearby Iron Golems defend humanity against an Eradicator Champion.
-            if (rep <= -60 && !player.isCreative() && !player.isSpectator()) {
-                AABB box = villager.getBoundingBox().inflate(24.0);
-                List<IronGolem> golems = villager.level().getEntitiesOfClass(IronGolem.class, box);
-                for (IronGolem golem : golems) {
-                    if (golem.getTarget() == null) {
-                        golem.setTarget(player);
+                // Nearby Iron Golems defend humanity against an Eradicator Champion.
+                if (rep <= -60 && !serverPlayer.isCreative() && !serverPlayer.isSpectator()) {
+                    AABB box = villager.getBoundingBox().inflate(24.0);
+                    List<IronGolem> golems = villager.level().getEntitiesOfClass(IronGolem.class, box);
+                    for (IronGolem golem : golems) {
+                        if (golem.getTarget() == null) {
+                            golem.setTarget(serverPlayer);
+                        }
                     }
                 }
             }
-        } else if (rep >= 60) {
-            if (villager instanceof Villager v) {
-                v.getGossips().add(player.getUUID(), GossipType.MINOR_POSITIVE, 20);
-            }
+            return true;
         }
+
+        if (rep >= 60 && player instanceof ServerPlayer serverPlayer && mainHand && villager instanceof Villager v) {
+            v.getGossips().add(serverPlayer.getUUID(), GossipType.MINOR_POSITIVE, 20);
+        }
+        return false;
     }
 
     @SubscribeEvent

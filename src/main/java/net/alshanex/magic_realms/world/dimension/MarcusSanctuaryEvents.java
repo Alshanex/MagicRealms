@@ -2,7 +2,9 @@ package net.alshanex.magic_realms.world.dimension;
 
 import io.redspace.ironsspellbooks.api.events.CounterSpellEvent;
 import io.redspace.ironsspellbooks.api.events.SpellOnCastEvent;
+import io.redspace.ironsspellbooks.api.events.SpellPreCastEvent;
 import io.redspace.ironsspellbooks.api.registry.SchoolRegistry;
+import io.redspace.ironsspellbooks.api.registry.SpellRegistry;
 import io.redspace.ironsspellbooks.capabilities.magic.MagicManager;
 import io.redspace.ironsspellbooks.entity.mobs.frozen_humanoid.FrozenHumanoid;
 import io.redspace.ironsspellbooks.item.SpellBook;
@@ -263,8 +265,24 @@ public class MarcusSanctuaryEvents {
     }
 
     @SubscribeEvent
+    public static void onSpellPreCast(SpellPreCastEvent event) {
+        if (!isSanctuary(event.getEntity().level())) return;
+        if (SpellRegistry.COUNTERSPELL_SPELL.get().getSpellId().equals(event.getSpellId())) {
+            event.setCanceled(true);
+            if (event.getEntity() instanceof ServerPlayer player) {
+                player.displayClientMessage(
+                        Component.translatable("message.magic_realms.sanctuary.counterspell_disabled").withStyle(ChatFormatting.RED),
+                        true
+                );
+            }
+        }
+    }
+
+    @SubscribeEvent
     public static void onCounterSpell(CounterSpellEvent event) {
-        if (event.target instanceof ChimeraEntity chimera && chimera.getMasterUUID().isPresent()) {
+        if (isSanctuary(event.caster.level())
+                || event.target instanceof MarcusEntity
+                || (event.target instanceof ChimeraEntity chimera && chimera.getMasterUUID().isPresent())) {
             event.setCanceled(true);
         }
     }

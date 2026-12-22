@@ -51,6 +51,7 @@
   "screen.magic_realms.sanctuary_select.header": "Mercenaries (%s / %s)",
   "screen.magic_realms.sanctuary_select.subtitle": "Select up to 3 contracted mercenaries to enter the Sanctuary with you",
   "message.magic_realms.sanctuary_locked": "You must unlock all of Marcus's story chapters first.",
+  "message.magic_realms.sanctuary.counterspell_disabled": "Counterspell cannot be used inside the Sanctuary.",
   "screen.magic_realms.book.no_stories": "No stories found...",
   "screen.magic_realms.stone_tablet": "Stone Tablet",
   "screen.chimera.assembly": "Tupilaq Assembly",

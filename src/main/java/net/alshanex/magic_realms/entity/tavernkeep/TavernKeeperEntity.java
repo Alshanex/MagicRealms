@@ -24,7 +24,6 @@ import net.alshanex.magic_realms.util.ModTags;
 import net.alshanex.magic_realms.util.humans.goals.WalkToSpawnGoal;
 import net.alshanex.magic_realms.util.humans.mercenaries.chat.IChatFaceProvider;
 import net.alshanex.magic_realms.util.humans.mercenaries.chat.MercenaryMessageFormatter;
-import net.alshanex.magic_realms.util.reputation.GodsReputationManager;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -41,6 +40,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.DifficultyInstance;
@@ -157,14 +157,6 @@ public class TavernKeeperEntity extends NeutralWizard implements IAnimatedAttack
     }
 
     @Override
-    public boolean hasEffect(Holder<MobEffect> effect) {
-        if(effect.is(MobEffectRegistry.ABYSSAL_SHROUD)){
-            return this.random.nextFloat() <= 0.50;
-        }
-        return super.hasEffect(effect);
-    }
-
-    @Override
     public boolean canBeAffected(MobEffectInstance pPotioneffect) {
         return false;
     }
@@ -188,10 +180,6 @@ public class TavernKeeperEntity extends NeutralWizard implements IAnimatedAttack
             if (this.isAlliedTo(last) || last.is(this)) return true;
         }
         if(entity instanceof Mob mob && mob.getTarget() != null && (this.isAlliedTo(mob.getTarget()) || mob.getTarget().is(this))){
-            return true;
-        }
-        if (entity instanceof Player player && !player.isCreative() && !player.isSpectator()
-                && GodsReputationManager.getReputation(player) <= -80) {
             return true;
         }
         return super.isHostileTowards(entity);
@@ -266,7 +254,15 @@ public class TavernKeeperEntity extends NeutralWizard implements IAnimatedAttack
     }
 
     @Override
+    public boolean isInvulnerableTo(DamageSource source) {
+        return !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY);
+    }
+
+    @Override
     public boolean hurt(DamageSource pSource, float pAmount) {
+        if (!pSource.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+            return false;
+        }
         boolean wasHurt = super.hurt(pSource, pAmount);
         if (wasHurt) {
             this.lastHurtTime = this.level().getGameTime();
@@ -347,33 +343,15 @@ public class TavernKeeperEntity extends NeutralWizard implements IAnimatedAttack
     private long lastRestockCheckDayTime;
 
     public void tryToTrade(Player pPlayer){
-        if (GodsReputationManager.isEnemyOfHumanity(pPlayer)) {
-            if (!this.level().isClientSide && pPlayer instanceof ServerPlayer sp) {
-                sp.sendSystemMessage(Component.translatable("message.magic_realms.reputation.tavernkeeper_refuse")
-                        .withStyle(ChatFormatting.RED), true);
-            }
-            return;
-        }
         boolean preventTrade = (!this.level().isClientSide && this.getOffers().isEmpty()) || this.getTarget() != null || isAngryAt(pPlayer);
         if (!preventTrade) {
             if (!this.level().isClientSide && !this.getOffers().isEmpty()) {
-                if (GodsReputationManager.isDistrusted(pPlayer) && pPlayer instanceof ServerPlayer sp) {
-                    sp.sendSystemMessage(Component.translatable("message.magic_realms.reputation.tavernkeeper_wary")
-                            .withStyle(ChatFormatting.GOLD), true);
-                }
                 if (shouldRestock()) {
                     restock();
                 }
                 this.startTrading(pPlayer);
             }
         }
-    }
-
-    @Override
-    protected void dropCustomDeathLoot(ServerLevel level, DamageSource damageSource, boolean recentlyHit) {
-        ItemStack customDrop = new ItemStack(MRItems.BLOOD_ALTAR.get(), 1);
-        this.spawnAtLocation(customDrop);
-        super.dropCustomDeathLoot(level, damageSource, recentlyHit);
     }
 
     private void startTrading(Player pPlayer) {
@@ -719,43 +697,8 @@ public class TavernKeeperEntity extends NeutralWizard implements IAnimatedAttack
         deserializeMerchant(pCompound, c -> this.offers = c);
     }
 
-    //Animations
-    RawAnimation animationToPlay = null;
-    private final AnimationController<TavernKeeperEntity> meleeController = new AnimationController<>(this, "keeper_animations", 0, this::predicate);
-
     @Override
     public void playAnimation(String animationId) {
-        try {
-            animationToPlay = RawAnimation.begin().thenPlay(animationId);
-        } catch (Exception ignored) {
-            MagicRealms.LOGGER.error("Entity {} Failed to play animation: {}", this, animationId);
-        }
-    }
-
-    private PlayState predicate(AnimationState<TavernKeeperEntity> animationEvent) {
-        var controller = animationEvent.getController();
-
-        if (this.animationToPlay != null) {
-            controller.forceAnimationReset();
-            controller.setAnimation(animationToPlay);
-            animationToPlay = null;
-            return PlayState.CONTINUE;
-        }
-        return controller.getAnimationState() == AnimationController.State.STOPPED
-                ? PlayState.STOP
-                : PlayState.CONTINUE;
-    }
-
-    @Override
-    public void registerControllers(AnimatableManager.ControllerRegistrar controllerRegistrar) {
-        controllerRegistrar.add(meleeController);
-        super.registerControllers(controllerRegistrar);
-    }
-
-    @Override
-    public boolean isAnimating() {
-        boolean meleeAnimating = meleeController.getAnimationState() != AnimationController.State.STOPPED;
-
-        return meleeAnimating || super.isAnimating();
+        // Handled by AbstractSpellCastingMob's built-in spell animation controller.
     }
 }

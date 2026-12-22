@@ -46,6 +46,7 @@ public class ClientSetup {
         event.registerEntityRenderer(MREntityRegistry.HUMAN.get(), RandomHumanEntityRenderer::new);
         event.registerEntityRenderer(MREntityRegistry.HOSTILE_HUMAN.get(), HostileRandomHumanEntityRenderer::new);
         event.registerEntityRenderer(MREntityRegistry.TAVERNKEEP.get(), TavernKeeperEntityRenderer::new);
+        event.registerEntityRenderer(MREntityRegistry.TRIAL_TAVERNKEEP.get(), TavernKeeperEntityRenderer::new);
         event.registerEntityRenderer(MREntityRegistry.ALSHANEX.get(), AlshanexEntityRenderer::new);
         event.registerEntityRenderer(MREntityRegistry.ALIANA.get(), AlianaEntityRenderer::new);
         event.registerEntityRenderer(MREntityRegistry.CATAS.get(), CatasEntityRenderer::new);

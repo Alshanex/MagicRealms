@@ -6,14 +6,13 @@
   "choices": [
     {
       "label": { "translate": "message.magic_realms.tavernkeep_choice.trade" },
-      "requires": [ { "condition": "magic_realms:gods_reputation", "min": -59 } ],
       "actions": [
-        { "type": "magic_realms:tavernkeeper_trade"}
+        { "type": "magic_realms:tavernkeeper_trade" }
       ]
     },
-    { "label": { "translate": "message.magic_realms.tavernkeep_choice.info" },
+    {
+      "label": { "translate": "message.magic_realms.tavernkeep_choice.info" },
       "requires": [
-        { "condition": "magic_realms:gods_reputation", "min": -59 },
         { "condition": "has_items", "item": "minecraft:emerald", "count": 1 }
       ],
       "actions": [
@@ -22,9 +21,10 @@
       ]
     },
     {
-      "label": { "translate": "message.magic_realms.tavernkeep_choice.eradicator_refused" },
-      "requires": [ { "condition": "magic_realms:gods_reputation", "max": -60 } ],
-      "actions": []
+      "label": { "translate": "message.magic_realms.tavernkeep_choice.trial" },
+      "actions": [
+        { "type": "magic_realms:tavernkeeper_trial" }
+      ]
     }
   ]
 }

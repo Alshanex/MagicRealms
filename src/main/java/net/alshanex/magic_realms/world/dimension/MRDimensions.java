@@ -18,4 +18,13 @@ public final class MRDimensions {
 
     public static final ResourceKey<DimensionType> MARCUS_SANCTUARY_TYPE =
             ResourceKey.create(Registries.DIMENSION_TYPE, MARCUS_SANCTUARY_ID);
+
+    public static final ResourceLocation TAVERNKEEPER_TRIAL_ID =
+            ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "tavernkeeper_trial");
+
+    public static final ResourceKey<Level> TAVERNKEEPER_TRIAL =
+            ResourceKey.create(Registries.DIMENSION, TAVERNKEEPER_TRIAL_ID);
+
+    public static final ResourceKey<DimensionType> TAVERNKEEPER_TRIAL_TYPE =
+            ResourceKey.create(Registries.DIMENSION_TYPE, TAVERNKEEPER_TRIAL_ID);
 }

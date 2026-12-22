@@ -16,6 +16,7 @@ import net.alshanex.magic_realms.entity.humans.RandomHumanEntity;
 import net.alshanex.magic_realms.entity.humans.HostileRandomHumanEntity;
 import net.alshanex.magic_realms.entity.slime.MagicSlimeEntity;
 import net.alshanex.magic_realms.entity.tavernkeep.TavernKeeperEntity;
+import net.alshanex.magic_realms.entity.tavernkeep.TrialTavernKeeperEntity;
 import net.alshanex.magic_realms.entity.tim.TimEntity;
 import net.alshanex.magic_realms.registry.MREntityRegistry;
 import net.minecraft.world.entity.monster.Creeper;
@@ -39,6 +40,7 @@ public class CommonSetup {
         event.put(MREntityRegistry.JARA.get(), JaraEntity.prepareAttributes().build());
         event.put(MREntityRegistry.GOJO_MOJO.get(), GojoMojoEntity.prepareAttributes().build());
         event.put(MREntityRegistry.TAVERNKEEP.get(), TavernKeeperEntity.prepareAttributes().build());
+        event.put(MREntityRegistry.TRIAL_TAVERNKEEP.get(), TrialTavernKeeperEntity.prepareAttributes().build());
         event.put(MREntityRegistry.MAGIC_SLIME.get(), MagicSlimeEntity.prepareAttributes().build());
         event.put(MREntityRegistry.SUMMONED_MAGIC_SLIME.get(), MagicSlimeEntity.prepareAttributes().build());
         event.put(MREntityRegistry.MAGIC_CREEPER.get(), Creeper.createAttributes().build());

@@ -6,6 +6,7 @@ import net.alshanex.magic_realms.MagicRealms;
 import net.alshanex.magic_realms.entity.marcus.MarcusEntity;
 import net.alshanex.magic_realms.util.MRClientUtils;
 import net.alshanex.magic_realms.util.humans.mercenaries.ClientContractedMercenaries;
+import net.alshanex.magic_realms.world.dimension.MRDimensions;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.ResourceLocation;
@@ -71,6 +72,13 @@ public class ClientEvents {
 
     @SubscribeEvent
     public static void onBlizzardFogColor(ViewportEvent.ComputeFogColor event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level != null && mc.level.dimension().equals(MRDimensions.TAVERNKEEPER_TRIAL)) {
+            event.setRed(1.0f);
+            event.setGreen(0.96f);
+            event.setBlue(0.82f);
+            return;
+        }
         if (blizzardIntensity <= 0.001f) return;
         float t = blizzardIntensity * 0.85f;
         event.setRed(Mth.lerp(t, event.getRed(), 0.72f));
@@ -80,6 +88,13 @@ public class ClientEvents {
 
     @SubscribeEvent
     public static void onBlizzardRenderFog(ViewportEvent.RenderFog event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level != null && mc.level.dimension().equals(MRDimensions.TAVERNKEEPER_TRIAL)) {
+            event.setNearPlaneDistance(26.0f);
+            event.setFarPlaneDistance(48.0f);
+            event.setCanceled(true);
+            return;
+        }
         if (blizzardIntensity <= 0.001f) return;
         float near = Mth.lerp(blizzardIntensity, event.getNearPlaneDistance(), 0.5f);
         float far = Mth.lerp(blizzardIntensity, event.getFarPlaneDistance(), 11.0f);

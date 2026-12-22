@@ -12,6 +12,8 @@ import net.alshanex.magic_realms.util.rpgdialogues.actions.TavernkeeperTrading;
 import net.alshanex.magic_realms.util.rpgdialogues.conditions.EnityTypeCondition;
 import net.alshanex.magic_realms.util.rpgdialogues.conditions.GodsReputationCondition;
 import net.alshanex.magic_realms.util.rpgdialogues.conditions.MercenaryClassCondition;
+import net.alshanex.magic_realms.util.rpgdialogues.actions.TavernkeeperTrading;
+import net.alshanex.magic_realms.util.rpgdialogues.actions.TavernkeeperTrialAction;
 import net.alshanex.magic_realms.util.rpgdialogues.conditions.MercenaryCombatCondition;
 import net.alshanex.magic_realms.util.rpgdialogues.conditions.TavernkeeperTipCondition;
 import net.alshanex.magic_realms.util.rpgdialogues.values.ContractExtensionMinutes;
@@ -123,6 +125,8 @@ public class MagicRealms
             // Dialogues
             DialogueAction.register(ResourceLocation.fromNamespaceAndPath(MODID, "tavernkeeper_trade"),
                     TavernkeeperTrading.CODEC);
+            DialogueAction.register(ResourceLocation.fromNamespaceAndPath(MODID, "tavernkeeper_trial"),
+                    TavernkeeperTrialAction.CODEC);
             DialogueAction.register(ResourceLocation.fromNamespaceAndPath(MODID, "mercenary_interact"),
                     MercenaryInteractAction.CODEC);
             DialogueAction.register(ResourceLocation.fromNamespaceAndPath(MODID, "mercenary_open_gift"),

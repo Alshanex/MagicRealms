@@ -16,6 +16,8 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import net.alshanex.magic_realms.entity.humans.AbstractMercenaryEntity;
+import net.minecraft.world.entity.player.Player;
 
 /**
  * Phase-aware combat goal for Marcus, tailored to his Ice Coat + Blizzard (Phase 1),
@@ -281,11 +283,11 @@ public class MarcusCombatGoal extends Goal {
     private int countNearbyHostiles(double radius) {
         return marcus.level().getEntitiesOfClass(LivingEntity.class, marcus.getBoundingBox().inflate(radius),
                 e -> e != marcus && e.isAlive()
-                        && !(e instanceof net.minecraft.world.entity.player.Player p && (p.isCreative() || p.isSpectator()))
+                        && !(e instanceof Player p && (p.isCreative() || p.isSpectator()))
                         && !(e instanceof MarcusEntity)
                         && !(e instanceof MarcusIceCloneEntity)
                         && !(e instanceof ChimeraEntity c && marcus.getUUID().equals(c.getMasterUUID().orElse(null)) && !c.hasBetrayedMaster())
-                        && !(e instanceof net.alshanex.magic_realms.entity.humans.AbstractMercenaryEntity merc && merc.isStunned())
+                        && !(e instanceof AbstractMercenaryEntity merc && merc.isStunned())
         ).size();
     }
 

@@ -11,6 +11,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
+import net.minecraft.world.phys.AABB;
 
 public class SeatEntity extends Entity {
 
@@ -90,7 +91,7 @@ public class SeatEntity extends Entity {
     // Utility to check if a chair block already has a seat
     public static boolean isOccupied(Level level, BlockPos chairPos) {
         List<SeatEntity> seats = level.getEntitiesOfClass(SeatEntity.class,
-                new net.minecraft.world.phys.AABB(chairPos).inflate(0.5),
+                new AABB(chairPos).inflate(0.5),
                 seat -> chairPos.equals(seat.getChairPos()));
         return !seats.isEmpty();
     }
@@ -98,7 +99,7 @@ public class SeatEntity extends Entity {
     // Utility to remove all seats at a given chair position
     public static void removeSeatsAt(Level level, BlockPos chairPos) {
         List<SeatEntity> seats = level.getEntitiesOfClass(SeatEntity.class,
-                new net.minecraft.world.phys.AABB(chairPos).inflate(0.5),
+                new AABB(chairPos).inflate(0.5),
                 seat -> chairPos.equals(seat.getChairPos()));
         for (SeatEntity seat : seats) {
             seat.ejectPassengers();

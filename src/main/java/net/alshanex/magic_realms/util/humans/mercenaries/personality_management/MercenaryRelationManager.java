@@ -38,6 +38,9 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import net.alshanex.magic_realms.entity.humans.exclusive.catas.CatasEntity;
+import net.alshanex.magic_realms.entity.humans.exclusive.jara.JaraEntity;
+import net.minecraft.world.entity.Entity;
 
 /**
  * Manages per-mercenary player relations driven by each mercenary's {@link PersonalityData}
@@ -73,9 +76,9 @@ public final class MercenaryRelationManager {
         }
     }
 
-    public static boolean isExclusiveSignatureGift(net.minecraft.world.entity.Entity merc, ItemStack stack) {
+    public static boolean isExclusiveSignatureGift(Entity merc, ItemStack stack) {
         if (stack.isEmpty()) return false;
-        if (merc instanceof net.alshanex.magic_realms.entity.humans.exclusive.catas.CatasEntity) {
+        if (merc instanceof CatasEntity) {
             return stack.is(Items.PUMPKIN_PIE);
         }
         return false;
@@ -158,8 +161,8 @@ public final class MercenaryRelationManager {
             MurmurManager.speak(merc, Component.translatable("message.magic_realms.catas.pumpkin_pie.thanks"), MurmurManager.EARSHOT);
             return true;
         }
-        if (merc instanceof net.alshanex.magic_realms.entity.humans.exclusive.jara.JaraEntity && stack.is(Items.CARROT)) {
-            merc.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.POISON, 100, 0));
+        if (merc instanceof JaraEntity && stack.is(Items.CARROT)) {
+            merc.addEffect(new MobEffectInstance(MobEffects.POISON, 100, 0));
         }
         merc.playSound(reaction == GiftReaction.DISLIKED ? SoundEvents.VILLAGER_NO : SoundEvents.VILLAGER_YES, 1.0f, 1.0f);
 
@@ -178,7 +181,7 @@ public final class MercenaryRelationManager {
             return GiftReaction.EXCLUSIVE_LOVED;
         }
         Item item = stack.getItem();
-        if (merc instanceof net.alshanex.magic_realms.entity.humans.exclusive.jara.JaraEntity && item == Items.CARROT) {
+        if (merc instanceof JaraEntity && item == Items.CARROT) {
             return GiftReaction.DISLIKED;
         }
         if (item == Items.ROTTEN_FLESH || item == Items.SPIDER_EYE || item == Items.POISONOUS_POTATO || item == Items.PUFFERFISH) {

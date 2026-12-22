@@ -29,6 +29,8 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.UUID;
+import java.util.HashSet;
+import java.util.Set;
 
 /**
  * Brings a contracted mercenary next to its contractor. Only mercenaries in the player's <b>current</b> level can be
@@ -209,7 +211,7 @@ public final class MercenaryTeleportHandler {
     }
 
     /** Mercenaries currently being re-created by {@link #relocate}; the tracker must not drop their entry. */
-    private static final java.util.Set<UUID> RELOCATING = new java.util.HashSet<>();
+    private static final Set<UUID> RELOCATING = new HashSet<>();
 
     public static boolean isRelocating(UUID uuid) {
         return RELOCATING.contains(uuid);

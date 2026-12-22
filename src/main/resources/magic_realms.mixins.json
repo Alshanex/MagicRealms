@@ -6,6 +6,7 @@
   "refmap": "magic_realms.refmap.json",
   "mixins": [
     "EntityMixin",
+    "RaidMixin",
     "SnowAndIceNoMeltMixin"
   ],
   "client": [

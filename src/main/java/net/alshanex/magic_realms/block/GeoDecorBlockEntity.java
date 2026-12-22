@@ -18,6 +18,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -28,6 +29,8 @@ import software.bernie.geckolib.animatable.GeoBlockEntity;
 import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
 import software.bernie.geckolib.animation.AnimatableManager;
 import software.bernie.geckolib.util.GeckoLibUtil;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Shared GeckoLib block entity for static decorative blocks (pedestals, tombs, etc.).
@@ -41,6 +44,7 @@ public class GeoDecorBlockEntity extends BlockEntity implements GeoBlockEntity {
     private ItemStack storedSpellbook = ItemStack.EMPTY;
     private boolean hasStoryBook = false;
     private ItemStack ritualItem = ItemStack.EMPTY;
+    private ItemStack ritualResult = ItemStack.EMPTY;
     private int ritualTicks = 0;
 
     public GeoDecorBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
@@ -88,13 +92,22 @@ public class GeoDecorBlockEntity extends BlockEntity implements GeoBlockEntity {
         return ritualTicks > 0;
     }
 
-    public void startBloodPactRitual() {
-        this.ritualItem = new ItemStack(MRItems.CONTRACT_PERMANENT.get());
+    public void startRitual(ItemStack input, ItemStack result) {
+        this.ritualItem = input;
+        this.ritualResult = result;
         this.ritualTicks = RITUAL_DURATION;
         setChanged();
         if (this.level != null && !this.level.isClientSide) {
             this.level.sendBlockUpdated(this.worldPosition, getBlockState(), getBlockState(), 3);
         }
+    }
+
+    public void startBloodPactRitual() {
+        startRitual(new ItemStack(MRItems.CONTRACT_PERMANENT.get()), new ItemStack(MRItems.BLOOD_PACT.get()));
+    }
+
+    public void startBloodArrowRitual(int count) {
+        startRitual(new ItemStack(Items.ARROW, count), new ItemStack(MRItems.BLOOD_ARROW.get(), count));
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, GeoDecorBlockEntity be) {
@@ -106,7 +119,7 @@ public class GeoDecorBlockEntity extends BlockEntity implements GeoBlockEntity {
         double tz = pos.getZ() + 0.5;
 
         if (be.ritualTicks % 2 == 0) {
-            java.util.List<BlockPos> redIceBlocks = new java.util.ArrayList<>();
+            List<BlockPos> redIceBlocks = new ArrayList<>();
             for (BlockPos scan : BlockPos.betweenClosed(pos.offset(-10, -4, -10), pos.offset(10, 2, 10))) {
                 if (sl.getBlockState(scan).is(MRBlocks.RED_ICE.get())) {
                     redIceBlocks.add(scan.immutable());
@@ -137,7 +150,10 @@ public class GeoDecorBlockEntity extends BlockEntity implements GeoBlockEntity {
         }
 
         if (be.ritualTicks == 0) {
-            be.ritualItem = new ItemStack(MRItems.BLOOD_PACT.get());
+            be.ritualItem = be.ritualResult.isEmpty()
+                    ? new ItemStack(MRItems.BLOOD_PACT.get())
+                    : be.ritualResult.copy();
+            be.ritualResult = ItemStack.EMPTY;
             MagicManager.spawnParticles(sl, new BlastwaveParticleOptions(SchoolRegistry.BLOOD.get().getTargetingColor(), 3.5f),
                     tx, ty, tz, 1, 0, 0, 0, 0, true);
             MagicManager.spawnParticles(sl, ParticleHelper.BLOOD, tx, ty, tz, 45, 0.35, 0.35, 0.35, 0.14, false);
@@ -160,6 +176,9 @@ public class GeoDecorBlockEntity extends BlockEntity implements GeoBlockEntity {
         if (!ritualItem.isEmpty()) {
             tag.put("RitualItem", ritualItem.save(registries));
         }
+        if (!ritualResult.isEmpty()) {
+            tag.put("RitualResult", ritualResult.save(registries));
+        }
         tag.putInt("RitualTicks", ritualTicks);
     }
 
@@ -176,6 +195,11 @@ public class GeoDecorBlockEntity extends BlockEntity implements GeoBlockEntity {
             this.ritualItem = ItemStack.parseOptional(registries, tag.getCompound("RitualItem"));
         } else {
             this.ritualItem = ItemStack.EMPTY;
+        }
+        if (tag.contains("RitualResult")) {
+            this.ritualResult = ItemStack.parseOptional(registries, tag.getCompound("RitualResult"));
+        } else {
+            this.ritualResult = ItemStack.EMPTY;
         }
         this.ritualTicks = tag.getInt("RitualTicks");
     }

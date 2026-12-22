@@ -8,6 +8,7 @@ import net.minecraft.util.RandomSource;
 
 import javax.annotation.Nullable;
 import java.util.*;
+import java.util.function.ToIntFunction;
 
 /**
  * Immutable in-memory catalog of skin parts and presets.
@@ -75,7 +76,7 @@ public final class SkinCatalog {
         return pickWeighted(presetsFor(gender), SkinPreset::weight, rng);
     }
 
-    private static <T> T pickWeighted(List<T> pool, java.util.function.ToIntFunction<T> weightFn, RandomSource rng) {
+    private static <T> T pickWeighted(List<T> pool, ToIntFunction<T> weightFn, RandomSource rng) {
         if (pool.isEmpty()) return null;
         int total = 0;
         for (T t : pool) total += Math.max(1, weightFn.applyAsInt(t));

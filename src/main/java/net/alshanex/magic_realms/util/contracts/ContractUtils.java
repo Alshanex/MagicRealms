@@ -33,6 +33,7 @@ import net.minecraft.world.level.Level;
 import net.pixeldreamstudios.rpgdialogue.dialogue.DialogueManager;
 
 import javax.annotation.Nullable;
+import net.alshanex.magic_realms.entity.humans.HostileRandomHumanEntity;
 
 public class ContractUtils {
     public static void handlePermanentContractCreation(Player player,
@@ -170,7 +171,7 @@ public class ContractUtils {
      * </ul>
      */
     private static boolean canEstablishOrRenewContract(Player player, AbstractMercenaryEntity humanEntity) {
-        if (humanEntity instanceof net.alshanex.magic_realms.entity.humans.HostileRandomHumanEntity bandit) {
+        if (humanEntity instanceof HostileRandomHumanEntity bandit) {
             if (!bandit.isContractable()) {
                 return false;
             }

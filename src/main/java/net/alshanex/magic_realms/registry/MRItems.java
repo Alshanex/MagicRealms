@@ -6,6 +6,7 @@ import io.redspace.ironsspellbooks.item.UniqueSpellBook;
 import io.redspace.ironsspellbooks.item.weapons.AttributeContainer;
 import net.alshanex.magic_realms.MagicRealms;
 import net.alshanex.magic_realms.item.*;
+import net.minecraft.ChatFormatting;
 import net.alshanex.magic_realms.item.GeoDecorBlockItem;
 import net.alshanex.magic_realms.item.lore.LoreArtifactItem;
 import net.alshanex.magic_realms.item.lore.LostPageItem;
@@ -22,6 +23,7 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 
 import java.util.List;
 import java.util.function.Supplier;
+import net.minecraft.world.item.Rarity;
 
 public class MRItems {
     private static final DeferredRegister<Item> ITEMS = DeferredRegister.create(Registries.ITEM, MagicRealms.MODID);
@@ -40,7 +42,7 @@ public class MRItems {
                     new Item.Properties()
                             .stacksTo(1)
                             .fireResistant()
-                            .rarity(net.minecraft.world.item.Rarity.EPIC)
+                            .rarity(Rarity.EPIC)
             ));
 
     public static final DeferredHolder<Item, HellPass> HELL_PASS =
@@ -51,6 +53,9 @@ public class MRItems {
 
     public static final DeferredHolder<Item, PermanentBloodPact> PERMANENT_BLOOD_PACT =
             ITEMS.register("permanent_blood_pact", PermanentBloodPact::new);
+
+    public static final DeferredHolder<Item, BloodArrowItem> BLOOD_ARROW =
+            ITEMS.register("blood_arrow", () -> new BloodArrowItem(new Item.Properties().rarity(Rarity.UNCOMMON)));
 
     public static final Supplier<Item> WOODEN_CHAIR = ITEMS.register("wisewood_chair", () ->
             new BlockItem(MRBlocks.WOODEN_CHAIR.get(), new Item.Properties()) {
@@ -189,12 +194,12 @@ public class MRItems {
     public static final Supplier<Item> ICE_PEDESTAL = ITEMS.register("ice_pedestal", () ->
             new GeoDecorBlockItem(MRBlocks.ICE_PEDESTAL.get(), new Item.Properties(),
                     "geo/ice_pedestal.geo.json", "textures/block/ice_pedestal.png", null,
-                    "tooltip.magic_realms.ice_pedestal", net.minecraft.ChatFormatting.AQUA));
+                    "tooltip.magic_realms.ice_pedestal", ChatFormatting.AQUA));
 
     public static final Supplier<Item> BLOOD_ALTAR = ITEMS.register("blood_altar", () ->
             new GeoDecorBlockItem(MRBlocks.BLOOD_ALTAR.get(), new Item.Properties().rarity(Rarity.EPIC),
                     "geo/ice_pedestal.geo.json", "textures/block/blood_altar.png", null,
-                    "tooltip.magic_realms.blood_altar", net.minecraft.ChatFormatting.RED));
+                    "tooltip.magic_realms.blood_altar", ChatFormatting.RED));
 
     public static final Supplier<Item> ICE_TOMB = ITEMS.register("ice_tomb", () ->
             new GeoDecorBlockItem(MRBlocks.ICE_TOMB.get(), new Item.Properties(),

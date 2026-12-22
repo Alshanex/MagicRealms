@@ -14,6 +14,7 @@ import net.neoforged.api.distmarker.OnlyIn;
 import java.io.InputStream;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import com.mojang.blaze3d.systems.RenderSystem;
 
 @OnlyIn(Dist.CLIENT)
 public final class ChatFaceCompositeCache {
@@ -238,10 +239,10 @@ public final class ChatFaceCompositeCache {
 
     private static void unregisterTexture(ResourceLocation loc) {
         try {
-            if (com.mojang.blaze3d.systems.RenderSystem.isOnRenderThreadOrInit()) {
+            if (RenderSystem.isOnRenderThreadOrInit()) {
                 Minecraft.getInstance().getTextureManager().release(loc);
             } else {
-                com.mojang.blaze3d.systems.RenderSystem.recordRenderCall(
+                RenderSystem.recordRenderCall(
                         () -> Minecraft.getInstance().getTextureManager().release(loc));
             }
         } catch (Exception e) {

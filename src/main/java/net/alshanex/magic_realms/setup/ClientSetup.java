@@ -2,6 +2,7 @@ package net.alshanex.magic_realms.setup;
 
 import net.alshanex.magic_realms.MagicRealms;
 import net.alshanex.magic_realms.block.client.GeoDecorBlockRenderer;
+import net.alshanex.magic_realms.entity.BloodArrowRenderer;
 import net.alshanex.magic_realms.entity.chimera.ChimeraGeoRenderer;
 import net.alshanex.magic_realms.entity.creeper.MagicCreeperEntityRenderer;
 import net.alshanex.magic_realms.entity.enderman.WizardEndermanRenderer;
@@ -36,6 +37,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
+import net.alshanex.magic_realms.entity.marcus.MarcusIceCloneRenderer;
 
 @EventBusSubscriber(modid = MagicRealms.MODID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public class ClientSetup {
@@ -62,7 +64,7 @@ public class ClientSetup {
         event.registerEntityRenderer(MREntityRegistry.BLOOD_ICE_SPIKE.get(), BloodIceSpikeRenderer::new);
         event.registerEntityRenderer(MREntityRegistry.BLOOD_ICE_BLOCK.get(), BloodIceBlockRenderer::new);
         event.registerEntityRenderer(MREntityRegistry.MARCUS.get(), MarcusRenderer::new);
-        event.registerEntityRenderer(MREntityRegistry.MARCUS_ICE_CLONE.get(), net.alshanex.magic_realms.entity.marcus.MarcusIceCloneRenderer::new);
+        event.registerEntityRenderer(MREntityRegistry.MARCUS_ICE_CLONE.get(), MarcusIceCloneRenderer::new);
 
         event.registerEntityRenderer(MREntityRegistry.SEAT.get(), NoopRenderer::new);
 
@@ -71,6 +73,7 @@ public class ClientSetup {
         ItemBlockRenderTypes.setRenderLayer(MRBlocks.RED_ICE.get(), RenderType.translucent());
 
         event.registerEntityRenderer(MREntityRegistry.FLOATING_ARROW.get(), FloatingArrowEntityRenderer::new);
+        event.registerEntityRenderer(MREntityRegistry.BLOOD_ARROW.get(), BloodArrowRenderer::new);
 
         event.registerBlockEntityRenderer(MRBlockEntities.ICE_PEDESTAL.get(),
                 ctx -> new GeoDecorBlockRenderer("geo/ice_pedestal.geo.json", "textures/block/ice_pedestal.png", null));

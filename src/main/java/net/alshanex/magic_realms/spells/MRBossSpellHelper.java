@@ -19,6 +19,11 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 import javax.annotation.Nullable;
+import io.redspace.ironsspellbooks.entity.spells.AoeEntity;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.entity.AreaEffectCloud;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.ClipContext;
 
 public final class MRBossSpellHelper {
     private MRBossSpellHelper() {}
@@ -36,7 +41,7 @@ public final class MRBossSpellHelper {
         if (target != null) {
             return target.position();
         }
-        Vec3 hit = Utils.raycastForBlock(level, caster.getEyePosition(), caster.getEyePosition().add(caster.getLookAngle().scale(range)), net.minecraft.world.level.ClipContext.Fluid.NONE).getLocation();
+        Vec3 hit = Utils.raycastForBlock(level, caster.getEyePosition(), caster.getEyePosition().add(caster.getLookAngle().scale(range)), ClipContext.Fluid.NONE).getLocation();
         return Utils.moveToRelativeGroundLevel(level, hit, 3, 5);
     }
 
@@ -95,10 +100,10 @@ public final class MRBossSpellHelper {
                 return true;
             }
         }
-        for (var entity : target.level().getEntitiesOfClass(net.minecraft.world.entity.Entity.class, target.getBoundingBox().inflate(1.5))) {
-            if (entity instanceof io.redspace.ironsspellbooks.entity.spells.AoeEntity
-                    || entity instanceof net.minecraft.world.entity.AreaEffectCloud) {
-                String path = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).getPath();
+        for (var entity : target.level().getEntitiesOfClass(Entity.class, target.getBoundingBox().inflate(1.5))) {
+            if (entity instanceof AoeEntity
+                    || entity instanceof AreaEffectCloud) {
+                String path = BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).getPath();
                 if (path.contains("scorch") || path.contains("fire") || path.contains("flame") || path.contains("blaze") || path.contains("magma")) {
                     return true;
                 }

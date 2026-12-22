@@ -14,6 +14,7 @@ import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.UUID;
+import net.minecraft.world.entity.Entity;
 
 /**
  * Client screen allowing the player to pick a giftable item from their inventory
@@ -79,7 +80,7 @@ public class MercenaryGiftScreen extends Screen {
 
         if (this.minecraft == null || this.minecraft.player == null) return;
         Inventory inv = this.minecraft.player.getInventory();
-        net.minecraft.world.entity.Entity merc = this.minecraft.level != null
+        Entity merc = this.minecraft.level != null
                 ? this.minecraft.level.getEntity(this.mercenaryEntityId) : null;
 
         ItemStack hoveredStack = ItemStack.EMPTY;

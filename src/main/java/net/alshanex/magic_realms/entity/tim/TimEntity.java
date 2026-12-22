@@ -44,6 +44,7 @@ import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Predicate;
+import net.neoforged.neoforge.common.CommonHooks;
 
 public class TimEntity extends AbstractSpellCastingMob implements Enemy {
     public TimEntity(EntityType<? extends PathfinderMob> pEntityType, Level pLevel) {
@@ -195,9 +196,9 @@ public class TimEntity extends AbstractSpellCastingMob implements Enemy {
         if (shootable.getItem() instanceof ProjectileWeaponItem) {
             Predicate<ItemStack> predicate = ((ProjectileWeaponItem)shootable.getItem()).getSupportedHeldProjectiles(shootable);
             ItemStack itemstack = ProjectileWeaponItem.getHeldProjectile(this, predicate);
-            return net.neoforged.neoforge.common.CommonHooks.getProjectile(this, shootable, itemstack.isEmpty() ? new ItemStack(Items.ARROW) : itemstack);
+            return CommonHooks.getProjectile(this, shootable, itemstack.isEmpty() ? new ItemStack(Items.ARROW) : itemstack);
         } else {
-            return net.neoforged.neoforge.common.CommonHooks.getProjectile(this, shootable, ItemStack.EMPTY);
+            return CommonHooks.getProjectile(this, shootable, ItemStack.EMPTY);
         }
     }
 

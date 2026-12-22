@@ -72,6 +72,7 @@ import net.neoforged.neoforge.event.level.ExplosionEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.alshanex.magic_realms.util.reputation.GodsReputationManager;
 import top.theillusivec4.curios.api.CuriosApi;
 import top.theillusivec4.curios.api.event.CurioDropsEvent;
 import top.theillusivec4.curios.api.type.capability.ICuriosItemHandler;
@@ -79,6 +80,16 @@ import top.theillusivec4.curios.api.type.capability.ICuriosItemHandler;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import io.redspace.ironsspellbooks.damage.ISSDamageTypes;
+import io.redspace.ironsspellbooks.entity.spells.ender_chain.EnderChain;
+import io.redspace.ironsspellbooks.entity.spells.ice_tomb.IceTombEntity;
+import io.redspace.ironsspellbooks.registries.MobEffectRegistry;
+import java.util.Set;
+import net.alshanex.magic_realms.spells.MRBossSpellHelper;
+import net.minecraft.world.InteractionHand;
+import net.neoforged.neoforge.event.entity.EntityMountEvent;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import net.neoforged.neoforge.event.entity.living.MobEffectEvent;
 
 @EventBusSubscriber(modid = MagicRealms.MODID, bus = EventBusSubscriber.Bus.GAME)
 public class MarcusSanctuaryEvents {
@@ -146,7 +157,7 @@ public class MarcusSanctuaryEvents {
             AbstractMercenaryEntity merc = mercs.get(i);
             merc.clearCombatState();
             double offsetX = (i - (mercs.size() - 1) / 2.0) * 1.4;
-            merc.teleportTo(targetLevel, x + offsetX, y, z, java.util.Set.of(), player.getYRot(), 0.0F);
+            merc.teleportTo(targetLevel, x + offsetX, y, z, Set.of(), player.getYRot(), 0.0F);
             merc.clearCombatState();
         }
     }
@@ -240,7 +251,7 @@ public class MarcusSanctuaryEvents {
     @SubscribeEvent
     public static void onEntityJoinLevel(EntityJoinLevelEvent event) {
         Entity entity = event.getEntity();
-        if (entity instanceof io.redspace.ironsspellbooks.entity.spells.ender_chain.EnderChain chain
+        if (entity instanceof EnderChain chain
                 && chain.getVictim() instanceof MarcusEntity) {
             event.setCanceled(true);
             return;
@@ -260,7 +271,7 @@ public class MarcusSanctuaryEvents {
 
     @SubscribeEvent
     public static void onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
-        if (event.getHand() != net.minecraft.world.InteractionHand.MAIN_HAND) return;
+        if (event.getHand() != InteractionHand.MAIN_HAND) return;
         Level level = event.getLevel();
         if (!isSanctuary(level) || level.isClientSide) return;
 
@@ -534,6 +545,7 @@ public class MarcusSanctuaryEvents {
         );
         if (result.isUnlocked()) {
             player.giveExperiencePoints(200);
+            GodsReputationManager.shiftReputation(player, 20, null);
             double x = player.getX();
             double y = player.getY();
             double z = player.getZ();
@@ -554,7 +566,7 @@ public class MarcusSanctuaryEvents {
     }
 
     @SubscribeEvent
-    public static void onIncomingDamage(net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent event) {
+    public static void onIncomingDamage(LivingIncomingDamageEvent event) {
         if (event.getSource().getEntity() instanceof MarcusIceCloneEntity clone && !clone.isShattering()) {
             event.setCanceled(true);
         }
@@ -573,8 +585,8 @@ public class MarcusSanctuaryEvents {
             if (marcus.getPhase() == 2 && event.getNewDamage() > 0) {
                 marcus.heal(event.getNewDamage() * 0.25f);
             }
-            if (event.getSource().is(io.redspace.ironsspellbooks.damage.ISSDamageTypes.ICE_MAGIC)
-                    || event.getEntity().hasEffect(io.redspace.ironsspellbooks.registries.MobEffectRegistry.CHILLED)
+            if (event.getSource().is(ISSDamageTypes.ICE_MAGIC)
+                    || event.getEntity().hasEffect(MobEffectRegistry.CHILLED)
                     || event.getEntity().getTicksFrozen() > 0) {
                 MarcusEntity.clearFreezeBlockedEffects(event.getEntity());
             }
@@ -593,10 +605,10 @@ public class MarcusSanctuaryEvents {
     }
 
     @SubscribeEvent
-    public static void onMobEffectAdded(net.neoforged.neoforge.event.entity.living.MobEffectEvent.Added event) {
+    public static void onMobEffectAdded(MobEffectEvent.Added event) {
         if (event.getEntity().level().isClientSide) return;
         if (event.getEffectSource() instanceof MarcusEntity
-                && event.getEffectInstance().getEffect().is(io.redspace.ironsspellbooks.registries.MobEffectRegistry.CHILLED)) {
+                && event.getEffectInstance().getEffect().is(MobEffectRegistry.CHILLED)) {
             MarcusEntity.clearFreezeBlockedEffects(event.getEntity());
         }
     }
@@ -760,7 +772,7 @@ public class MarcusSanctuaryEvents {
     public static void onPlayerTick(PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         if (!(player.level() instanceof ServerLevel sl) || !isSanctuary(sl)) return;
-        if (player.getTicksFrozen() > 0 && net.alshanex.magic_realms.spells.MRBossSpellHelper.isWarmFromFire(player)) {
+        if (player.getTicksFrozen() > 0 && MRBossSpellHelper.isWarmFromFire(player)) {
             player.setTicksFrozen(Math.max(0, player.getTicksFrozen() - 3));
         }
 
@@ -772,7 +784,7 @@ public class MarcusSanctuaryEvents {
                 new AABB(-200, -64, -200, 200, 320, 200),
                 m -> m.isAlive() && player.getUUID().equals(m.getSummonerUUID()))) {
             if (merc.getZ() > 19.2 || merc.getZ() < -19.0 || Math.abs(merc.getX()) > 16.0 || merc.getY() < 62.0) {
-                merc.teleportTo(sl, 0.5, 65.0, 12.0, java.util.Set.of(), 180.0f, 0.0f);
+                merc.teleportTo(sl, 0.5, 65.0, 12.0, Set.of(), 180.0f, 0.0f);
                 merc.getNavigation().stop();
             }
         }
@@ -810,10 +822,10 @@ public class MarcusSanctuaryEvents {
     }
 
     @SubscribeEvent
-    public static void onIceTombDismount(net.neoforged.neoforge.event.entity.EntityMountEvent event) {
+    public static void onIceTombDismount(EntityMountEvent event) {
         if (!event.isDismounting()) return;
         if (!(event.getEntity() instanceof Player player) || player.isCreative() || player.isSpectator()) return;
-        if (event.getEntityBeingMounted() instanceof io.redspace.ironsspellbooks.entity.spells.ice_tomb.IceTombEntity tomb
+        if (event.getEntityBeingMounted() instanceof IceTombEntity tomb
                 && !tomb.isRemoved()
                 && !player.isRemoved()
                 && player.isShiftKeyDown()

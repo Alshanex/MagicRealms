@@ -20,6 +20,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
 
 import java.util.*;
+import net.minecraft.world.level.Level;
 
 /**
  * Tick handler that applies attribute modifiers from the {@link ArchetypeInteractionCatalog} to contracted
@@ -219,7 +220,7 @@ public final class ArchetypeInteractionTickHandler {
                 "archetype_interaction." + safe + "." + entryIndex);
     }
 
-    private static boolean sharesContractor(AbstractMercenaryEntity other, UUID contractorUUID, net.minecraft.world.level.Level level) {
+    private static boolean sharesContractor(AbstractMercenaryEntity other, UUID contractorUUID, Level level) {
         ContractData otherContract = other.getData(MRDataAttachments.CONTRACT_DATA);
         if (otherContract == null) return false;
         if (!otherContract.hasActiveContract(level)) return false;

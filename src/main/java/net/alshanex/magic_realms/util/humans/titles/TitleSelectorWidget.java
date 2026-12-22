@@ -16,6 +16,10 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.gui.narration.NarratedElementType;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.sounds.SoundEvents;
 
 /**
  * Compact "&lt; Title &gt;" picker for the contract screens. Sits where the old experience bar used to be.
@@ -112,8 +116,8 @@ public class TitleSelectorWidget extends AbstractWidget {
         PacketDistributor.sendToServer(new SetDisplayedTitlePacket(entityUUID, id));
 
         Minecraft.getInstance().getSoundManager().play(
-                net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
-                        net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK.value(), 1.0F));
+                SimpleSoundInstance.forUI(
+                        SoundEvents.UI_BUTTON_CLICK.value(), 1.0F));
     }
 
     // Rendering
@@ -166,7 +170,7 @@ public class TitleSelectorWidget extends AbstractWidget {
             lines.add(selected.displayComponent());
             if (selected.descriptionKey() != null && !selected.descriptionKey().isEmpty()) {
                 lines.add(selected.descriptionComponent()
-                        .withStyle(net.minecraft.ChatFormatting.GRAY));
+                        .withStyle(ChatFormatting.GRAY));
             }
             guiGraphics.renderComponentTooltip(font, lines, mouseX, mouseY);
         }
@@ -181,7 +185,7 @@ public class TitleSelectorWidget extends AbstractWidget {
     @Override
     protected void updateWidgetNarration(NarrationElementOutput output) {
         Title selected = current();
-        output.add(net.minecraft.client.gui.narration.NarratedElementType.TITLE,
+        output.add(NarratedElementType.TITLE,
                 selected == null
                         ? Component.translatable("ui.magic_realms.title_none")
                         : selected.displayComponent());

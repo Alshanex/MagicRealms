@@ -72,6 +72,23 @@ import software.bernie.geckolib.util.GeckoLibUtil;
 
 import javax.annotation.Nullable;
 import java.util.List;
+import io.redspace.ironsspellbooks.api.util.CameraShakeData;
+import io.redspace.ironsspellbooks.api.util.CameraShakeManager;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+import net.alshanex.magic_realms.Config;
+import net.alshanex.magic_realms.entity.humans.AbstractMercenaryEntity;
+import net.alshanex.magic_realms.events.ServerEvents;
+import net.alshanex.magic_realms.spells.MRBossSpellHelper;
+import net.alshanex.magic_realms.util.ModTags;
+import net.alshanex.magic_realms.world.dimension.MarcusSanctuarySavedData;
+import net.alshanex.magic_realms.world.dimension.MRDimensions;
+import net.minecraft.core.Holder;
+import net.minecraft.util.Mth;
+import net.minecraft.world.effect.MobEffect;
 
 public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
     private static final EntityDataAccessor<Integer> DATA_PHASE =
@@ -144,9 +161,9 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
     private DamageSource pendingDeathSource = null;
     private LivingEntity lastAttackerEntity = null;
     private int lastAttackerTicks = 0;
-    private final java.util.List<ResourceLocation> scatteredPartPool = new java.util.ArrayList<>();
-    private final java.util.List<Vec3> scatteredPartPositions = new java.util.ArrayList<>();
-    private final java.util.Map<java.util.UUID, Float> recentThreatByUuid = new java.util.HashMap<>();
+    private final List<ResourceLocation> scatteredPartPool = new ArrayList<>();
+    private final List<Vec3> scatteredPartPositions = new ArrayList<>();
+    private final Map<UUID, Float> recentThreatByUuid = new HashMap<>();
 
     public MarcusEntity(EntityType<? extends PathfinderMob> entityType, Level level) {
         super(entityType, level);
@@ -165,7 +182,7 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
     }
 
     private void applyConfigModifiers() {
-        double extraHealth = net.alshanex.magic_realms.Config.marcusAdditionalHealth;
+        double extraHealth = Config.marcusAdditionalHealth;
         if (extraHealth != 0.0) {
             var healthAttr = this.getAttribute(Attributes.MAX_HEALTH);
             if (healthAttr != null && !healthAttr.hasModifier(CONFIG_MOD_ID)) {
@@ -177,7 +194,7 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
             }
         }
 
-        double extraPower = net.alshanex.magic_realms.Config.marcusAdditionalSpellPower;
+        double extraPower = Config.marcusAdditionalSpellPower;
         if (extraPower != 0.0) {
             var iceAttr = this.getAttribute(AttributeRegistry.ICE_SPELL_POWER);
             if (iceAttr != null && !iceAttr.hasModifier(CONFIG_MOD_ID)) {
@@ -256,7 +273,7 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
     public float getDeathFadeAlpha(float partialTicks) {
         if (!isDying()) return 1.0f;
         float progress = (this.entityData.get(DATA_DEATH_TICKS) + partialTicks) / (float) DEATH_DURATION_TICKS;
-        return net.minecraft.util.Mth.clamp(1.0f - progress, 0.0f, 1.0f);
+        return Mth.clamp(1.0f - progress, 0.0f, 1.0f);
     }
     public int getIntroState() { return this.entityData.get(DATA_INTRO_STATE); }
     public void setIntroState(int state) {
@@ -265,7 +282,7 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
     }
 
     @Override
-    public boolean isAlliedTo(net.minecraft.world.entity.Entity other) {
+    public boolean isAlliedTo(Entity other) {
         if (other instanceof MarcusIceCloneEntity clone && this.getUUID().equals(clone.getMasterUUID())) {
             return true;
         }
@@ -339,9 +356,9 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
             }
         }
         int intro = getIntroState();
-        if (level() instanceof ServerLevel sl && sl.dimension().equals(net.alshanex.magic_realms.world.dimension.MRDimensions.MARCUS_SANCTUARY)) {
+        if (level() instanceof ServerLevel sl && sl.dimension().equals(MRDimensions.MARCUS_SANCTUARY)) {
             if (intro != INTRO_SITTING || getPhase() > 1 || getHealth() < getMaxHealth()) {
-                net.alshanex.magic_realms.world.dimension.MarcusSanctuarySavedData.get(sl).setArenaDirty(true);
+                MarcusSanctuarySavedData.get(sl).setArenaDirty(true);
             }
         }
         if (intro != INTRO_ACTIVE) {
@@ -385,7 +402,7 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
             int elapsed = total - magicData.getCastDurationRemaining();
             if (!castDrumBanged && elapsed >= Math.round(total * 0.46f)) {
                 castDrumBanged = true;
-                net.alshanex.magic_realms.events.ServerEvents.playDrumBeatSound(level(), getX(), getY(), getZ(), SoundSource.HOSTILE);
+                ServerEvents.playDrumBeatSound(level(), getX(), getY(), getZ(), SoundSource.HOSTILE);
             }
         } else {
             castDrumBanged = false;
@@ -530,17 +547,17 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
         List<LivingEntity> nearby = level().getEntitiesOfClass(LivingEntity.class,
                 getBoundingBox().inflate(auraRadius),
                 e -> e != this && e.isAlive() && !(e instanceof ChimeraEntity) && !(e instanceof FrozenHumanoid)
-                        && !(e instanceof net.alshanex.magic_realms.entity.humans.AbstractMercenaryEntity merc && merc.isImmortal())
+                        && !(e instanceof AbstractMercenaryEntity merc && merc.isImmortal())
                         && !this.isAlliedTo(e));
 
         for (LivingEntity target : nearby) {
             double dist = this.distanceTo(target);
             if (dist > auraRadius) continue;
             double factor = 1.0 - (dist / auraRadius);
-            double mult = net.alshanex.magic_realms.spells.MRBossSpellHelper.getFreezeBuildMultiplier(target);
+            double mult = MRBossSpellHelper.getFreezeBuildMultiplier(target);
             int freezeAdd = Math.max(1, (int) Math.round((15 + 45 * factor) * mult));
             target.setTicksFrozen(Math.min(target.getTicksRequiredToFreeze() + 120, target.getTicksFrozen() + freezeAdd));
-            if (net.alshanex.magic_realms.spells.MRBossSpellHelper.isWarmFromFire(target)) {
+            if (MRBossSpellHelper.isWarmFromFire(target)) {
                 target.setTicksFrozen(Math.max(0, target.getTicksFrozen() - 25));
             }
             target.addEffect(new MobEffectInstance(MobEffectRegistry.CHILLED, (int) Math.max(15, Math.round(35 * mult)), dist < 3.5 ? 1 : 0));
@@ -562,9 +579,9 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
 
     public static void clearFreezeBlockedEffects(LivingEntity target) {
         if (target == null || target.level().isClientSide) return;
-        java.util.List<net.minecraft.core.Holder<net.minecraft.world.effect.MobEffect>> toRemove = new java.util.ArrayList<>();
+        List<Holder<MobEffect>> toRemove = new ArrayList<>();
         for (MobEffectInstance inst : target.getActiveEffects()) {
-            if (inst.getEffect().is(net.alshanex.magic_realms.util.ModTags.MARCUS_FREEZE_CLEARS)) {
+            if (inst.getEffect().is(ModTags.MARCUS_FREEZE_CLEARS)) {
                 toRemove.add(inst.getEffect());
             }
         }
@@ -623,11 +640,11 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
         if (speed != null && !speed.hasModifier(BLIZZARD_SPEED_MOD)) {
             speed.addTransientModifier(new AttributeModifier(BLIZZARD_SPEED_MOD, 0.11, AttributeModifier.Operation.ADD_VALUE));
         }
-        net.alshanex.magic_realms.events.ServerEvents.playDrumBeatSound(level(), getX(), getY(), getZ(), SoundSource.HOSTILE);
+        ServerEvents.playDrumBeatSound(level(), getX(), getY(), getZ(), SoundSource.HOSTILE);
         level().playSound(null, getX(), getY(), getZ(), SoundRegistry.ICE_CAST.get(), SoundSource.HOSTILE, 2.2f, 0.65f);
         if (level() instanceof ServerLevel sl) {
-            io.redspace.ironsspellbooks.api.util.CameraShakeManager.addCameraShake(
-                    new io.redspace.ironsspellbooks.api.util.CameraShakeData(level(), 25, this.position(), 40.0f));
+            CameraShakeManager.addCameraShake(
+                    new CameraShakeData(level(), 25, this.position(), 40.0f));
             MagicManager.spawnParticles(sl, ParticleHelper.SNOWFLAKE, getX(), getY() + 1.5, getZ(), 90, 6.0, 2.5, 6.0, 0.25, false);
         }
     }
@@ -692,7 +709,7 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
     @Override
     public void castComplete() {
         if (!level().isClientSide && !castDrumBanged) {
-            net.alshanex.magic_realms.events.ServerEvents.playDrumBeatSound(level(), getX(), getY(), getZ(), SoundSource.HOSTILE);
+            ServerEvents.playDrumBeatSound(level(), getX(), getY(), getZ(), SoundSource.HOSTILE);
         }
         castDrumBanged = false;
         super.castComplete();
@@ -857,8 +874,8 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
 
     private void triggerBloodShockwave() {
         if (!(level() instanceof ServerLevel sl)) return;
-        io.redspace.ironsspellbooks.api.util.CameraShakeManager.addCameraShake(
-                new io.redspace.ironsspellbooks.api.util.CameraShakeData(level(), 30, this.position(), 40.0f));
+        CameraShakeManager.addCameraShake(
+                new CameraShakeData(level(), 30, this.position(), 40.0f));
         MagicManager.spawnParticles(sl, new BlastwaveParticleOptions(SchoolRegistry.BLOOD.get().getTargetingColor(), 8.0f),
                 getX(), getY() + 0.25, getZ(), 1, 0, 0, 0, 0, true);
         MagicManager.spawnParticles(sl, ParticleHelper.BLOOD, getX(), getY() + 1.0, getZ(), 80, 2.5, 0.8, 2.5, 0.3, false);
@@ -876,7 +893,7 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
     }
 
     private Vec3 findClearSpawnPos(double preferredRadius, int slotIndex, int slotCount) {
-        java.util.List<Vec3> occupied = new java.util.ArrayList<>();
+        List<Vec3> occupied = new ArrayList<>();
         occupied.add(this.position());
         for (ChimeraEntity c : getOwnedTupilaqs()) {
             occupied.add(c.position());
@@ -924,8 +941,8 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
 
     private void spawnTupilaqs(int count) {
         if (!(level() instanceof ServerLevel sl)) return;
-        io.redspace.ironsspellbooks.api.util.CameraShakeManager.addCameraShake(
-                new io.redspace.ironsspellbooks.api.util.CameraShakeData(level(), 28, this.position(), 40.0f));
+        CameraShakeManager.addCameraShake(
+                new CameraShakeData(level(), 28, this.position(), 40.0f));
         for (int i = 0; i < count; i++) {
             Vec3 pos = findClearSpawnPos(4.5, i, count);
 
@@ -973,12 +990,12 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
         if (cast != null) cast.removeModifier(PHASE_3_CAST_MOD);
     }
 
-    public float getRecentThreatFrom(java.util.UUID uuid) {
+    public float getRecentThreatFrom(UUID uuid) {
         return uuid == null ? 0.0f : this.recentThreatByUuid.getOrDefault(uuid, 0.0f);
     }
 
     private void commandPhase2Tupilaqs() {
-        java.util.List<ChimeraEntity> activePack = new java.util.ArrayList<>();
+        List<ChimeraEntity> activePack = new ArrayList<>();
         for (ChimeraEntity c : getOwnedTupilaqs()) {
             if (c.isAlive() && !c.isDowned() && !c.isScattering() && !c.hasBetrayedMaster()) {
                 activePack.add(c);
@@ -986,13 +1003,13 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
         }
         if (activePack.isEmpty()) return;
 
-        java.util.List<LivingEntity> screenTargets = new java.util.ArrayList<>();
-        java.util.List<Player> players = new java.util.ArrayList<>();
+        List<LivingEntity> screenTargets = new ArrayList<>();
+        List<Player> players = new ArrayList<>();
 
         for (LivingEntity e : level().getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(24.0))) {
             if (!e.isAlive() || e == this || e instanceof MarcusIceCloneEntity) continue;
             if (e instanceof ChimeraEntity c && this.getUUID().equals(c.getMasterUUID().orElse(null)) && !c.hasBetrayedMaster()) continue;
-            if (e instanceof net.alshanex.magic_realms.entity.humans.AbstractMercenaryEntity merc && merc.isStunned()) continue;
+            if (e instanceof AbstractMercenaryEntity merc && merc.isStunned()) continue;
             if (e instanceof Player p) {
                 if (!p.isCreative() && !p.isSpectator()) {
                     players.add(p);
@@ -1002,8 +1019,8 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
             }
         }
 
-        screenTargets.sort(java.util.Comparator.comparingDouble(this::distanceToSqr));
-        players.sort(java.util.Comparator.comparingDouble(this::distanceToSqr));
+        screenTargets.sort(Comparator.comparingDouble(this::distanceToSqr));
+        players.sort(Comparator.comparingDouble(this::distanceToSqr));
 
         LivingEntity primaryThreat = getTarget() != null && getTarget().isAlive()
                 ? getTarget()
@@ -1017,7 +1034,7 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
         for (int i = 0; i < activePack.size(); i++) {
             ChimeraEntity tupilaq = activePack.get(i);
             LivingEntity cur = tupilaq.getTarget();
-            if (cur instanceof net.alshanex.magic_realms.entity.humans.AbstractMercenaryEntity merc && merc.isStunned()) {
+            if (cur instanceof AbstractMercenaryEntity merc && merc.isStunned()) {
                 tupilaq.setTarget(null);
             }
             if (i < interceptors) {
@@ -1229,9 +1246,9 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
 
     private void triggerIntroPushbackSlam() {
         if (!(level() instanceof ServerLevel sl)) return;
-        net.alshanex.magic_realms.events.ServerEvents.playDrumBeatSound(level(), getX(), getY(), getZ(), SoundSource.HOSTILE);
-        io.redspace.ironsspellbooks.api.util.CameraShakeManager.addCameraShake(
-                new io.redspace.ironsspellbooks.api.util.CameraShakeData(level(), 30, this.position(), 40.0f));
+        ServerEvents.playDrumBeatSound(level(), getX(), getY(), getZ(), SoundSource.HOSTILE);
+        CameraShakeManager.addCameraShake(
+                new CameraShakeData(level(), 30, this.position(), 40.0f));
         MagicManager.spawnParticles(sl, new BlastwaveParticleOptions(SchoolRegistry.ICE.get().getTargetingColor(), 6.0f),
                 getX(), getY() + 0.25, getZ(), 1, 0, 0, 0, 0, true);
         MagicManager.spawnParticles(sl, ParticleHelper.SNOWFLAKE, getX(), getY() + 1.0, getZ(), 60, 2.0, 0.6, 2.0, 0.25, false);
@@ -1279,7 +1296,7 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
         if (!(level() instanceof ServerLevel sl)) return;
         boolean changed = false;
         while (countAliveTupilaqs() < 5) {
-            java.util.List<ResourceLocation> distinct = this.scatteredPartPool.stream().distinct().toList();
+            List<ResourceLocation> distinct = this.scatteredPartPool.stream().distinct().toList();
             if (distinct.size() < 2) break;
 
             ResourceLocation first = distinct.get(0);

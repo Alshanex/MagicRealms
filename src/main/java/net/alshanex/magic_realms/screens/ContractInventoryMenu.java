@@ -27,6 +27,8 @@ import net.minecraft.world.level.Level;
 
 import java.util.Timer;
 import java.util.UUID;
+import java.util.TimerTask;
+import net.minecraft.world.inventory.ClickType;
 
 public class ContractInventoryMenu extends AbstractContainerMenu {
     private final Container equipmentContainer;
@@ -307,7 +309,7 @@ public class ContractInventoryMenu extends AbstractContainerMenu {
     }
 
     @Override
-    public void clicked(int slotId, int button, net.minecraft.world.inventory.ClickType clickType, Player player) {
+    public void clicked(int slotId, int button, ClickType clickType, Player player) {
         super.clicked(slotId, button, clickType, player);
 
         if (slotId >= 0 && slotId < EQUIPMENT_SLOTS) {
@@ -315,8 +317,8 @@ public class ContractInventoryMenu extends AbstractContainerMenu {
                 saveTimer.cancel();
             }
 
-            saveTimer = new java.util.Timer();
-            saveTimer.schedule(new java.util.TimerTask() {
+            saveTimer = new Timer();
+            saveTimer.schedule(new TimerTask() {
                 @Override
                 public void run() {
                     saveEquipmentToEntity();

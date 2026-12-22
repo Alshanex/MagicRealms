@@ -35,6 +35,11 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemp
 import net.minecraft.world.phys.AABB;
 
 import java.util.Optional;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Queue;
+import net.alshanex.magic_realms.entity.chimera.ChimeraEntity;
 
 /**
  * Generates and resets Marcus Thorpan's Sanctuary at (0, 64, 0) in {@link MRDimensions#MARCUS_SANCTUARY}:
@@ -59,7 +64,7 @@ public final class MarcusSanctuaryGenerator {
     private static final double SANCTUARY_BORDER_SIZE = 200.0;
     private static final AABB SANCTUARY_BOUNDS = new AABB(-100, -64, -100, 100, 320, 100);
 
-    private static final java.util.Queue<Runnable> PENDING_STAGES = new java.util.ArrayDeque<>();
+    private static final Queue<Runnable> PENDING_STAGES = new ArrayDeque<>();
 
     public static void ensureInitialized(ServerLevel level) {
         flushPendingGeneration();
@@ -71,7 +76,7 @@ public final class MarcusSanctuaryGenerator {
     }
 
     public static boolean needsReset(ServerLevel level) {
-        if (!level.getEntitiesOfClass(net.alshanex.magic_realms.entity.chimera.ChimeraEntity.class, SANCTUARY_BOUNDS).isEmpty()) {
+        if (!level.getEntitiesOfClass(ChimeraEntity.class, SANCTUARY_BOUNDS).isEmpty()) {
             return true;
         }
         var marcuses = level.getEntitiesOfClass(MarcusEntity.class, SANCTUARY_BOUNDS);
@@ -217,7 +222,7 @@ public final class MarcusSanctuaryGenerator {
     }
 
     private static void clearNonPlayerEntities(ServerLevel level) {
-        java.util.List<Entity> toDiscard = new java.util.ArrayList<>();
+        List<Entity> toDiscard = new ArrayList<>();
         for (Entity entity : level.getAllEntities()) {
             if (!(entity instanceof Player)) {
                 toDiscard.add(entity);

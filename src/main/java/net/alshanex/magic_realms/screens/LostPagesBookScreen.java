@@ -31,6 +31,9 @@ import net.minecraft.world.level.Level;
 
 import javax.annotation.Nullable;
 import java.util.*;
+import com.mojang.blaze3d.platform.NativeImage;
+import net.alshanex.magic_realms.util.humans.mercenaries.ClientContractedMercenaries;
+import net.minecraft.Util;
 
 /**
  * The Lost Pages Book GUI screen.
@@ -425,7 +428,7 @@ public class LostPagesBookScreen extends Screen {
         int previewBottom = (this.height / 2) + (previewSize / 2);
 
         if (entityInstance != null) {
-            entityInstance.tickCount = (int) (net.minecraft.Util.getMillis() / 50L);
+            entityInstance.tickCount = (int) (Util.getMillis() / 50L);
             entityInstance.walkAnimation.setSpeed(0.0f);
             int entityScale = getEntityRenderScale(entityInstance) * 2;
             graphics.enableScissor(previewLeft, previewTop, previewRight, previewBottom);
@@ -683,7 +686,7 @@ public class LostPagesBookScreen extends Screen {
                 var resOpt = Minecraft.getInstance().getResourceManager().getResource(loc);
                 if (resOpt.isPresent()) {
                     try (var stream = resOpt.get().open();
-                         var img = com.mojang.blaze3d.platform.NativeImage.read(stream)) {
+                         var img = NativeImage.read(stream)) {
                         return new int[]{img.getWidth(), img.getHeight()};
                     }
                 }
@@ -739,7 +742,7 @@ public class LostPagesBookScreen extends Screen {
                     PacketDistributor.sendToServer(new ExitMarcusSanctuaryPacket());
                     this.onClose();
                 } else {
-                    var mercs = net.alshanex.magic_realms.util.humans.mercenaries.ClientContractedMercenaries.get();
+                    var mercs = ClientContractedMercenaries.get();
                     if (mercs.isEmpty()) {
                         PacketDistributor.sendToServer(new EnterMarcusSanctuaryPacket());
                         this.onClose();

@@ -40,6 +40,7 @@ import net.pixeldreamstudios.rpgdialogue.dialogue.DialogueAction;
 import net.pixeldreamstudios.rpgdialogue.dialogue.DialogueCondition;
 import net.pixeldreamstudios.rpgdialogue.dialogue.DialogueValue;
 import org.slf4j.Logger;
+import net.alshanex.magic_realms.util.rpgdialogues.actions.MercenaryOpenGiftAction;
 
 // The value here should match an entry in the META-INF/neoforge.mods.toml file
 @Mod(MagicRealms.MODID)
@@ -125,7 +126,7 @@ public class MagicRealms
             DialogueAction.register(ResourceLocation.fromNamespaceAndPath(MODID, "mercenary_interact"),
                     MercenaryInteractAction.CODEC);
             DialogueAction.register(ResourceLocation.fromNamespaceAndPath(MODID, "mercenary_open_gift"),
-                    net.alshanex.magic_realms.util.rpgdialogues.actions.MercenaryOpenGiftAction.CODEC);
+                    MercenaryOpenGiftAction.CODEC);
 
             DialogueCondition.register(ResourceLocation.fromNamespaceAndPath(MODID, "tavernkeeper_tip"),
                     TavernkeeperTipCondition.CODEC);

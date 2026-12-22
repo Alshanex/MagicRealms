@@ -13,6 +13,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 import java.util.List;
+import java.util.ArrayList;
 
 public class SyncSkinCatalogPacket implements CustomPacketPayload {
     public static final Type<SyncSkinCatalogPacket> TYPE =
@@ -36,11 +37,11 @@ public class SyncSkinCatalogPacket implements CustomPacketPayload {
 
     public SyncSkinCatalogPacket(FriendlyByteBuf buf) {
         int partCount = buf.readVarInt();
-        this.parts = new java.util.ArrayList<>(partCount);
+        this.parts = new ArrayList<>(partCount);
         for (int i = 0; i < partCount; i++) parts.add(SkinPart.readFromBuf(buf));
 
         int presetCount = buf.readVarInt();
-        this.presets = new java.util.ArrayList<>(presetCount);
+        this.presets = new ArrayList<>(presetCount);
         for (int i = 0; i < presetCount; i++) presets.add(SkinPreset.readFromBuf(buf));
     }
 

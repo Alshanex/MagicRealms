@@ -47,6 +47,8 @@ import software.bernie.geckolib.util.GeckoLibUtil;
 import javax.annotation.Nullable;
 import java.util.List;
 import java.util.UUID;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.Entity;
 
 /**
  * Decoy ice clone summoned by Marcus during the Phase 1 Blizzard.
@@ -108,7 +110,7 @@ public class MarcusIceCloneEntity extends AbstractSpellCastingMob implements Ene
     }
 
     @Override
-    public boolean isAlliedTo(net.minecraft.world.entity.Entity other) {
+    public boolean isAlliedTo(Entity other) {
         if (other instanceof MarcusEntity || other instanceof MarcusIceCloneEntity) {
             return true;
         }
@@ -119,8 +121,8 @@ public class MarcusIceCloneEntity extends AbstractSpellCastingMob implements Ene
     }
 
     @Override
-    protected net.minecraft.network.chat.Component getTypeName() {
-        return net.minecraft.network.chat.Component.translatable("entity.magic_realms.marcus");
+    protected Component getTypeName() {
+        return Component.translatable("entity.magic_realms.marcus");
     }
 
     @Override

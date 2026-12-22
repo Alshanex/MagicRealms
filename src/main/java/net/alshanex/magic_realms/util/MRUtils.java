@@ -65,6 +65,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import io.redspace.ironsspellbooks.api.util.Utils;
+import net.alshanex.magic_realms.item.MarcusSpellbookItem;
+import net.alshanex.magic_realms.network.OpenMercenaryGiftPacket;
+import net.alshanex.magic_realms.screens.MercenaryGiftScreen;
+import net.minecraft.server.TickTask;
+import net.minecraft.util.RandomSource;
+import org.apache.commons.lang3.mutable.MutableFloat;
 
 public class MRUtils {
     public static boolean isWeapon(ItemStack stack) {
@@ -250,12 +257,12 @@ public class MRUtils {
                     var effect = conditionalEffect.effect();
 
                     // Simulate the damage calculation with a dummy entity
-                    org.apache.commons.lang3.mutable.MutableFloat damageValue = new org.apache.commons.lang3.mutable.MutableFloat(0.0f);
+                    MutableFloat damageValue = new MutableFloat(0.0f);
 
                     // Try to get the damage value from the effect
                     try {
                         // Create a minimal random source for the calculation
-                        net.minecraft.util.RandomSource random = net.minecraft.util.RandomSource.create(0);
+                        RandomSource random = RandomSource.create(0);
                         float calculatedDamage = effect.process(level, random, 0.0f);
                         totalDamageBonus += calculatedDamage;
                     } catch (Exception e) {
@@ -577,7 +584,7 @@ public class MRUtils {
 
                     // Open new menu immediately in next tick (minimal delay)
                     if (player.level() instanceof ServerLevel serverLevel) {
-                        serverLevel.getServer().tell(new net.minecraft.server.TickTask(
+                        serverLevel.getServer().tell(new TickTask(
                                 serverLevel.getServer().getTickCount() + 1, () -> {
                             ContractUtils.openInventoryScreen(player, entityRef);
                         }
@@ -612,12 +619,12 @@ public class MRUtils {
 
                 // Open new menu immediately in next tick
                 if (player.level() instanceof ServerLevel serverLevel) {
-                    serverLevel.getServer().tell(new net.minecraft.server.TickTask(
+                    serverLevel.getServer().tell(new TickTask(
                             serverLevel.getServer().getTickCount() + 1, () -> {
                         ContractUtils.openAttributesScreen(player, entityRef);
 
                         // Set the tab in the next tick to ensure menu is ready
-                        serverLevel.getServer().tell(new net.minecraft.server.TickTask(
+                        serverLevel.getServer().tell(new TickTask(
                                 serverLevel.getServer().getTickCount() + 2, () -> {
                             if (player.containerMenu instanceof ContractHumanInfoMenu attributesMenu) {
                                 attributesMenu.switchToTabServerSide(targetTab);
@@ -644,8 +651,8 @@ public class MRUtils {
     }
 
     @OnlyIn(Dist.CLIENT)
-    public static void openMercenaryGiftScreen(net.alshanex.magic_realms.network.OpenMercenaryGiftPacket packet) {
-        Minecraft.getInstance().setScreen(new net.alshanex.magic_realms.screens.MercenaryGiftScreen(packet));
+    public static void openMercenaryGiftScreen(OpenMercenaryGiftPacket packet) {
+        Minecraft.getInstance().setScreen(new MercenaryGiftScreen(packet));
     }
 
     public static void handleTextureCustomizationSave(Player player, String name, UUID entityUUID, String skin, String clothes, String eyes, String hair){
@@ -797,11 +804,11 @@ public class MRUtils {
         ItemStack stack = switch (slotType) {
             case 0 -> serverPlayer.getItemInHand(InteractionHand.MAIN_HAND);
             case 1 -> serverPlayer.getItemInHand(InteractionHand.OFF_HAND);
-            case 2 -> io.redspace.ironsspellbooks.api.util.Utils.getPlayerSpellbookStack(serverPlayer);
+            case 2 -> Utils.getPlayerSpellbookStack(serverPlayer);
             default -> ItemStack.EMPTY;
         };
 
-        if (stack == null || !(stack.getItem() instanceof net.alshanex.magic_realms.item.MarcusSpellbookItem)) return;
+        if (stack == null || !(stack.getItem() instanceof MarcusSpellbookItem)) return;
 
         try {
             ChimeraAssembly assembly = ChimeraAssembly.fromNbt(assemblyData);

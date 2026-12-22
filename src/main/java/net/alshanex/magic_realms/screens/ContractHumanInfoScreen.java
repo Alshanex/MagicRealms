@@ -464,7 +464,7 @@ public class ContractHumanInfoScreen extends AbstractContainerScreen<ContractHum
         try {
             if (originalUUID != null) {
                 // Use reflection to set the exact UUID
-                java.lang.reflect.Field uuidField = Entity.class.getDeclaredField("uuid");
+                Field uuidField = Entity.class.getDeclaredField("uuid");
                 uuidField.setAccessible(true);
                 uuidField.set(entity, originalUUID);
                 //MagicRealms.LOGGER.debug("Set exact UUID for virtual entity: {}", originalUUID);

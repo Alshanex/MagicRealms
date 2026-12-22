@@ -34,6 +34,8 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
+import java.util.ArrayList;
+import net.neoforged.neoforge.event.EventHooks;
 
 public class SummonedMagicSlimeEntity extends MagicSlimeEntity implements IMagicSummon {
     public SummonedMagicSlimeEntity(EntityType<? extends MagicSlimeEntity> pEntityType, Level pLevel) {
@@ -81,7 +83,7 @@ public class SummonedMagicSlimeEntity extends MagicSlimeEntity implements IMagic
             int j = i / 2;
             int k = 2 + this.random.nextInt(3);
 
-            var children = new java.util.ArrayList<Mob>();
+            var children = new ArrayList<Mob>();
 
             for (int l = 0; l < k; l++) {
                 float f2 = ((float)(l % 2) - 0.5F) * f1;
@@ -108,7 +110,7 @@ public class SummonedMagicSlimeEntity extends MagicSlimeEntity implements IMagic
                 }
             }
 
-            if (!net.neoforged.neoforge.event.EventHooks.onMobSplit(this, children).isCanceled()) {
+            if (!EventHooks.onMobSplit(this, children).isCanceled()) {
                 children.forEach(this.level()::addFreshEntity);
             }
 

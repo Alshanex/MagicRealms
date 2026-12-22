@@ -44,6 +44,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import io.redspace.ironsspellbooks.api.registry.SpellRegistry;
+import net.alshanex.magic_realms.entity.marcus.MarcusEntity;
+import net.alshanex.magic_realms.world.dimension.MarcusSanctuaryGenerator;
+import net.minecraft.server.level.ServerLevel;
 
 @EventBusSubscriber(modid = MagicRealms.MODID)
 public class ServerEvents {
@@ -70,7 +74,7 @@ public class ServerEvents {
         }
 
         BloodSiphonManager.tick();
-        net.alshanex.magic_realms.world.dimension.MarcusSanctuaryGenerator.tickPendingGeneration();
+        MarcusSanctuaryGenerator.tickPendingGeneration();
     }
 
     @SubscribeEvent
@@ -176,9 +180,9 @@ public class ServerEvents {
                 if(!nearbyChimeras.isEmpty()){
                     for(ChimeraEntity chimera : nearbyChimeras){
                         if (chimera.isDowned()) {
-                            if (chimera.getMasterUUID().isPresent() && player.level() instanceof net.minecraft.server.level.ServerLevel sl) {
+                            if (chimera.getMasterUUID().isPresent() && player.level() instanceof ServerLevel sl) {
                                 var master = sl.getEntity(chimera.getMasterUUID().get());
-                                if (master instanceof net.alshanex.magic_realms.entity.marcus.MarcusEntity marcus && marcus.isPhase3OrTransitioningTo3()) {
+                                if (master instanceof MarcusEntity marcus && marcus.isPhase3OrTransitioningTo3()) {
                                     if (marcus.getPhase() != 3 || !marcus.isStunned()) {
                                         continue;
                                     }
@@ -210,7 +214,7 @@ public class ServerEvents {
     @SubscribeEvent
     public static void onDrumSpellOnCast(SpellOnCastEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player) || !isHoldingMarcusDrum(player)) return;
-        var spell = io.redspace.ironsspellbooks.api.registry.SpellRegistry.getSpell(event.getSpellId());
+        var spell = SpellRegistry.getSpell(event.getSpellId());
         if (spell != null && spell.getCastType() == CastType.INSTANT) {
             playDrumBeatSound(player.level(), player.getX(), player.getY(), player.getZ(), SoundSource.PLAYERS);
         }

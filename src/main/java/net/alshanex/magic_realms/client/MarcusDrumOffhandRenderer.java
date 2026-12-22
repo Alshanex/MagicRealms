@@ -24,6 +24,7 @@ import software.bernie.geckolib.cache.object.GeoBone;
 import software.bernie.geckolib.cache.object.GeoCube;
 import software.bernie.geckolib.cache.object.GeoQuad;
 import software.bernie.geckolib.cache.object.GeoVertex;
+import org.joml.Vector3f;
 
 @EventBusSubscriber(modid = MagicRealms.MODID, value = Dist.CLIENT)
 public final class MarcusDrumOffhandRenderer {
@@ -80,10 +81,10 @@ public final class MarcusDrumOffhandRenderer {
         for (GeoCube cube : bone.getCubes()) {
             for (GeoQuad quad : cube.quads()) {
                 if (quad == null) continue;
-                org.joml.Vector3f normal = new org.joml.Vector3f((float) quad.normal().x(), (float) quad.normal().y(), (float) quad.normal().z());
+                Vector3f normal = new Vector3f((float) quad.normal().x(), (float) quad.normal().y(), (float) quad.normal().z());
                 pose.normal().transform(normal);
                 for (GeoVertex v : quad.vertices()) {
-                    org.joml.Vector3f pos = new org.joml.Vector3f(v.position().x(), v.position().y(), v.position().z());
+                    Vector3f pos = new Vector3f(v.position().x(), v.position().y(), v.position().z());
                     pose.pose().transformPosition(pos);
                     vc.addVertex(pos.x, pos.y, pos.z)
                             .setColor(255, 255, 255, 255)

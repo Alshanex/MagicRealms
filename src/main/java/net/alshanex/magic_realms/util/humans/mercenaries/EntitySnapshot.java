@@ -458,7 +458,7 @@ public class EntitySnapshot {
             boolean hasShield = tag.getBoolean("has_shield");
             boolean isArcher = tag.getBoolean("is_archer");
 
-            List<String> earnedTitles = new java.util.ArrayList<>();
+            List<String> earnedTitles = new ArrayList<>();
             if (tag.contains("earned_titles")) {
                 ListTag titlesTag = tag.getList("earned_titles", 8);
                 for (int i = 0; i < titlesTag.size(); i++) {
@@ -469,13 +469,13 @@ public class EntitySnapshot {
             String displayedTitle = tag.contains("displayed_title") ? tag.getString("displayed_title") : null;
             if (displayedTitle != null && displayedTitle.isEmpty()) displayedTitle = null;
 
-            List<String> schools = new java.util.ArrayList<>();
+            List<String> schools = new ArrayList<>();
             ListTag schoolsTag = tag.getList("magic_schools", 8);
             for (int i = 0; i < schoolsTag.size(); i++) {
                 schools.add(schoolsTag.getString(i));
             }
 
-            List<String> spells = new java.util.ArrayList<>();
+            List<String> spells = new ArrayList<>();
             if (tag.contains("entity_spells")) {
                 ListTag spellsTag = tag.getList("entity_spells", 8);
                 for (int i = 0; i < spellsTag.size(); i++) {
@@ -496,7 +496,7 @@ public class EntitySnapshot {
             if (archetypeId != null && archetypeId.isEmpty()) archetypeId = null;
             String hobbyId = tag.contains("hobby_id") ? tag.getString("hobby_id") : null;
             if (hobbyId != null && hobbyId.isEmpty()) hobbyId = null;
-            List<String> quirkIds = new java.util.ArrayList<>();
+            List<String> quirkIds = new ArrayList<>();
             if (tag.contains("quirk_ids")) {
                 ListTag quirksTag = tag.getList("quirk_ids", 8);
                 for (int i = 0; i < quirksTag.size(); i++) {

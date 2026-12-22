@@ -52,6 +52,19 @@ import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
 import software.bernie.geckolib.animation.*;
 import software.bernie.geckolib.animation.AnimationState;
 import software.bernie.geckolib.util.GeckoLibUtil;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Optional;
+import java.util.Random;
+import java.util.UUID;
+import net.alshanex.magic_realms.entity.humans.AbstractMercenaryEntity;
+import net.alshanex.magic_realms.entity.marcus.MarcusIceCloneEntity;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * The Chimera entity - a Frankenstein's monster assembled from parts of other mobs.
@@ -127,7 +140,7 @@ public class ChimeraEntity extends PathfinderMob implements GeoEntity, IMagicSum
 
     // Marcus Bossfight (Tupilaq) state
     @Nullable
-    private java.util.UUID masterUUID;
+    private UUID masterUUID;
     private boolean betrayedMaster = false;
     private int bloodTransfusionInvulnTicks = 0;
     private int directMeleeCooldown = 0;
@@ -362,7 +375,7 @@ public class ChimeraEntity extends PathfinderMob implements GeoEntity, IMagicSum
     }
 
     @Override
-    public net.minecraft.world.phys.AABB getBoundingBoxForCulling() {
+    public AABB getBoundingBoxForCulling() {
         if (isDowned() || isScattering() || isReassembling() || isSpawning()) {
             // Inflate by ~2 blocks in every direction to cover scattered parts
             return super.getBoundingBoxForCulling().inflate(3.0);
@@ -403,7 +416,7 @@ public class ChimeraEntity extends PathfinderMob implements GeoEntity, IMagicSum
         this.targetSelector.addGoal(1, new GenericOwnerHurtByTargetGoal(this, this::getSummoner));
         this.targetSelector.addGoal(2, new GenericOwnerHurtTargetGoal(this, this::getSummoner));
         this.targetSelector.addGoal(3, new GenericCopyOwnerTargetGoal(this, this::getSummoner));
-        this.targetSelector.addGoal(4, new net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal(this) {
+        this.targetSelector.addGoal(4, new HurtByTargetGoal(this) {
             @Override
             public boolean canUse() {
                 LivingEntity attacker = this.mob.getLastHurtByMob();
@@ -422,9 +435,9 @@ public class ChimeraEntity extends PathfinderMob implements GeoEntity, IMagicSum
         });
         this.targetSelector.addGoal(3, new NearestAttackableTargetGoal<>(this, Mob.class, 10, false, false,
                 mob -> !(mob instanceof MarcusEntity)
-                        && !(mob instanceof net.alshanex.magic_realms.entity.marcus.MarcusIceCloneEntity)
+                        && !(mob instanceof MarcusIceCloneEntity)
                         && !(mob instanceof ChimeraEntity)
-                        && !(mob instanceof net.alshanex.magic_realms.entity.humans.AbstractMercenaryEntity merc && merc.isStunned())) {
+                        && !(mob instanceof AbstractMercenaryEntity merc && merc.isStunned())) {
             @Override
             public boolean canUse() {
                 return masterUUID != null && !betrayedMaster && super.canUse();
@@ -514,7 +527,7 @@ public class ChimeraEntity extends PathfinderMob implements GeoEntity, IMagicSum
                                                 && !(e instanceof ChimeraEntity)
                                                 && (e instanceof Mob || (e instanceof Player p && !p.isCreative() && !p.isSpectator())))
                                 .stream()
-                                .min(java.util.Comparator.comparingDouble(this::distanceToSqr))
+                                .min(Comparator.comparingDouble(this::distanceToSqr))
                                 .orElse(null);
                         if (best != null) {
                             this.setTarget(best);
@@ -837,12 +850,12 @@ public class ChimeraEntity extends PathfinderMob implements GeoEntity, IMagicSum
     }
 
     @Override
-    public void travel(net.minecraft.world.phys.Vec3 travelVector) {
+    public void travel(Vec3 travelVector) {
         super.travel(travelVector);
         if (masterUUID != null && this.onGround()) {
-            net.minecraft.core.BlockPos below = this.getBlockPosBelowThatAffectsMyMovement();
+            BlockPos below = this.getBlockPosBelowThatAffectsMyMovement();
             if (this.level().getBlockState(below).getFriction(this.level(), below, this) > 0.65f) {
-                net.minecraft.world.phys.Vec3 dm = this.getDeltaMovement();
+                Vec3 dm = this.getDeltaMovement();
                 this.setDeltaMovement(dm.x * 0.62, dm.y, dm.z * 0.62);
             }
         }
@@ -854,11 +867,11 @@ public class ChimeraEntity extends PathfinderMob implements GeoEntity, IMagicSum
         return getAnimState() == STATE_NORMAL;
     }
 
-    public java.util.Optional<java.util.UUID> getMasterUUID() {
-        return java.util.Optional.ofNullable(masterUUID);
+    public Optional<UUID> getMasterUUID() {
+        return Optional.ofNullable(masterUUID);
     }
 
-    public void setMasterUUID(@Nullable java.util.UUID masterUUID) {
+    public void setMasterUUID(@Nullable UUID masterUUID) {
         this.masterUUID = masterUUID;
     }
 
@@ -895,7 +908,7 @@ public class ChimeraEntity extends PathfinderMob implements GeoEntity, IMagicSum
     public static ChimeraAssembly createRandomTupilaqAssembly(RandomSource random, HolderLookup.Provider registries) {
         ChimeraAssembly assembly = new ChimeraAssembly();
         ChimeraPartRegistry partReg = ChimeraPartRegistry.getInstance();
-        java.util.List<ResourceLocation> candidates = new java.util.ArrayList<>();
+        List<ResourceLocation> candidates = new ArrayList<>();
         BuiltInRegistries.ENTITY_TYPE.getTag(ModTags.TUPILAQ_PARTS).ifPresent(tag -> {
             for (Holder<EntityType<?>> holder : tag) {
                 ResourceLocation id = BuiltInRegistries.ENTITY_TYPE.getKey(holder.value());
@@ -913,7 +926,7 @@ public class ChimeraEntity extends PathfinderMob implements GeoEntity, IMagicSum
             return assembly;
         }
         for (ChimeraSlot slot : ChimeraSlot.values()) {
-            java.util.List<ResourceLocation> valid = new java.util.ArrayList<>();
+            List<ResourceLocation> valid = new ArrayList<>();
             for (ResourceLocation id : candidates) {
                 if (partReg.getDefinition(id).map(def -> def.hasSlot(slot)).orElse(false)) {
                     valid.add(id);
@@ -927,11 +940,11 @@ public class ChimeraEntity extends PathfinderMob implements GeoEntity, IMagicSum
         return assembly;
     }
 
-    public static ChimeraAssembly createMixedAssemblyFromPool(java.util.List<ResourceLocation> distinctEntities, RandomSource random) {
+    public static ChimeraAssembly createMixedAssemblyFromPool(List<ResourceLocation> distinctEntities, RandomSource random) {
         ChimeraAssembly assembly = new ChimeraAssembly();
         ChimeraPartRegistry partReg = ChimeraPartRegistry.getInstance();
-        java.util.List<ResourceLocation> shuffled = new java.util.ArrayList<>(distinctEntities);
-        java.util.Collections.shuffle(shuffled, new java.util.Random(random.nextLong()));
+        List<ResourceLocation> shuffled = new ArrayList<>(distinctEntities);
+        Collections.shuffle(shuffled, new Random(random.nextLong()));
         ChimeraSlot[] slots = ChimeraSlot.values();
         for (int i = 0; i < slots.length; i++) {
             ChimeraSlot slot = slots[i];

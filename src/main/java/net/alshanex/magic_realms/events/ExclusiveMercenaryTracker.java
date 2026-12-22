@@ -5,6 +5,7 @@ import net.alshanex.magic_realms.data.ExclusiveMercenarySavedData;
 import net.alshanex.magic_realms.entity.humans.AbstractMercenaryEntity;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
@@ -61,8 +62,11 @@ public class ExclusiveMercenaryTracker {
         data.register(entityType, entityUUID);
     }
 
-    @SubscribeEvent
+    @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onLivingDeath(LivingDeathEvent event) {
+        if (event.isCanceled()) {
+            return;
+        }
         if (event.getEntity().level().isClientSide() || !(event.getEntity().level() instanceof ServerLevel serverLevel)) {
             return;
         }

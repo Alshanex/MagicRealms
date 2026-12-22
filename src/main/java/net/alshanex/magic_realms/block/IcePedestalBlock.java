@@ -13,6 +13,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
@@ -112,6 +113,15 @@ public class IcePedestalBlock extends BaseEntityBlock {
                     stack.shrink(1);
                 }
                 pedestal.startBloodPactRitual();
+                level.playSound(null, pos, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 0.9f, 0.85f);
+                return ItemInteractionResult.SUCCESS;
+            }
+            if (stack.is(Items.ARROW)) {
+                int count = stack.getCount();
+                if (!player.getAbilities().instabuild) {
+                    stack.shrink(count);
+                }
+                pedestal.startBloodArrowRitual(count);
                 level.playSound(null, pos, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 0.9f, 0.85f);
                 return ItemInteractionResult.SUCCESS;
             }

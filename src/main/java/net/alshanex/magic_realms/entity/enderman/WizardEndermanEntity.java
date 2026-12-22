@@ -53,6 +53,8 @@ import org.jetbrains.annotations.NotNull;
 import javax.annotation.Nullable;
 import java.util.EnumSet;
 import java.util.List;
+import net.neoforged.neoforge.event.entity.EntityTeleportEvent;
+import net.neoforged.neoforge.event.EventHooks;
 
 public class WizardEndermanEntity extends AbstractSpellCastingMob {
     public WizardEndermanEntity(EntityType<? extends PathfinderMob> pEntityType, Level pLevel) {
@@ -172,7 +174,7 @@ public class WizardEndermanEntity extends AbstractSpellCastingMob {
         boolean flag = blockstate.blocksMotion();
         boolean flag1 = blockstate.getFluidState().is(FluidTags.WATER);
         if (flag && !flag1) {
-            net.neoforged.neoforge.event.entity.EntityTeleportEvent.EnderEntity event = net.neoforged.neoforge.event.EventHooks.onEnderTeleport(this, x, y, z);
+            EntityTeleportEvent.EnderEntity event = EventHooks.onEnderTeleport(this, x, y, z);
             if (event.isCanceled()) return false;
             Vec3 vec3 = this.position();
             boolean flag2 = this.randomTeleport(event.getTargetX(), event.getTargetY(), event.getTargetZ(), true);

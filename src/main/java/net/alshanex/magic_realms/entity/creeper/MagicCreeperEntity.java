@@ -41,6 +41,8 @@ import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.LivingEntity;
 
 public class MagicCreeperEntity extends Creeper implements IMagicEntity {
     private final MagicData playerMagicData = new MagicData(true);
@@ -220,14 +222,14 @@ public class MagicCreeperEntity extends Creeper implements IMagicEntity {
         }
     }
 
-    private void forceLookAtTarget(net.minecraft.world.entity.LivingEntity target) {
+    private void forceLookAtTarget(LivingEntity target) {
         if (target != null) {
             double dx = target.getX() - this.getX();
             double dz = target.getZ() - this.getZ();
             double dy = target.getEyeY() - this.getEyeY();
             double dist = Math.sqrt(dx * dx + dz * dz);
-            float yRot = (float) (net.minecraft.util.Mth.atan2(dz, dx) * (180F / (float) Math.PI)) - 90.0F;
-            float xRot = (float) (-(net.minecraft.util.Mth.atan2(dy, dist) * (180F / (float) Math.PI)));
+            float yRot = (float) (Mth.atan2(dz, dx) * (180F / (float) Math.PI)) - 90.0F;
+            float xRot = (float) (-(Mth.atan2(dy, dist) * (180F / (float) Math.PI)));
             this.setXRot(xRot % 360);
             this.setYRot(yRot % 360);
             this.yHeadRot = this.getYRot();

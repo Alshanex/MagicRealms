@@ -19,6 +19,7 @@ import org.jetbrains.annotations.NotNull;
 import java.util.List;
 
 import static net.alshanex.magic_realms.setup.KeyMappings.OPEN_ASSEMBLY;
+import java.util.ArrayList;
 
 /**
  * Marcus's Blood & Ice Hybrid Spellbook (Codex of Frozen Blood).
@@ -46,7 +47,7 @@ public class MarcusSpellbookItem extends UniqueSpellBook {
     @Override
     public List<Component> getPages(ItemStack stack) {
         if (Boolean.TRUE.equals(stack.get(MRDataComponentRegistry.ALTAR_STORY_BOOK.get()))) {
-            List<Component> result = new java.util.ArrayList<>();
+            List<Component> result = new ArrayList<>();
             Component title = Component.translatable("story.magic_realms.marcus_thorpan.chapter_6.title")
                     .withStyle(ChatFormatting.DARK_RED, ChatFormatting.BOLD, ChatFormatting.UNDERLINE);
 
@@ -74,7 +75,7 @@ public class MarcusSpellbookItem extends UniqueSpellBook {
     }
 
     private static List<String> splitIntoPageChunks(String text, int firstLimit, int nextLimit) {
-        List<String> chunks = new java.util.ArrayList<>();
+        List<String> chunks = new ArrayList<>();
         String remaining = text.trim();
         int limit = firstLimit;
         while (!remaining.isEmpty()) {

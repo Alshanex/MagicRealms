@@ -15,12 +15,12 @@ import io.redspace.ironsspellbooks.entity.mobs.abstract_spell_casting_mob.Abstra
 import io.redspace.ironsspellbooks.entity.mobs.abstract_spell_casting_mob.NeutralWizard;
 import io.redspace.ironsspellbooks.entity.mobs.goals.*;
 import io.redspace.ironsspellbooks.entity.mobs.wizards.fire_boss.NotIdioticNavigation;
-import io.redspace.ironsspellbooks.entity.spells.devour_jaw.DevourJaw;
 import io.redspace.ironsspellbooks.registries.SoundRegistry;
 import io.redspace.ironsspellbooks.util.OwnerHelper;
 import net.alshanex.magic_realms.Config;
 import net.alshanex.magic_realms.MagicRealms;
 import net.alshanex.magic_realms.data.*;
+import net.alshanex.magic_realms.entity.BloodArrowEntity;
 import net.alshanex.magic_realms.entity.humans.exclusive.lilac.LilacEntity;
 import net.alshanex.magic_realms.entity.tavernkeep.TavernKeeperEntity;
 import net.alshanex.magic_realms.events.TavernInteractionHandler;
@@ -921,7 +921,7 @@ public abstract class AbstractMercenaryEntity extends NeutralWizard implements I
             return true;
         }
 
-        if (isStunned() && !(source.getDirectEntity() instanceof DevourJaw)) return true;
+        if (isStunned() && !(source.getDirectEntity() instanceof BloodArrowEntity)) return true;
         if (source.getEntity() != null && source.getEntity().is(this.getSummoner())) return true;
         if (source.getEntity() instanceof AbstractMercenaryEntity human
                 && human.getSummoner() != null
@@ -961,9 +961,9 @@ public abstract class AbstractMercenaryEntity extends NeutralWizard implements I
     @Override
     public boolean hurt(DamageSource pSource, float pAmount) {
         if (isStunned()) {
-            if (pSource.getDirectEntity() instanceof DevourJaw) {
+            if (pSource.getDirectEntity() instanceof BloodArrowEntity) {
                 this.setImmortal(false);
-                return super.hurt(pSource, 0);
+                return super.hurt(pSource, pAmount);
             }
             return false;
         }

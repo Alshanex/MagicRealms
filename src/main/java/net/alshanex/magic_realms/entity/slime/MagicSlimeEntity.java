@@ -42,6 +42,8 @@ import org.jetbrains.annotations.NotNull;
 import javax.annotation.Nullable;
 import java.util.List;
 import java.util.Map;
+import java.util.ArrayList;
+import net.neoforged.neoforge.event.EventHooks;
 
 public class MagicSlimeEntity extends Slime {
     private static final EntityDataAccessor<String> WEAK_SCHOOL = SynchedEntityData.defineId(MagicSlimeEntity.class, EntityDataSerializers.STRING);
@@ -302,7 +304,7 @@ public class MagicSlimeEntity extends Slime {
             int j = i / 2;
             int k = 2 + this.random.nextInt(3);
 
-            var children = new java.util.ArrayList<Mob>();
+            var children = new ArrayList<Mob>();
 
             for (int l = 0; l < k; l++) {
                 float f2 = ((float)(l % 2) - 0.5F) * f1;
@@ -329,7 +331,7 @@ public class MagicSlimeEntity extends Slime {
                 }
             }
 
-            if (!net.neoforged.neoforge.event.EventHooks.onMobSplit(this, children).isCanceled()) {
+            if (!EventHooks.onMobSplit(this, children).isCanceled()) {
                 children.forEach(this.level()::addFreshEntity);
             }
 

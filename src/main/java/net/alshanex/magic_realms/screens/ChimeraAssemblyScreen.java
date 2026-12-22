@@ -28,6 +28,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 import javax.annotation.Nullable;
 import java.util.*;
+import net.alshanex.magic_realms.registry.MRDataAttachments;
 
 /**
  * Frankenstein-themed Tupilaq/Chimera Assembly GUI Screen.
@@ -224,7 +225,7 @@ public class ChimeraAssemblyScreen extends Screen {
             availableMobs = Collections.emptyList();
             return;
         }
-        var unlocked = mc.player.getData(net.alshanex.magic_realms.registry.MRDataAttachments.UNLOCKED_CHIMERA_PARTS);
+        var unlocked = mc.player.getData(MRDataAttachments.UNLOCKED_CHIMERA_PARTS);
         availableMobs = registry.getEntitiesWithSlot(selectedSlot).stream()
                 .filter(def -> unlocked.hasEntity(def.entity()))
                 .toList();

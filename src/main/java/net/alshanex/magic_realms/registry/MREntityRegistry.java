@@ -1,6 +1,7 @@
 package net.alshanex.magic_realms.registry;
 
 import net.alshanex.magic_realms.MagicRealms;
+import net.alshanex.magic_realms.entity.BloodArrowEntity;
 import net.alshanex.magic_realms.entity.SeatEntity;
 import net.alshanex.magic_realms.entity.chimera.ChimeraEntity;
 import net.alshanex.magic_realms.entity.creeper.MagicCreeperEntity;
@@ -150,6 +151,13 @@ public class MREntityRegistry {
                     .updateInterval(1) // sync every tick
                     .noSummon() // can't be /summon-ed, must be spawned via the item
                     .build(ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "floating_arrow").toString()));
+
+    public static final DeferredHolder<EntityType<?>, EntityType<BloodArrowEntity>> BLOOD_ARROW =
+            ENTITIES.register("blood_arrow", () -> EntityType.Builder.<BloodArrowEntity>of(BloodArrowEntity::new, MobCategory.MISC)
+                    .sized(0.5f, 0.5f)
+                    .clientTrackingRange(4)
+                    .updateInterval(20)
+                    .build(ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "blood_arrow").toString()));
 
     public static final DeferredHolder<EntityType<?>, EntityType<ChimeraEntity>> CHIMERA_ENTITY =
             ENTITIES.register("chimera", () ->

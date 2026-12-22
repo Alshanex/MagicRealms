@@ -14,6 +14,7 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.RegisterSpawnPlacementsEvent;
+import net.minecraft.world.entity.MobSpawnType;
 
 @EventBusSubscriber(modid = MagicRealms.MODID, bus = EventBusSubscriber.Bus.MOD)
 public class ModEvents {
@@ -30,7 +31,7 @@ public class ModEvents {
     }
 
     private static <T extends Mob> boolean checkDaytimeSpawn(EntityType<T> entityType, ServerLevelAccessor level,
-                                                         net.minecraft.world.entity.MobSpawnType spawnType,
+                                                         MobSpawnType spawnType,
                                                          BlockPos pos, RandomSource random,
                                                          SpawnPlacements.SpawnPredicate<T> originalSpawnRule) {
 

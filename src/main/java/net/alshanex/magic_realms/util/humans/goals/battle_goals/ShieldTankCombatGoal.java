@@ -8,6 +8,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
+import net.minecraft.world.entity.Mob;
 
 /**
  * Combat goal for warriors carrying a shield.
@@ -69,7 +70,7 @@ public class ShieldTankCombatGoal extends GenericAnimatedWarlockAttackGoal<Abstr
         LivingEntity best = null;
         double bestSq = PEEL_RANGE * PEEL_RANGE;
         for (LivingEntity hostile : battlefield.hostiles()) {
-            if (!(hostile instanceof net.minecraft.world.entity.Mob mob)) continue;
+            if (!(hostile instanceof Mob mob)) continue;
             LivingEntity theirTarget = mob.getTarget();
             if (theirTarget == null) continue;
             if (theirTarget == tank) continue; // already us, no peel needed

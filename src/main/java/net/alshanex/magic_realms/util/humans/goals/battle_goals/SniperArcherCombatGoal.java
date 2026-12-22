@@ -12,6 +12,7 @@ import net.minecraft.world.item.BowItem;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.EnumSet;
+import net.minecraft.util.Mth;
 
 /**
  * Combat goal for rogue archers.
@@ -204,7 +205,7 @@ public class SniperArcherCombatGoal<T extends AbstractMercenaryEntity & RangedAt
                         // Snap body yaw to the target for the arrow spawn.
                         double dx = target.getX() - archer.getX();
                         double dz = target.getZ() - archer.getZ();
-                        float yaw = (float)(net.minecraft.util.Mth.atan2(dz, dx)
+                        float yaw = (float)(Mth.atan2(dz, dx)
                                 * (180D / Math.PI)) - 90.0F;
                         archer.setYRot(yaw);
                         archer.yBodyRot = yaw;

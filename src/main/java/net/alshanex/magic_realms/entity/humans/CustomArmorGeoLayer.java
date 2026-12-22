@@ -18,6 +18,7 @@ import software.bernie.geckolib.renderer.GeoRenderer;
 import software.bernie.geckolib.renderer.layer.ItemArmorGeoLayer;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
+import com.mojang.blaze3d.vertex.PoseStack;
 
 public class CustomArmorGeoLayer extends ItemArmorGeoLayer<AbstractSpellCastingMob> {
 
@@ -122,7 +123,7 @@ public class CustomArmorGeoLayer extends ItemArmorGeoLayer<AbstractSpellCastingM
      * Vanilla armors and GeckoLib-rendered armors fall through to super normally.
      */
     @Override
-    public void renderForBone(com.mojang.blaze3d.vertex.PoseStack poseStack, AbstractSpellCastingMob animatable, GeoBone bone,
+    public void renderForBone(PoseStack poseStack, AbstractSpellCastingMob animatable, GeoBone bone,
                               RenderType renderType, MultiBufferSource bufferSource, VertexConsumer buffer,
                               float partialTick, int packedLight, int packedOverlay) {
         if (AZURELIB_ARMOR_LOADED) {

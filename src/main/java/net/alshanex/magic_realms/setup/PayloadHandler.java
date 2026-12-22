@@ -27,6 +27,7 @@ public class PayloadHandler {
         payloadRegistrar.playToServer(SaveBlueprintPayload.TYPE, SaveBlueprintPayload.STREAM_CODEC, SaveBlueprintPayload::handle);
         payloadRegistrar.playToServer(TeleportMercenaryPacket.TYPE, TeleportMercenaryPacket.STREAM_CODEC, TeleportMercenaryPacket::handle);
         payloadRegistrar.playToServer(GiveMercenaryGiftPacket.TYPE, GiveMercenaryGiftPacket.STREAM_CODEC, GiveMercenaryGiftPacket::handle);
+        payloadRegistrar.playToServer(ClaimRaidSpoilPacket.TYPE, ClaimRaidSpoilPacket.STREAM_CODEC, ClaimRaidSpoilPacket::handle);
 
         payloadRegistrar.playToClient(SyncSkinCatalogPacket.TYPE, SyncSkinCatalogPacket.STREAM_CODEC, SyncSkinCatalogPacket::handle);
         payloadRegistrar.playToClient(SyncHobbyCatalogPacket.TYPE, SyncHobbyCatalogPacket.STREAM_CODEC, SyncHobbyCatalogPacket::handle);
@@ -41,5 +42,6 @@ public class PayloadHandler {
         payloadRegistrar.playToClient(SyncPartRegistryPayload.TYPE, SyncPartRegistryPayload.STREAM_CODEC, SyncPartRegistryPayload::handle);
         payloadRegistrar.playToClient(SyncContractedMercenariesPacket.TYPE, SyncContractedMercenariesPacket.STREAM_CODEC, SyncContractedMercenariesPacket::handle);
         payloadRegistrar.playToClient(OpenMercenaryGiftPacket.TYPE, OpenMercenaryGiftPacket.STREAM_CODEC, OpenMercenaryGiftPacket::handle);
+        payloadRegistrar.playToClient(OpenRaidSpoilsPacket.TYPE, OpenRaidSpoilsPacket.STREAM_CODEC, OpenRaidSpoilsPacket::handle);
     }
 }

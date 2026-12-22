@@ -12,6 +12,9 @@ import net.minecraft.world.level.Level;
 
 import javax.annotation.Nullable;
 import java.util.Set;
+import java.util.function.Supplier;
+import net.alshanex.magic_realms.entity.humans.RandomHumanEntity;
+import net.minecraft.nbt.CompoundTag;
 
 /**
  * Entry point for stamping personality onto a mercenary.
@@ -147,9 +150,9 @@ public final class PersonalityInitializer {
      */
     @Nullable
     private static String extractPresetLockedFixedPersonalityId(AbstractMercenaryEntity entity) {
-        if (!(entity instanceof net.alshanex.magic_realms.entity.humans.RandomHumanEntity random)) return null;
+        if (!(entity instanceof RandomHumanEntity random)) return null;
 
-        net.minecraft.nbt.CompoundTag metadata = random.getTextureMetadata();
+        CompoundTag metadata = random.getTextureMetadata();
         if (metadata == null || metadata.isEmpty()) return null;
         if (!metadata.getBoolean("usePreset")) return null;
         if (!metadata.contains("presetFixedPersonalityId")) return null;
@@ -208,7 +211,7 @@ public final class PersonalityInitializer {
             return def != null ? def.toRuntime() : null;
         }
 
-        public static FixedPersonality fromCatalogOrElse(String fixedPersonalityId, java.util.function.Supplier<FixedPersonality> fallback) {
+        public static FixedPersonality fromCatalogOrElse(String fixedPersonalityId, Supplier<FixedPersonality> fallback) {
             FixedPersonality fromData = fromCatalog(fixedPersonalityId);
             return fromData != null ? fromData : fallback.get();
         }

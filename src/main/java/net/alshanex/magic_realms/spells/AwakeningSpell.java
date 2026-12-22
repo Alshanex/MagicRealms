@@ -19,6 +19,8 @@ import net.minecraft.world.level.Level;
 
 import java.util.List;
 import java.util.Optional;
+import net.alshanex.magic_realms.entity.marcus.MarcusEntity;
+import net.minecraft.server.level.ServerLevel;
 
 public class AwakeningSpell extends AbstractSpell {
     private final ResourceLocation spellId = ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "awakening");
@@ -66,9 +68,9 @@ public class AwakeningSpell extends AbstractSpell {
         return level.getEntitiesOfClass(ChimeraEntity.class, caster.getBoundingBox().inflate(48),
                 c -> {
                     if (!c.isDowned()) return false;
-                    if (c.getMasterUUID().isPresent() && level instanceof net.minecraft.server.level.ServerLevel sl) {
+                    if (c.getMasterUUID().isPresent() && level instanceof ServerLevel sl) {
                         var master = sl.getEntity(c.getMasterUUID().get());
-                        if (master instanceof net.alshanex.magic_realms.entity.marcus.MarcusEntity marcus && marcus.isPhase3OrTransitioningTo3()) {
+                        if (master instanceof MarcusEntity marcus && marcus.isPhase3OrTransitioningTo3()) {
                             return false;
                         }
                     }

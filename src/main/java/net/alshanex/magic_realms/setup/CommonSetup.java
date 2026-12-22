@@ -22,6 +22,7 @@ import net.minecraft.world.entity.monster.Creeper;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
+import net.alshanex.magic_realms.entity.marcus.MarcusIceCloneEntity;
 
 @EventBusSubscriber(modid = MagicRealms.MODID, bus = EventBusSubscriber.Bus.MOD)
 public class CommonSetup {
@@ -45,6 +46,6 @@ public class CommonSetup {
         event.put(MREntityRegistry.WIZARD_ENDERMAN.get(), WizardEndermanEntity.createAttributes().build());
         event.put(MREntityRegistry.CHIMERA_ENTITY.get(), ChimeraEntity.createAttributes().build());
         event.put(MREntityRegistry.MARCUS.get(), MarcusEntity.createAttributes().build());
-        event.put(MREntityRegistry.MARCUS_ICE_CLONE.get(), net.alshanex.magic_realms.entity.marcus.MarcusIceCloneEntity.createAttributes().build());
+        event.put(MREntityRegistry.MARCUS_ICE_CLONE.get(), MarcusIceCloneEntity.createAttributes().build());
     }
 }

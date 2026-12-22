@@ -23,6 +23,7 @@ import net.alshanex.magic_realms.util.humans.mercenaries.skins_management.SkinCa
 import net.alshanex.magic_realms.util.humans.mercenaries.skins_management.SkinPreset;
 import net.alshanex.magic_realms.util.reputation.GodsReputationManager;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -37,18 +38,26 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
+import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
+import net.minecraft.world.entity.ai.util.DefaultRandomPos;
+import net.minecraft.world.entity.animal.IronGolem;
+import net.minecraft.world.entity.npc.AbstractVillager;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.raid.Raider;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.loot.LootTable;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.EnumSet;
 import java.util.List;
 
 public class HostileRandomHumanEntity extends RandomHumanEntity {
@@ -58,6 +67,10 @@ public class HostileRandomHumanEntity extends RandomHumanEntity {
 
     @Nullable
     private String pendingProfileId;
+
+    private int raidId = -1;
+    @Nullable
+    private BlockPos raidCenter = null;
 
     public HostileRandomHumanEntity(EntityType<? extends RandomHumanEntity> entityType, Level level) {
         super(entityType, level);
@@ -106,12 +119,27 @@ public class HostileRandomHumanEntity extends RandomHumanEntity {
         return profile == null || (profile.contractable() && !profile.isMiniBoss());
     }
 
+    public boolean isInRaid() {
+        return this.raidId >= 0 && this.raidCenter != null;
+    }
+
+    public void joinRaid(int raidId, BlockPos center) {
+        this.raidId = raidId;
+        this.raidCenter = center.immutable();
+    }
+
+    public void leaveRaid() {
+        this.raidId = -1;
+        this.raidCenter = null;
+    }
+
     @Override
     protected void registerGoals() {
         this.goalSelector.addGoal(1, new FloatGoal(this));
         this.goalSelector.addGoal(2, new WizardRecoverGoal(this));
         this.goalSelector.addGoal(3, new HumanGoals.HumanFollowOwnerGoal(this, this::getSummoner, 1.3f, 15, 5, false, 25));
         this.goalSelector.addGoal(4, new HumanGoals.PickupMobDropsGoal(this));
+        this.goalSelector.addGoal(5, new MoveTowardsRaidGoal(this));
         this.goalSelector.addGoal(10, new WaterAvoidingRandomStrollGoal(this, 0.8D));
         this.goalSelector.addGoal(11, new LookAtPlayerGoal(this, Player.class, 8.0F));
 
@@ -130,6 +158,64 @@ public class HostileRandomHumanEntity extends RandomHumanEntity {
         });
         this.targetSelector.addGoal(5, new HumanGoals.SafeGenericProtectOwnerTargetGoal(this, this::getSummoner));
         this.targetSelector.addGoal(6, new NearestAttackableTargetGoal<>(this, Player.class, 10, true, false, this::shouldAttackPlayer));
+        this.targetSelector.addGoal(7, new NearestAttackableTargetGoal<>(this, AbstractVillager.class, 10, false, false, this::shouldAttackInRaid));
+        this.targetSelector.addGoal(7, new NearestAttackableTargetGoal<>(this, IronGolem.class, 10, false, false, this::shouldAttackInRaid));
+        this.targetSelector.addGoal(8, new NearestAttackableTargetGoal<>(this, AbstractMercenaryEntity.class, 10, false, false,
+                t -> !(t instanceof HostileRandomHumanEntity) && shouldAttackInRaid(t)));
+    }
+
+    private boolean shouldAttackInRaid(LivingEntity target) {
+        return this.getSummonerUUID() == null && this.isInRaid() && !this.isAlliedTo(target);
+    }
+
+    private static final class MoveTowardsRaidGoal extends Goal {
+        private final HostileRandomHumanEntity bandit;
+        private int recalcTicks = 0;
+
+        private MoveTowardsRaidGoal(HostileRandomHumanEntity bandit) {
+            this.bandit = bandit;
+            this.setFlags(EnumSet.of(Flag.MOVE));
+        }
+
+        @Override
+        public boolean canUse() {
+            return bandit.isInRaid()
+                    && bandit.getTarget() == null
+                    && bandit.raidCenter != null;
+        }
+
+        @Override
+        public void tick() {
+            if (bandit.raidCenter == null) return;
+            if (--recalcTicks <= 0) {
+                recalcTicks = 15;
+                List<AbstractVillager> villagers = bandit.level().getEntitiesOfClass(
+                        AbstractVillager.class,
+                        new AABB(bandit.raidCenter).inflate(64.0),
+                        v -> v.isAlive() && bandit.shouldAttackInRaid(v)
+                );
+                AbstractVillager nearest = null;
+                double bestDist = Double.MAX_VALUE;
+                for (AbstractVillager v : villagers) {
+                    double d = bandit.distanceToSqr(v);
+                    if (d < bestDist) {
+                        bestDist = d;
+                        nearest = v;
+                    }
+                }
+                if (nearest != null) {
+                    bandit.setTarget(nearest);
+                    bandit.getNavigation().moveTo(nearest, 1.15);
+                    return;
+                }
+                if (bandit.distanceToSqr(Vec3.atBottomCenterOf(bandit.raidCenter)) > 100.0) {
+                    Vec3 pos = DefaultRandomPos.getPosTowards(bandit, 16, 7, Vec3.atBottomCenterOf(bandit.raidCenter), Math.PI / 2.0);
+                    if (pos != null) {
+                        bandit.getNavigation().moveTo(pos.x, pos.y, pos.z, 1.05);
+                    }
+                }
+            }
+        }
     }
 
     private boolean shouldAttackPlayer(LivingEntity target) {
@@ -307,11 +393,25 @@ public class HostileRandomHumanEntity extends RandomHumanEntity {
         if (profileId != null && !profileId.isEmpty()) {
             compound.putString("BanditProfileId", profileId);
         }
+        if (this.raidId >= 0 && this.raidCenter != null) {
+            compound.putInt("RaidId", this.raidId);
+            compound.putInt("RaidCenterX", this.raidCenter.getX());
+            compound.putInt("RaidCenterY", this.raidCenter.getY());
+            compound.putInt("RaidCenterZ", this.raidCenter.getZ());
+        }
     }
 
     @Override
     public void readAdditionalSaveData(CompoundTag compound) {
         super.readAdditionalSaveData(compound);
+        if (compound.contains("RaidId") && compound.contains("RaidCenterX")) {
+            this.raidId = compound.getInt("RaidId");
+            this.raidCenter = new BlockPos(
+                    compound.getInt("RaidCenterX"),
+                    compound.getInt("RaidCenterY"),
+                    compound.getInt("RaidCenterZ")
+            );
+        }
         if (compound.contains("BanditProfileId")) {
             String saved = compound.getString("BanditProfileId");
             if (!saved.isEmpty()) {
@@ -338,6 +438,9 @@ public class HostileRandomHumanEntity extends RandomHumanEntity {
         }
         if (entity instanceof Player player && isContractable() && GodsReputationManager.getReputation(player) <= -20) {
             return false;
+        }
+        if (this.isInRaid() && entity instanceof Raider) {
+            return true;
         }
         return entity instanceof HostileRandomHumanEntity other && other.getSummonerUUID() == null;
     }

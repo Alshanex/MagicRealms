@@ -414,7 +414,7 @@ public class TavernKeeperEntity extends NeutralWizard implements IAnimatedAttack
     }
 
     @Override
-    public void setTradingPlayer(@org.jetbrains.annotations.Nullable Player pTradingPlayer) {
+    public void setTradingPlayer(@Nullable Player pTradingPlayer) {
         this.tradingPlayer = pTradingPlayer;
     }
 

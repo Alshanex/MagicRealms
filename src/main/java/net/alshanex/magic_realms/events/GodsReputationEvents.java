@@ -6,8 +6,10 @@ import net.alshanex.magic_realms.entity.humans.AbstractMercenaryEntity;
 import net.alshanex.magic_realms.entity.humans.HostileRandomHumanEntity;
 import net.alshanex.magic_realms.entity.marcus.MarcusEntity;
 import net.alshanex.magic_realms.entity.marcus.MarcusIceCloneEntity;
+import net.alshanex.magic_realms.data.GodsReputationData;
 import net.alshanex.magic_realms.entity.tavernkeep.TavernKeeperEntity;
 import net.alshanex.magic_realms.util.reputation.GodsReputationManager;
+import net.alshanex.magic_realms.util.reputation.RaidManagerHelper;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundSetActionBarTextPacket;
@@ -15,6 +17,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
@@ -30,6 +33,7 @@ import net.minecraft.world.entity.npc.AbstractVillager;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.npc.WanderingTrader;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.raid.Raid;
 import net.minecraft.world.entity.raid.Raider;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -37,6 +41,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent;
 import net.neoforged.neoforge.event.entity.living.LivingConversionEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.entity.living.MobEffectEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 
 import java.util.List;
@@ -53,17 +58,17 @@ public class GodsReputationEvents {
         LivingEntity victim = event.getEntity();
         if (!(victim.level() instanceof ServerLevel serverLevel)) return;
 
-        // Marcus Thorpan can be finished off by a Tupilaq; credit all nearby non-spectator players.
+        // Killing Marcus Thorpan gives no reputation on any side (tombs substory grants Preservationist rep instead).
         if (victim instanceof MarcusEntity) {
-            List<ServerPlayer> nearby = serverLevel.getEntitiesOfClass(
-                    ServerPlayer.class,
-                    victim.getBoundingBox().inflate(48.0),
-                    p -> !p.isSpectator()
-            );
-            for (ServerPlayer player : nearby) {
-                GodsReputationManager.shiftReputation(player, 20, null);
-            }
             return;
+        }
+
+        // Capture trade offers of villagers killed during an active raid for Eradicator spoils.
+        if (victim instanceof Villager deadVillager) {
+            Raid activeRaid = serverLevel.getRaidAt(deadVillager.blockPosition());
+            if (activeRaid != null && !activeRaid.isStopped()) {
+                RaidManagerHelper.recordVillagerLoot(activeRaid, deadVillager);
+            }
         }
 
         Entity attacker = event.getSource().getEntity();
@@ -109,7 +114,7 @@ public class GodsReputationEvents {
             GodsReputationManager.shiftReputation(killer, 3, null);
         } else if (victim instanceof HostileRandomHumanEntity bandit) {
             if (bandit.getSummonerUUID() == null) {
-                GodsReputationManager.shiftReputation(killer, 2, null);
+                GodsReputationManager.shiftReputation(killer, bandit.isInRaid() ? 3 : 2, null);
             }
         } else if (victim instanceof Monster
                 && !(victim instanceof Warden)
@@ -142,16 +147,19 @@ public class GodsReputationEvents {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
 
         int rep = GodsReputationManager.getReputation(player);
-        if (rep <= -60) {
+        if (rep <= -20) {
             event.setCanceled(true);
             event.setCancellationResult(InteractionResult.FAIL);
             villager.playSound(SoundEvents.VILLAGER_NO, 1.0f, 0.9f);
+            if (villager instanceof Villager v) {
+                v.getGossips().add(player.getUUID(), GossipType.MINOR_NEGATIVE, 20);
+            }
             player.connection.send(new ClientboundSetActionBarTextPacket(
                     Component.translatable("message.magic_realms.reputation.villager_refuse").withStyle(ChatFormatting.RED)
             ));
 
             // Nearby Iron Golems defend humanity against an Eradicator Champion.
-            if (!player.isCreative() && !player.isSpectator()) {
+            if (rep <= -60 && !player.isCreative() && !player.isSpectator()) {
                 AABB box = villager.getBoundingBox().inflate(24.0);
                 List<IronGolem> golems = villager.level().getEntitiesOfClass(IronGolem.class, box);
                 for (IronGolem golem : golems) {
@@ -160,13 +168,6 @@ public class GodsReputationEvents {
                     }
                 }
             }
-        } else if (rep <= -20) {
-            if (villager instanceof Villager v) {
-                v.getGossips().add(player.getUUID(), GossipType.MINOR_NEGATIVE, 20);
-            }
-            player.connection.send(new ClientboundSetActionBarTextPacket(
-                    Component.translatable("message.magic_realms.reputation.villager_wary").withStyle(ChatFormatting.GOLD)
-            ));
         } else if (rep >= 60) {
             if (villager instanceof Villager v) {
                 v.getGossips().add(player.getUUID(), GossipType.MINOR_POSITIVE, 20);
@@ -177,7 +178,16 @@ public class GodsReputationEvents {
     @SubscribeEvent
     public static void onLivingChangeTarget(LivingChangeTargetEvent event) {
         if (!(event.getEntity() instanceof Mob mob)) return;
-        if (!(event.getNewAboutToBeSetTarget() instanceof Player player)) return;
+        LivingEntity newTarget = event.getNewAboutToBeSetTarget();
+
+        if (mob instanceof Raider && newTarget instanceof HostileRandomHumanEntity bandit && bandit.isInRaid()) {
+            if (mob.getLastHurtByMob() != bandit) {
+                event.setCanceled(true);
+            }
+            return;
+        }
+
+        if (!(newTarget instanceof Player player)) return;
 
         boolean isEradicatorAlly = mob instanceof Raider
                 || mob instanceof Vex
@@ -186,6 +196,15 @@ public class GodsReputationEvents {
 
         if (GodsReputationManager.getReputation(player) <= -20 && mob.getLastHurtByMob() != player) {
             event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onHeroOfTheVillageEffect(MobEffectEvent.Applicable event) {
+        if (event.getEffectInstance().getEffect().equals(MobEffects.HERO_OF_THE_VILLAGE)
+                && event.getEntity() instanceof Player player
+                && GodsReputationManager.getFaction(player) == GodsReputationData.GodFaction.ERADICATORS) {
+            event.setResult(MobEffectEvent.Applicable.Result.DO_NOT_APPLY);
         }
     }
 }

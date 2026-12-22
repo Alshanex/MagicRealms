@@ -29,6 +29,7 @@ import net.neoforged.neoforge.registries.NeoForgeRegistries;
 
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.resources.ResourceKey;
 
 @EventBusSubscriber(modid = MagicRealms.MODID)
 public class MobSpawnHandler {
@@ -96,7 +97,7 @@ public class MobSpawnHandler {
         }
     }
 
-    private static boolean isInsideStructure(ServerLevel level, BlockPos pos, net.minecraft.resources.ResourceKey<Structure> structureKey) {
+    private static boolean isInsideStructure(ServerLevel level, BlockPos pos, ResourceKey<Structure> structureKey) {
         var registry = level.registryAccess().registryOrThrow(Registries.STRUCTURE);
         Structure structure = registry.get(structureKey);
         if (structure == null) return false;

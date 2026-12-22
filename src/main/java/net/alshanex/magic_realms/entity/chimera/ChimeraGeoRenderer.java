@@ -19,6 +19,7 @@ import software.bernie.geckolib.renderer.GeoEntityRenderer;
 
 import java.util.EnumMap;
 import java.util.Map;
+import org.joml.Vector3f;
 
 public class ChimeraGeoRenderer extends GeoEntityRenderer<ChimeraEntity> {
 
@@ -287,7 +288,7 @@ public class ChimeraGeoRenderer extends GeoEntityRenderer<ChimeraEntity> {
         for (GeoQuad quad : cube.quads()) {
             if (quad == null) continue;
 
-            org.joml.Vector3f normal = new org.joml.Vector3f(
+            Vector3f normal = new Vector3f(
                     (float) quad.normal().x(),
                     (float) quad.normal().y(),
                     (float) quad.normal().z()
@@ -297,7 +298,7 @@ public class ChimeraGeoRenderer extends GeoEntityRenderer<ChimeraEntity> {
             int a = (int) (currentAlpha * 255);
 
             for (GeoVertex vertex : quad.vertices()) {
-                org.joml.Vector3f position = new org.joml.Vector3f(
+                Vector3f position = new Vector3f(
                         vertex.position().x(),
                         vertex.position().y(),
                         vertex.position().z()

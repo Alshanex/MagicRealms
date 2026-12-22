@@ -24,6 +24,15 @@ public class ModTags {
     public static final TagKey<EntityType<?>> TUPILAQ_PARTS = TagKey.create(Registries.ENTITY_TYPE, ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "tupilaq_parts"));
     public static final TagKey<MobEffect> MARCUS_FREEZE_CLEARS = TagKey.create(Registries.MOB_EFFECT, ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "marcus_freeze_clears"));
 
+    // Reputation entity tags
+    public static final TagKey<EntityType<?>> REP_IGNORED = TagKey.create(Registries.ENTITY_TYPE, ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "reputation/ignored"));
+    public static final TagKey<EntityType<?>> REP_PRESERVATIONISTS_MINOR = TagKey.create(Registries.ENTITY_TYPE, ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "reputation/preservationists/minor"));
+    public static final TagKey<EntityType<?>> REP_PRESERVATIONISTS_MEDIUM = TagKey.create(Registries.ENTITY_TYPE, ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "reputation/preservationists/medium"));
+    public static final TagKey<EntityType<?>> REP_PRESERVATIONISTS_MAJOR = TagKey.create(Registries.ENTITY_TYPE, ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "reputation/preservationists/major"));
+    public static final TagKey<EntityType<?>> REP_ERADICATORS_MINOR = TagKey.create(Registries.ENTITY_TYPE, ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "reputation/eradicators/minor"));
+    public static final TagKey<EntityType<?>> REP_ERADICATORS_MEDIUM = TagKey.create(Registries.ENTITY_TYPE, ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "reputation/eradicators/medium"));
+    public static final TagKey<EntityType<?>> REP_ERADICATORS_MAJOR = TagKey.create(Registries.ENTITY_TYPE, ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "reputation/eradicators/major"));
+
     // Fears
     public static final TagKey<EntityType<?>> ALSHANEX_FEARS = TagKey.create(Registries.ENTITY_TYPE, ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "alshanex_fears"));
     public static final TagKey<EntityType<?>> ALIANA_FEARS = TagKey.create(Registries.ENTITY_TYPE, ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "aliana_fears"));

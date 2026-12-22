@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:warden",
+    "magic_realms:marcus",
+    "magic_realms:marcus_ice_clone",
+    "magic_realms:chimera"
+  ]
+}

@@ -12,10 +12,7 @@ import net.alshanex.magic_realms.entity.humans.exclusive.aliana.AlianaEntity;
 import net.alshanex.magic_realms.entity.humans.exclusive.catas.CatasEntity;
 import net.alshanex.magic_realms.registry.MRItems;
 import net.alshanex.magic_realms.registry.MRSoundRegistry;
-import net.alshanex.magic_realms.util.BanditCommands;
-import net.alshanex.magic_realms.util.GivePageCommand;
-import net.alshanex.magic_realms.util.HumanEntityCommands;
-import net.alshanex.magic_realms.util.ReputationCommand;
+import net.alshanex.magic_realms.util.MagicRealmsCommand;
 import net.alshanex.magic_realms.util.chimera.BloodSiphonManager;
 import net.alshanex.magic_realms.util.humans.mercenaries.EntityClass;
 import net.minecraft.network.chat.Component;
@@ -79,10 +76,7 @@ public class ServerEvents {
 
     @SubscribeEvent
     public static void onRegisterCommands(RegisterCommandsEvent event) {
-        HumanEntityCommands.register(event.getDispatcher());
-        BanditCommands.register(event.getDispatcher());
-        GivePageCommand.register(event.getDispatcher());
-        ReputationCommand.register(event.getDispatcher());
+        MagicRealmsCommand.register(event.getDispatcher());
     }
 
     @SubscribeEvent

@@ -1,13 +1,10 @@
 package net.alshanex.magic_realms.events;
 
 import net.alshanex.magic_realms.MagicRealms;
-import net.alshanex.magic_realms.entity.chimera.ChimeraEntity;
 import net.alshanex.magic_realms.entity.humans.AbstractMercenaryEntity;
 import net.alshanex.magic_realms.entity.humans.HostileRandomHumanEntity;
-import net.alshanex.magic_realms.entity.marcus.MarcusEntity;
-import net.alshanex.magic_realms.entity.marcus.MarcusIceCloneEntity;
 import net.alshanex.magic_realms.data.GodsReputationData;
-import net.alshanex.magic_realms.entity.tavernkeep.TavernKeeperEntity;
+import net.alshanex.magic_realms.util.ModTags;
 import net.alshanex.magic_realms.util.reputation.GodsReputationManager;
 import net.alshanex.magic_realms.util.reputation.RaidManagerHelper;
 import net.minecraft.ChatFormatting;
@@ -27,15 +24,11 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.gossip.GossipType;
 import net.minecraft.world.entity.animal.IronGolem;
-import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
-import net.minecraft.world.entity.boss.wither.WitherBoss;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.monster.Vex;
 import net.minecraft.world.entity.monster.ZombieVillager;
-import net.minecraft.world.entity.monster.warden.Warden;
 import net.minecraft.world.entity.npc.AbstractVillager;
 import net.minecraft.world.entity.npc.Villager;
-import net.minecraft.world.entity.npc.WanderingTrader;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.raid.Raid;
 import net.minecraft.world.entity.raid.Raider;
@@ -65,17 +58,16 @@ public class GodsReputationEvents {
         LivingEntity victim = event.getEntity();
         if (!(victim.level() instanceof ServerLevel serverLevel)) return;
 
-        // Killing Marcus Thorpan gives no reputation on any side (tombs substory grants Preservationist rep instead).
-        if (victim instanceof MarcusEntity) {
-            return;
-        }
-
         // Capture trade offers of villagers killed during an active raid for Eradicator spoils.
         if (victim instanceof Villager deadVillager) {
             Raid activeRaid = serverLevel.getRaidAt(deadVillager.blockPosition());
             if (activeRaid != null && !activeRaid.isStopped()) {
                 RaidManagerHelper.recordVillagerLoot(activeRaid, deadVillager);
             }
+        }
+
+        if (victim.getType().is(ModTags.REP_IGNORED)) {
+            return;
         }
 
         Entity attacker = event.getSource().getEntity();
@@ -90,43 +82,38 @@ public class GodsReputationEvents {
 
         if (killer == null) return;
 
-        // Actions against humanity (only penalize direct player kills or non-hostile human kills)
+        if (victim.getType().is(ModTags.REP_ERADICATORS_MAJOR)) {
+            GodsReputationManager.shiftReputation(killer, -20, null);
+            return;
+        }
+
+        // Actions against humanity (only penalize direct player kills for non-boss allies)
         if (directPlayerKill) {
-            if (victim instanceof TavernKeeperEntity) {
-                GodsReputationManager.shiftReputation(killer, -25, null);
+            if (victim.getType().is(ModTags.REP_ERADICATORS_MEDIUM)) {
+                GodsReputationManager.shiftReputation(killer, -10, null);
                 return;
             }
-            if (victim instanceof Villager) {
-                GodsReputationManager.shiftReputation(killer, -8, null);
-                return;
-            }
-            if (victim instanceof WanderingTrader) {
+            if (victim.getType().is(ModTags.REP_ERADICATORS_MINOR)) {
                 GodsReputationManager.shiftReputation(killer, -6, null);
                 return;
             }
-            if (victim instanceof IronGolem) {
-                GodsReputationManager.shiftReputation(killer, -5, null);
-                return;
-            }
             if (victim instanceof AbstractMercenaryEntity && !(victim instanceof HostileRandomHumanEntity)) {
-                GodsReputationManager.shiftReputation(killer, -12, null);
+                GodsReputationManager.shiftReputation(killer, -10, null);
                 return;
             }
         }
 
         // Actions preserving humanity
-        if (victim instanceof WitherBoss || victim instanceof EnderDragon) {
-            GodsReputationManager.shiftReputation(killer, 15, null);
-        } else if (victim instanceof Raider) {
+        if (victim instanceof HostileRandomHumanEntity bandit && bandit.getSummonerUUID() != null) {
+            return;
+        }
+        if (victim.getType().is(ModTags.REP_PRESERVATIONISTS_MAJOR)) {
+            GodsReputationManager.shiftReputation(killer, 20, null);
+        } else if (victim.getType().is(ModTags.REP_PRESERVATIONISTS_MEDIUM)) {
+            GodsReputationManager.shiftReputation(killer, 10, null);
+        } else if (victim.getType().is(ModTags.REP_PRESERVATIONISTS_MINOR)) {
             GodsReputationManager.shiftReputation(killer, 3, null);
-        } else if (victim instanceof HostileRandomHumanEntity bandit) {
-            if (bandit.getSummonerUUID() == null) {
-                GodsReputationManager.shiftReputation(killer, bandit.isInRaid() ? 3 : 2, null);
-            }
-        } else if (victim instanceof Monster
-                && !(victim instanceof Warden)
-                && !(victim instanceof MarcusIceCloneEntity)
-                && !(victim instanceof ChimeraEntity)) {
+        } else if (victim instanceof Monster) {
             if (victim.getMaxHealth() >= 40.0f) {
                 GodsReputationManager.shiftReputation(killer, 2, null);
             } else {

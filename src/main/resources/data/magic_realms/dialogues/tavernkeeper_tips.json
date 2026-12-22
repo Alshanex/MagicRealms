@@ -6,6 +6,7 @@
     [ { "translate": "message.magic_realms.tavernkeep_tip.4" } ],
     [ { "translate": "message.magic_realms.tavernkeep_tip.5" } ],
     [ { "translate": "message.magic_realms.tavernkeep_tip.6" } ],
+    [ { "translate": "message.magic_realms.tavernkeep_tip.7" } ],
     {
       "pages": [ { "translate": "message.magic_realms.tavernkeep_tip.marcus.1" } ],
       "requires": [

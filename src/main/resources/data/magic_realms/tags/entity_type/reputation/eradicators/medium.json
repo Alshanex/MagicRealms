@@ -1,0 +1,8 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:villager",
+    "magic_realms:mercenary",
+    "#magic_realms:exclusive_mercenaries"
+  ]
+}

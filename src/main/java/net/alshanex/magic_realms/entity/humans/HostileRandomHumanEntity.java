@@ -233,7 +233,7 @@ public class HostileRandomHumanEntity extends RandomHumanEntity {
         if (level().isClientSide()) return InteractionResult.FAIL;
         if (player.level().isClientSide()) return InteractionResult.FAIL;
         if (hand != InteractionHand.MAIN_HAND) return InteractionResult.FAIL;
-        if (!isContractable()) return InteractionResult.FAIL;
+        if (!isContractable() || isInRaid()) return InteractionResult.FAIL;
 
         // Uncontracted bandits refuse interaction unless the player is Eradicator-aligned (<= -20)
         if (this.getSummonerUUID() == null && GodsReputationManager.getReputation(player) > -20) {
@@ -245,7 +245,7 @@ public class HostileRandomHumanEntity extends RandomHumanEntity {
 
     @Override
     public void handleContractInteraction(Player player, ContractData contractData, ItemStack heldItem) {
-        if (!isContractable()) return;
+        if (!isContractable() || isInRaid()) return;
         super.handleContractInteraction(player, contractData, heldItem);
     }
 

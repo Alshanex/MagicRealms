@@ -1,6 +1,7 @@
 package net.alshanex.magic_realms.events;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import io.redspace.ironsspellbooks.registries.SoundRegistry;
 import net.alshanex.magic_realms.MagicRealms;
 import net.alshanex.magic_realms.entity.marcus.MarcusEntity;
 import net.alshanex.magic_realms.util.MRClientUtils;
@@ -8,6 +9,7 @@ import net.alshanex.magic_realms.util.humans.mercenaries.ClientContractedMercena
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.BossEvent;
 import net.neoforged.api.distmarker.Dist;
@@ -26,6 +28,7 @@ import static net.alshanex.magic_realms.setup.KeyMappings.OPEN_ASSEMBLY;
 public class ClientEvents {
     private static final ResourceLocation POWDER_SNOW_OUTLINE = ResourceLocation.withDefaultNamespace("textures/misc/powder_snow_outline.png");
     private static float blizzardIntensity = 0.0f;
+    private static int blizzardSoundCooldown = 0;
 
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
@@ -46,8 +49,23 @@ public class ClientEvents {
         }
         if (active) {
             blizzardIntensity = Math.min(1.0f, blizzardIntensity + 0.04f);
+            if (mc.level != null && mc.player != null && !mc.isPaused()) {
+                if (blizzardSoundCooldown <= 0) {
+                    float pitch = mc.level.random.nextIntBetweenInclusive(15, 20) * 0.1f;
+                    float volume = 0.45f + 0.75f * blizzardIntensity;
+                    mc.level.playLocalSound(
+                            mc.player.getX(), mc.player.getY(), mc.player.getZ(),
+                            SoundRegistry.CONE_OF_COLD_LOOP.get(), SoundSource.HOSTILE,
+                            volume, pitch, false
+                    );
+                    blizzardSoundCooldown = 10;
+                } else {
+                    blizzardSoundCooldown--;
+                }
+            }
         } else {
             blizzardIntensity = Math.max(0.0f, blizzardIntensity - 0.06f);
+            blizzardSoundCooldown = 0;
         }
     }
 
@@ -199,6 +217,7 @@ public class ClientEvents {
     @SubscribeEvent
     public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
         blizzardIntensity = 0.0f;
+        blizzardSoundCooldown = 0;
         ClientContractedMercenaries.clear();
     }
 }

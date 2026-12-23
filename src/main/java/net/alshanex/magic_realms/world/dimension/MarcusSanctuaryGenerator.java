@@ -212,7 +212,7 @@ public final class MarcusSanctuaryGenerator {
             existing.discard();
         }
         MarcusEntity marcus = new MarcusEntity(MREntityRegistry.MARCUS.get(), level);
-        marcus.setPos(0.5, SURFACE_Y + 2.0, -15.6);
+        marcus.setPos(0.5, SURFACE_Y + 2.0, -17.6);
         marcus.setYRot(0.0f);
         marcus.setYHeadRot(0.0f);
         marcus.yBodyRot = 0.0f;
@@ -341,7 +341,7 @@ public final class MarcusSanctuaryGenerator {
                 // Floor (y = 63)
                 if (horizDist <= radius) {
                     pos.set(x, 63, z);
-                    boolean isRunner = Math.abs(x) <= 1 && z >= -14 && z <= 21;
+                    boolean isRunner = Math.abs(x) <= 1 && z >= -16 && z <= 21;
                     boolean isBorder = horizDist >= radius - 1.5;
                     BlockState floor = isBorder ? Blocks.DEEPSLATE_TILES.defaultBlockState()
                             : (isRunner ? Blocks.BLUE_ICE.defaultBlockState() : Blocks.PACKED_ICE.defaultBlockState());
@@ -361,9 +361,10 @@ public final class MarcusSanctuaryGenerator {
 
                     if (ellip <= 1.0 && ellip >= 0.76) {
                         pos.set(x, y, z);
-                        boolean isRib = (Math.abs(x) <= 1 || Math.abs(z) <= 1) && dy >= 2;
+                        boolean isRib = (Math.abs(x) <= 1 || Math.abs(z) <= 1) && dy >= 2
+                                && !(z <= -19 && Math.abs(x) <= 2 && dy <= 5);
                         BlockState wall;
-                        if (dy <= 1) {
+                        if (dy <= 1 || (z <= -19 && Math.abs(x) <= 2 && dy <= 4)) {
                             wall = Blocks.DEEPSLATE_BRICKS.defaultBlockState();
                         } else if (isRib) {
                             wall = Blocks.BLUE_ICE.defaultBlockState();
@@ -399,22 +400,25 @@ public final class MarcusSanctuaryGenerator {
         placeBlock(level, -2, 64, 20, BlockRegistry.BRAZIER_SOUL.get().defaultBlockState());
         placeBlock(level, 2, 64, 20, BlockRegistry.BRAZIER_SOUL.get().defaultBlockState());
 
-        // 3. Ice Throne at the far North end of the igloo (z = -17..-15), leaving the center open for the bossfight
+        // 3. Ice Throne at the far North wall of the igloo (z = -19..-18), concealing the trapdoor at (0, 64, -18)
         for (int x = -3; x <= 3; x++) {
-            for (int z = -19; z <= -15; z++) {
-                setBlockIfChanged(level, new BlockPos(x, 64, z), (Math.abs(x) <= 1 && z <= -16 && z >= -18) ? Blocks.BLUE_ICE.defaultBlockState() : Blocks.PACKED_ICE.defaultBlockState());
+            for (int z = -19; z <= -17; z++) {
+                setBlockIfChanged(level, new BlockPos(x, 64, z), (Math.abs(x) <= 1 && z <= -17 && z >= -19) ? Blocks.BLUE_ICE.defaultBlockState() : Blocks.PACKED_ICE.defaultBlockState());
             }
         }
-        // Throne seat (full Blue Ice block so Marcus sits cleanly without stair clipping) & ice backrest
-        placeBlock(level, 0, 65, -16, Blocks.BLUE_ICE.defaultBlockState());
-        placeBlock(level, -1, 65, -16, Blocks.PACKED_ICE.defaultBlockState());
-        placeBlock(level, 1, 65, -16, Blocks.PACKED_ICE.defaultBlockState());
-        placeBlock(level, -1, 66, -17, Blocks.BLUE_ICE.defaultBlockState());
-        placeBlock(level, 0, 66, -17, Blocks.BLUE_ICE.defaultBlockState());
-        placeBlock(level, 1, 66, -17, Blocks.BLUE_ICE.defaultBlockState());
-        placeBlock(level, 0, 67, -17, Blocks.PACKED_ICE.defaultBlockState());
-        placeBlock(level, -1, 66, -16, Blocks.SOUL_LANTERN.defaultBlockState());
-        placeBlock(level, 1, 66, -16, Blocks.SOUL_LANTERN.defaultBlockState());
+        // Throne seat (directly above the hidden trapdoor at 0, 64, -18), raised armrests, & peaked ice backrest
+        placeBlock(level, 0, 65, -18, Blocks.BLUE_ICE.defaultBlockState());
+        placeBlock(level, -1, 65, -18, Blocks.PACKED_ICE.defaultBlockState());
+        placeBlock(level, 1, 65, -18, Blocks.PACKED_ICE.defaultBlockState());
+        placeBlock(level, -1, 66, -18, Blocks.DEEPSLATE_TILE_SLAB.defaultBlockState());
+        placeBlock(level, 1, 66, -18, Blocks.DEEPSLATE_TILE_SLAB.defaultBlockState());
+        placeBlock(level, -1, 66, -19, Blocks.BLUE_ICE.defaultBlockState());
+        placeBlock(level, 0, 66, -19, Blocks.BLUE_ICE.defaultBlockState());
+        placeBlock(level, 1, 66, -19, Blocks.BLUE_ICE.defaultBlockState());
+        placeBlock(level, 0, 67, -19, Blocks.BLUE_ICE.defaultBlockState());
+        placeBlock(level, 0, 68, -19, Blocks.PACKED_ICE.defaultBlockState());
+        placeBlock(level, -3, 65, -17, Blocks.SOUL_LANTERN.defaultBlockState());
+        placeBlock(level, 3, 65, -17, Blocks.SOUL_LANTERN.defaultBlockState());
 
         // 4. West Bookshelf & Inscribing Study Wall (along x = -18)
         placeBlock(level, -18, 64, -4, BlockRegistry.WISEWOOD_BOOKSHELF.get().defaultBlockState());

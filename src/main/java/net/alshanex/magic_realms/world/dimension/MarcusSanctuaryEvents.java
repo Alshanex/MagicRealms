@@ -764,30 +764,6 @@ public class MarcusSanctuaryEvents {
             player.setTicksFrozen(Math.max(0, player.getTicksFrozen() - 3));
         }
 
-        if (isBossfightActive(sl)) {
-            // Prevent anyone (players, mercenaries, Marcus, Tupilaqs) from going behind the throne (z < -16.0) during the fight
-            if (!player.isCreative() && !player.isSpectator()
-                    && player.getY() >= 62.0 && Math.abs(player.getX()) <= 16.0 && player.getZ() < -16.0) {
-                player.teleportTo(sl, player.getX(), Math.max(64.0, player.getY()), -15.5, player.getYRot(), player.getXRot());
-            }
-            for (MarcusEntity marcus : sl.getEntitiesOfClass(MarcusEntity.class,
-                    new AABB(-20, 62, -22, 20, 90, 22),
-                    m -> m.isAlive() && m.getIntroState() != MarcusEntity.INTRO_SITTING)) {
-                if (marcus.getZ() < -16.0) {
-                    marcus.teleportTo(sl, marcus.getX(), Math.max(64.0, marcus.getY()), -15.2, Set.of(), marcus.getYRot(), marcus.getXRot());
-                    marcus.getNavigation().stop();
-                }
-            }
-            for (ChimeraEntity tupilaq : sl.getEntitiesOfClass(ChimeraEntity.class,
-                    new AABB(-20, 62, -22, 20, 90, 22),
-                    ChimeraEntity::isAlive)) {
-                if (tupilaq.getZ() < -16.0) {
-                    tupilaq.teleportTo(sl, tupilaq.getX(), Math.max(64.0, tupilaq.getY()), -15.2, Set.of(), tupilaq.getYRot(), tupilaq.getXRot());
-                    tupilaq.getNavigation().stop();
-                }
-            }
-        }
-
         if (player.tickCount % 5 != 0) return;
 
         if (!isBossfightActive(sl)) return;
@@ -795,7 +771,7 @@ public class MarcusSanctuaryEvents {
         for (AbstractMercenaryEntity merc : sl.getEntitiesOfClass(AbstractMercenaryEntity.class,
                 new AABB(-200, -64, -200, 200, 320, 200),
                 m -> m.isAlive() && player.getUUID().equals(m.getSummonerUUID()))) {
-            if (merc.getZ() > 19.2 || merc.getZ() < -16.0 || Math.abs(merc.getX()) > 16.0 || merc.getY() < 62.0) {
+            if (merc.getZ() > 19.2 || merc.getZ() < -19.5 || Math.abs(merc.getX()) > 16.0 || merc.getY() < 62.0) {
                 merc.teleportTo(sl, 0.5, 65.0, 12.0, Set.of(), 180.0f, 0.0f);
                 merc.getNavigation().stop();
             }

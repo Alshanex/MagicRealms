@@ -19,9 +19,11 @@ import net.alshanex.magic_realms.registry.MRDataComponentRegistry;
 import net.alshanex.magic_realms.registry.MREntityRegistry;
 import net.alshanex.magic_realms.registry.MRItems;
 import net.alshanex.magic_realms.registry.MRSpellRegistry;
+import net.alshanex.magic_realms.world.dimension.MRDimensions;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -63,6 +65,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.pixeldreamstudios.rpgdialogue.murmur.MurmurManager;
 import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
@@ -218,7 +221,7 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
 
     public static AttributeSupplier.Builder createAttributes() {
         return AbstractSpellCastingMob.createMobAttributes()
-                .add(Attributes.MAX_HEALTH, 450.0)
+                .add(Attributes.MAX_HEALTH, 1000.0)
                 .add(Attributes.ATTACK_DAMAGE, 10.0)
                 .add(Attributes.ARMOR, 8.0)
                 .add(Attributes.ARMOR_TOUGHNESS, 4.0)
@@ -1320,11 +1323,47 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
             if (this.customDeathTicks >= DEATH_DURATION_TICKS) {
                 DamageSource src = this.pendingDeathSource != null ? this.pendingDeathSource : this.damageSources().generic();
                 super.dropAllDeathLoot(sl, src);
+                shatterIceThrone(sl);
                 MagicManager.spawnParticles(sl, ParticleHelper.SNOWFLAKE, getX(), getY() + 1.0, getZ(), 50, 0.7, 0.8, 0.7, 0.12, false);
                 MagicManager.spawnParticles(sl, ParticleHelper.BLOOD, getX(), getY() + 1.0, getZ(), 35, 0.6, 0.6, 0.6, 0.12, false);
                 this.level().broadcastEntityEvent(this, (byte) 60);
                 this.remove(Entity.RemovalReason.KILLED);
             }
+        }
+    }
+
+    private static void shatterIceThrone(ServerLevel sl) {
+        if (!sl.dimension().equals(MRDimensions.MARCUS_SANCTUARY)) return;
+        BlockPos[] throneBlocks = {
+                new BlockPos(0, 65, -18),
+                new BlockPos(-1, 65, -18),
+                new BlockPos(1, 65, -18),
+                new BlockPos(-1, 66, -18),
+                new BlockPos(1, 66, -18),
+                new BlockPos(-1, 66, -19),
+                new BlockPos(0, 66, -19),
+                new BlockPos(1, 66, -19),
+                new BlockPos(0, 67, -19),
+                new BlockPos(0, 68, -19)
+        };
+        boolean shatteredAny = false;
+        for (BlockPos pos : throneBlocks) {
+            var state = sl.getBlockState(pos);
+            if (!state.isAir() && !state.is(Blocks.IRON_TRAPDOOR)) {
+                sl.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, state),
+                        pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
+                        18, 0.35, 0.35, 0.35, 0.18);
+                sl.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
+                shatteredAny = true;
+            }
+        }
+        if (shatteredAny) {
+            sl.playSound(null, 0.5, 65.5, -18.0, SoundEvents.GLASS_BREAK, SoundSource.HOSTILE, 1.8f, 0.75f);
+            sl.playSound(null, 0.5, 65.5, -18.0, SoundRegistry.ICE_CAST.get(), SoundSource.HOSTILE, 1.4f, 1.0f);
+            MagicManager.spawnParticles(sl, new BlastwaveParticleOptions(SchoolRegistry.ICE.get().getTargetingColor(), 4.5f),
+                    0.5, 65.25, -17.5, 1, 0, 0, 0, 0, true);
+            MagicManager.spawnParticles(sl, ParticleHelper.SNOWFLAKE,
+                    0.5, 66.0, -18.0, 40, 1.2, 0.9, 1.0, 0.14, false);
         }
     }
 

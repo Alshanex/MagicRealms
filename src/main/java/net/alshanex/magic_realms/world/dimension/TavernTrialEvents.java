@@ -4,6 +4,7 @@ import io.redspace.ironsspellbooks.api.events.SpellPreCastEvent;
 import io.redspace.ironsspellbooks.entity.spells.sunbeam.SunbeamEntity;
 import io.redspace.ironsspellbooks.registries.SoundRegistry;
 import net.alshanex.magic_realms.MagicRealms;
+import net.alshanex.magic_realms.entity.tavernkeep.TrialBunnyEntity;
 import net.alshanex.magic_realms.entity.tavernkeep.TrialTavernKeeperEntity;
 import net.alshanex.magic_realms.registry.MRItems;
 import net.alshanex.magic_realms.story.StoryHelper;
@@ -93,6 +94,10 @@ public final class TavernTrialEvents {
         TrialTavernKeeperEntity keeper = new TrialTavernKeeperEntity(trialLevel, player.getUUID(), centerX);
         keeper.moveTo(centerX + 0.5, 65.0, 0.5, 0.0f, 0.0f);
         trialLevel.addFreshEntity(keeper);
+
+        TrialBunnyEntity bunny = new TrialBunnyEntity(trialLevel, player.getUUID(), centerX);
+        bunny.moveTo(centerX + 0.5, 64.0, -16.5, 0.0f, 0.0f);
+        trialLevel.addFreshEntity(bunny);
 
         trialLevel.playSound(null, centerX + 0.5, 65.0, 0.5, SoundRegistry.CLEANSE_CAST.get(), SoundSource.HOSTILE, 1.4f, 1.0f);
         player.sendSystemMessage(Component.translatable("message.magic_realms.trial.start").withStyle(ChatFormatting.GOLD));
@@ -212,6 +217,10 @@ public final class TavernTrialEvents {
         List<SunbeamEntity> beams = trialLevel.getEntitiesOfClass(SunbeamEntity.class, box);
         for (SunbeamEntity b : beams) {
             b.discard();
+        }
+        List<TrialBunnyEntity> bunnies = trialLevel.getEntitiesOfClass(TrialBunnyEntity.class, box);
+        for (TrialBunnyEntity bunny : bunnies) {
+            bunny.discard();
         }
     }
 

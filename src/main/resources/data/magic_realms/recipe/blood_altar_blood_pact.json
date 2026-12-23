@@ -1,0 +1,11 @@
+{
+  "type": "magic_realms:blood_altar",
+  "ingredient": {
+    "item": "magic_realms:contract_permanent"
+  },
+  "result": {
+    "id": "magic_realms:blood_pact",
+    "count": 1
+  },
+  "convert_full_stack": false
+}

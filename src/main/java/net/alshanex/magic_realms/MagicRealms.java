@@ -78,6 +78,8 @@ public class MagicRealms
 
         MRBlockEntities.register(modEventBus);
 
+        MRRecipeRegistry.register(modEventBus);
+
         MRSpellRegistry.register(modEventBus);
 
         MRSoundRegistry.register(modEventBus);

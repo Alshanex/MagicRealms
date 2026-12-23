@@ -101,6 +101,10 @@ public class TrialTavernKeeperEntity extends AbstractSpellCastingMob implements 
         return arenaCenterX;
     }
 
+    public float getTrialProgress() {
+        return Mth.clamp((float) elapsedTicks / TRIAL_DURATION_TICKS, 0.0f, 1.0f);
+    }
+
     @Override
     public Component getDisplayName() {
         return Component.translatable("entity.magic_realms.tavernkeep.name");

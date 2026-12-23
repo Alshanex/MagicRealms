@@ -1,0 +1,11 @@
+{
+  "type": "magic_realms:blood_altar",
+  "ingredient": {
+    "item": "minecraft:arrow"
+  },
+  "result": {
+    "id": "magic_realms:blood_arrow",
+    "count": 1
+  },
+  "convert_full_stack": true
+}

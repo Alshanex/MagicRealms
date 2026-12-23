@@ -3,8 +3,8 @@
   "block.magic_realms.wisewood_chair_inert": "Wisewood Chair",
   "block.magic_realms.ice_pedestal": "Ice Pedestal",
   "block.magic_realms.blood_altar": "Blood Altar",
-  "tooltip.magic_realms.ice_pedestal": "An ancient frozen altar that holds Marcus's spellbook and can absorb nearby Blood Ice to forge a Permanent Contract into a Blood Pact.",
-  "tooltip.magic_realms.blood_altar": "Right-click with a Permanent Contract to infuse it into a Blood Pact, or with Arrows to infuse them into Blood Arrows.",
+  "tooltip.magic_realms.ice_pedestal": "An ancient frozen altar that holds Marcus's spellbook and can absorb nearby Blood Ice to forge a Permanent Contract into a Blood Pact",
+  "tooltip.magic_realms.blood_altar": "A crimson altar capable of infusing offerings through blood rituals",
   "block.magic_realms.ice_tomb": "Ice Tomb",
   "block.magic_realms.ice_tomb_with_hat": "Hatted Ice Tomb",
   "block.magic_realms.red_ice": "Blood Ice",
@@ -878,5 +878,7 @@
   "message.magic_realms.raid.eradicator_bar_defeat": "Raid - Defeat",
   "screen.magic_realms.raid_spoils.title": "Raid Spoils",
   "screen.magic_realms.raid_spoils.hint": "Click an item to take it, or Take All.",
-  "screen.magic_realms.raid_spoils.take_all": "Take All"
+  "screen.magic_realms.raid_spoils.take_all": "Take All",
+  "jei.magic_realms.blood_altar": "Blood Altar Ritual",
+  "jei.magic_realms.blood_altar.full_stack": "Converts full stack at once"
 }

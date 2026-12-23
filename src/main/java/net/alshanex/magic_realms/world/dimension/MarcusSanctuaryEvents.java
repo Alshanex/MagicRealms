@@ -3,8 +3,10 @@ package net.alshanex.magic_realms.world.dimension;
 import io.redspace.ironsspellbooks.api.events.CounterSpellEvent;
 import io.redspace.ironsspellbooks.api.events.SpellOnCastEvent;
 import io.redspace.ironsspellbooks.api.events.SpellPreCastEvent;
+import io.redspace.ironsspellbooks.api.magic.MagicData;
 import io.redspace.ironsspellbooks.api.registry.SchoolRegistry;
 import io.redspace.ironsspellbooks.api.registry.SpellRegistry;
+import io.redspace.ironsspellbooks.api.util.Utils;
 import io.redspace.ironsspellbooks.capabilities.magic.MagicManager;
 import io.redspace.ironsspellbooks.entity.mobs.frozen_humanoid.FrozenHumanoid;
 import io.redspace.ironsspellbooks.item.SpellBook;
@@ -41,6 +43,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.stats.Stats;
 import net.minecraft.world.Container;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.SimpleMenuProvider;
@@ -56,6 +59,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.TrapDoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BedPart;
+import net.minecraft.world.level.portal.DimensionTransition;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -65,8 +69,6 @@ import net.neoforged.neoforge.event.entity.EntityMobGriefingEvent;
 import net.neoforged.neoforge.event.entity.living.FinalizeSpawnEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
-import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
-import net.neoforged.neoforge.event.entity.living.LivingExperienceDropEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
@@ -75,18 +77,12 @@ import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.alshanex.magic_realms.util.reputation.GodsReputationManager;
-import top.theillusivec4.curios.api.CuriosApi;
-import top.theillusivec4.curios.api.event.CurioDropsEvent;
-import top.theillusivec4.curios.api.type.capability.ICuriosItemHandler;
 
-import java.util.Map;
-import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.Set;
 import io.redspace.ironsspellbooks.damage.ISSDamageTypes;
 import io.redspace.ironsspellbooks.entity.spells.ender_chain.EnderChain;
 import io.redspace.ironsspellbooks.entity.spells.ice_tomb.IceTombEntity;
 import io.redspace.ironsspellbooks.registries.MobEffectRegistry;
-import java.util.Set;
 import net.alshanex.magic_realms.spells.MRBossSpellHelper;
 import net.minecraft.world.InteractionHand;
 import net.neoforged.neoforge.event.entity.EntityMountEvent;
@@ -102,9 +98,6 @@ public class MarcusSanctuaryEvents {
     private static final ResourceLocation MARCUS_STORY_ID =
             ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "marcus_thorpan");
     private static final int SUBSTORY_2_CHAPTER = 6;
-
-    private record SavedInventory(ListTag items, Tag curiosTag, int expLevel, int totalExp, float expProgress) {}
-    private static final Map<UUID, SavedInventory> SAVED_INVENTORIES = new ConcurrentHashMap<>();
 
     public static void saveReturnPosition(ServerPlayer player) {
         CompoundTag tag = new CompoundTag();
@@ -157,9 +150,11 @@ public class MarcusSanctuaryEvents {
                 m -> m.isAlive() && player.getUUID().equals(m.getSummonerUUID()));
         for (int i = 0; i < mercs.size(); i++) {
             AbstractMercenaryEntity merc = mercs.get(i);
+            merc.setStunned(false);
             merc.clearCombatState();
             double offsetX = (i - (mercs.size() - 1) / 2.0) * 1.4;
             merc.teleportTo(targetLevel, x + offsetX, y, z, Set.of(), player.getYRot(), 0.0F);
+            merc.setStunned(false);
             merc.clearCombatState();
         }
     }
@@ -641,9 +636,6 @@ public class MarcusSanctuaryEvents {
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onPlayerDeath(LivingDeathEvent event) {
-        if (event.getSource().getEntity() instanceof MarcusEntity marcus && marcus.isPhase3Frenzy()) {
-            marcus.resetToPhaseOne();
-        }
         if (event.getEntity().level() instanceof ServerLevel sl && isSanctuary(sl)) {
             var killed = event.getEntity();
             if (!(killed instanceof Player)
@@ -662,75 +654,50 @@ public class MarcusSanctuaryEvents {
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onSanctuaryPlayerDeath(LivingDeathEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player && isSanctuary(player.level())) {
-            ListTag invTag = new ListTag();
-            player.getInventory().save(invTag);
-            Tag curiosTag = CuriosApi.getCuriosInventory(player).map(ICuriosItemHandler::writeTag).orElse(null);
-            SAVED_INVENTORIES.put(player.getUUID(), new SavedInventory(
-                    invTag,
-                    curiosTag,
-                    player.experienceLevel,
-                    player.totalExperience,
-                    player.experienceProgress
-            ));
-
-            // Clear inventory, Curios, and XP before dropEquipment/grave mods (e.g. YIGD) run
-            // so graves are never created with duplicated items inside the Sanctuary.
-            player.getInventory().clearContent();
-            CuriosApi.getCuriosInventory(player).ifPresent(handler -> {
-                handler.getCurios().values().forEach(stacksHandler -> {
-                    for (int i = 0; i < stacksHandler.getSlots(); i++) {
-                        stacksHandler.getStacks().setStackInSlot(i, ItemStack.EMPTY);
-                        stacksHandler.getCosmeticStacks().setStackInSlot(i, ItemStack.EMPTY);
-                    }
-                });
-            });
-            player.experienceLevel = 0;
-            player.totalExperience = 0;
-            player.experienceProgress = 0;
-
-            if (player.level() instanceof ServerLevel sl) {
-                MarcusSanctuarySavedData.get(sl).setArenaDirty(true);
-            }
-            returnMercenariesToSavedOrigin(player);
+        if (!(event.getEntity() instanceof ServerPlayer player) || !isSanctuary(player.level())) {
+            return;
         }
-    }
 
-    @SubscribeEvent
-    public static void onCurioDrops(CurioDropsEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player && isSanctuary(player.level())) {
-            event.setCanceled(true);
-        }
-    }
+        // Only runs if no other mod prevented the death; cancel death so inventory/curios/XP stay intact
+        event.setCanceled(true);
 
-    @SubscribeEvent
-    public static void onPlayerDrops(LivingDropsEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player && isSanctuary(player.level())) {
-            event.setCanceled(true);
+        if (MagicData.getPlayerMagicData(player).isCasting()) {
+            Utils.serverSideCancelCast(player);
         }
-    }
+        player.stopUsingItem();
+        player.closeContainer();
+        player.removeAllEffects();
+        player.clearFire();
+        player.setTicksFrozen(0);
+        player.setAirSupply(player.getMaxAirSupply());
+        player.setHealth(player.getMaxHealth());
+        player.getFoodData().setFoodLevel(20);
+        player.getFoodData().setSaturation(5.0f);
+        player.fallDistance = 0.0f;
+        player.setDeltaMovement(0.0, 0.0, 0.0);
+        player.setLastHurtByMob(null);
+        player.setLastHurtMob(null);
+        player.getCombatTracker().recheckStatus();
+        player.awardStat(Stats.DEATHS);
 
-    @SubscribeEvent
-    public static void onPlayerXpDrop(LivingExperienceDropEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player && isSanctuary(player.level())) {
-            event.setCanceled(true);
+        if (player.level() instanceof ServerLevel sl) {
+            MarcusSanctuarySavedData.get(sl).setArenaDirty(true);
         }
-    }
 
-    @SubscribeEvent(priority = EventPriority.LOWEST)
-    public static void onPlayerClone(PlayerEvent.Clone event) {
-        if (!event.isWasDeath()) return;
-        if (!(event.getEntity() instanceof ServerPlayer newPlayer)) return;
-        SavedInventory saved = SAVED_INVENTORIES.remove(newPlayer.getUUID());
-        if (saved != null) {
-            newPlayer.getInventory().load(saved.items());
-            if (saved.curiosTag() != null) {
-                CuriosApi.getCuriosInventory(newPlayer).ifPresent(handler -> handler.readTag(saved.curiosTag()));
-            }
-            newPlayer.experienceLevel = saved.expLevel();
-            newPlayer.totalExperience = saved.totalExp();
-            newPlayer.experienceProgress = saved.expProgress();
-        }
+        // Return brought mercenaries to the original dimension first, resetting stun and combat state
+        returnMercenariesToSavedOrigin(player);
+
+        // Teleport the player to their spawnpoint
+        DimensionTransition respawn = player.findRespawnPositionAndUseSpawnBlock(true, DimensionTransition.DO_NOTHING);
+        player.teleportTo(
+                respawn.newLevel(),
+                respawn.pos().x,
+                respawn.pos().y,
+                respawn.pos().z,
+                Set.of(),
+                respawn.yRot(),
+                respawn.xRot()
+        );
     }
 
     @SubscribeEvent
@@ -790,8 +757,35 @@ public class MarcusSanctuaryEvents {
     public static void onPlayerTick(PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         if (!(player.level() instanceof ServerLevel sl) || !isSanctuary(sl)) return;
+        if (player.getVehicle() instanceof IceTombEntity tomb && !tomb.isRemoved()) {
+            player.setShiftKeyDown(false);
+        }
         if (player.getTicksFrozen() > 0 && MRBossSpellHelper.isWarmFromFire(player)) {
             player.setTicksFrozen(Math.max(0, player.getTicksFrozen() - 3));
+        }
+
+        if (isBossfightActive(sl)) {
+            // Prevent anyone (players, mercenaries, Marcus, Tupilaqs) from going behind the throne (z < -16.0) during the fight
+            if (!player.isCreative() && !player.isSpectator()
+                    && player.getY() >= 62.0 && Math.abs(player.getX()) <= 16.0 && player.getZ() < -16.0) {
+                player.teleportTo(sl, player.getX(), Math.max(64.0, player.getY()), -15.5, player.getYRot(), player.getXRot());
+            }
+            for (MarcusEntity marcus : sl.getEntitiesOfClass(MarcusEntity.class,
+                    new AABB(-20, 62, -22, 20, 90, 22),
+                    m -> m.isAlive() && m.getIntroState() != MarcusEntity.INTRO_SITTING)) {
+                if (marcus.getZ() < -16.0) {
+                    marcus.teleportTo(sl, marcus.getX(), Math.max(64.0, marcus.getY()), -15.2, Set.of(), marcus.getYRot(), marcus.getXRot());
+                    marcus.getNavigation().stop();
+                }
+            }
+            for (ChimeraEntity tupilaq : sl.getEntitiesOfClass(ChimeraEntity.class,
+                    new AABB(-20, 62, -22, 20, 90, 22),
+                    ChimeraEntity::isAlive)) {
+                if (tupilaq.getZ() < -16.0) {
+                    tupilaq.teleportTo(sl, tupilaq.getX(), Math.max(64.0, tupilaq.getY()), -15.2, Set.of(), tupilaq.getYRot(), tupilaq.getXRot());
+                    tupilaq.getNavigation().stop();
+                }
+            }
         }
 
         if (player.tickCount % 5 != 0) return;
@@ -801,7 +795,7 @@ public class MarcusSanctuaryEvents {
         for (AbstractMercenaryEntity merc : sl.getEntitiesOfClass(AbstractMercenaryEntity.class,
                 new AABB(-200, -64, -200, 200, 320, 200),
                 m -> m.isAlive() && player.getUUID().equals(m.getSummonerUUID()))) {
-            if (merc.getZ() > 19.2 || merc.getZ() < -19.0 || Math.abs(merc.getX()) > 16.0 || merc.getY() < 62.0) {
+            if (merc.getZ() > 19.2 || merc.getZ() < -16.0 || Math.abs(merc.getX()) > 16.0 || merc.getY() < 62.0) {
                 merc.teleportTo(sl, 0.5, 65.0, 12.0, Set.of(), 180.0f, 0.0f);
                 merc.getNavigation().stop();
             }
@@ -846,8 +840,7 @@ public class MarcusSanctuaryEvents {
         if (event.getEntityBeingMounted() instanceof IceTombEntity tomb
                 && !tomb.isRemoved()
                 && !player.isRemoved()
-                && player.isShiftKeyDown()
-                && !tomb.canEntityDismount(player)) {
+                && (isSanctuary(tomb.level()) || !tomb.canEntityDismount(player))) {
             event.setCanceled(true);
         }
     }

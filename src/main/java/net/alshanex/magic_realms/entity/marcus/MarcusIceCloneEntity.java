@@ -52,7 +52,7 @@ import net.minecraft.world.entity.Entity;
 
 /**
  * Decoy ice clone summoned by Marcus during the Phase 1 Blizzard.
- * Casts Phase 1 spells with zero damage, has no passive freeze aura,
+ * Casts Phase 1 spells with Marcus's ice spell power, has no passive freeze aura,
  * and shatters into damaging ice shards when hit.
  */
 public class MarcusIceCloneEntity extends AbstractSpellCastingMob implements Enemy {
@@ -74,13 +74,15 @@ public class MarcusIceCloneEntity extends AbstractSpellCastingMob implements Ene
                 .add(Attributes.MOVEMENT_SPEED, 0.36)
                 .add(Attributes.FOLLOW_RANGE, 48.0)
                 .add(AttributeRegistry.MAX_MANA, 2000.0)
-                .add(AttributeRegistry.ICE_SPELL_POWER, 1.0);
+                .add(AttributeRegistry.ICE_SPELL_POWER, 1.2);
     }
 
     @Override
     protected void registerGoals() {
         this.goalSelector.addGoal(0, new FloatGoal(this));
-        WizardAttackGoal attackGoal = new WizardAttackGoal(this, 1.15f, 45, 75);
+        this.goalSelector.addGoal(1, new MarcusCloneSeparationGoal(this, 1.15));
+        WizardAttackGoal attackGoal = new WizardAttackGoal(this, 1.2f, 25, 45);
+        attackGoal.setSpellQuality(0.35f, 0.55f);
         attackGoal.setSpells(
                 List.of(MRSpellRegistry.ICE_SPIKE.get(), MRSpellRegistry.ICE_SNAKE.get(), MRSpellRegistry.GLACIER_BREAKDOWN.get()),
                 List.of(MRSpellRegistry.SPIKE_BARRAGE.get()),
@@ -148,12 +150,24 @@ public class MarcusIceCloneEntity extends AbstractSpellCastingMob implements Ene
     @Override
     public boolean hurt(DamageSource source, float amount) {
         if (level().isClientSide) return super.hurt(source, amount);
-        if (hasShattered) return false;
+        if (hasShattered || amount < 1.0f) return false;
         if (source.getEntity() instanceof MarcusEntity || source.getEntity() instanceof MarcusIceCloneEntity) {
             return false;
         }
-        shatterIntoIceShards();
-        return true;
+        boolean wasHurt = super.hurt(source, amount);
+        if (wasHurt && this.isDeadOrDying()) {
+            shatterIntoIceShards();
+        }
+        return wasHurt;
+    }
+
+    @Override
+    public void die(DamageSource damageSource) {
+        if (!level().isClientSide && !hasShattered) {
+            shatterIntoIceShards();
+            return;
+        }
+        super.die(damageSource);
     }
 
     private void shatterIntoIceShards() {

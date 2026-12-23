@@ -25,6 +25,7 @@ import net.alshanex.magic_realms.entity.spells.BloodIceBlockProjectile;
 import net.alshanex.magic_realms.entity.spells.BloodIceSpikeEntity;
 import net.alshanex.magic_realms.entity.spells.HomingIceSpikeRunnerEntity;
 import net.alshanex.magic_realms.entity.tavernkeep.TavernKeeperEntity;
+import net.alshanex.magic_realms.entity.tavernkeep.TrialBunnyEntity;
 import net.alshanex.magic_realms.entity.tavernkeep.TrialTavernKeeperEntity;
 import net.alshanex.magic_realms.entity.tim.TimEntity;
 import net.minecraft.core.registries.Registries;
@@ -65,6 +66,12 @@ public class MREntityRegistry {
                     .sized(.6f, 1.8f)
                     .clientTrackingRange(64)
                     .build(ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "trial_tavernkeep").toString()));
+
+    public static final DeferredHolder<EntityType<?>, EntityType<TrialBunnyEntity>> TRIAL_BUNNY =
+            ENTITIES.register("trial_bunny", () -> EntityType.Builder.<TrialBunnyEntity>of(TrialBunnyEntity::new, MobCategory.MONSTER)
+                    .sized(0.4f, 0.5f)
+                    .clientTrackingRange(64)
+                    .build(ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "trial_bunny").toString()));
 
     public static final DeferredHolder<EntityType<?>, EntityType<AlshanexEntity>> ALSHANEX =
             ENTITIES.register("alshanex_mercenary", () -> EntityType.Builder.<AlshanexEntity>of(AlshanexEntity::new, MobCategory.MONSTER)

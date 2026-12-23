@@ -1,9 +1,12 @@
 package net.alshanex.magic_realms.block;
 
 import com.mojang.serialization.MapCodec;
+import net.alshanex.magic_realms.recipe.BloodAltarRecipe;
 import net.alshanex.magic_realms.registry.MRBlockEntities;
 import net.alshanex.magic_realms.registry.MRBlocks;
-import net.alshanex.magic_realms.registry.MRItems;
+import net.alshanex.magic_realms.registry.MRRecipeRegistry;
+import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.item.crafting.SingleRecipeInput;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.sounds.SoundEvents;
@@ -108,20 +111,21 @@ public class IcePedestalBlock extends BaseEntityBlock {
                 }
                 return ItemInteractionResult.SUCCESS;
             }
-            if (stack.is(MRItems.CONTRACT_PERMANENT.get())) {
+            var match = level.getRecipeManager().getRecipeFor(
+                    MRRecipeRegistry.BLOOD_ALTAR_TYPE.get(),
+                    new SingleRecipeInput(stack),
+                    level
+            );
+            if (match.isPresent()) {
+                BloodAltarRecipe recipe = match.get().value();
+                int useCount = recipe.convertFullStack() ? stack.getCount() : 1;
+                ItemStack inputStack = stack.copyWithCount(useCount);
+                ItemStack baseResult = recipe.getResultItem(level.registryAccess());
+                ItemStack outputStack = baseResult.copyWithCount(baseResult.getCount() * useCount);
                 if (!player.getAbilities().instabuild) {
-                    stack.shrink(1);
+                    stack.shrink(useCount);
                 }
-                pedestal.startBloodPactRitual();
-                level.playSound(null, pos, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 0.9f, 0.85f);
-                return ItemInteractionResult.SUCCESS;
-            }
-            if (stack.is(Items.ARROW)) {
-                int count = stack.getCount();
-                if (!player.getAbilities().instabuild) {
-                    stack.shrink(count);
-                }
-                pedestal.startBloodArrowRitual(count);
+                pedestal.startRitual(inputStack, outputStack);
                 level.playSound(null, pos, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 0.9f, 0.85f);
                 return ItemInteractionResult.SUCCESS;
             }

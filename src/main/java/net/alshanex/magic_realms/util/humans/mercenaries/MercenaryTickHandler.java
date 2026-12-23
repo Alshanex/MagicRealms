@@ -189,6 +189,7 @@ public final class MercenaryTickHandler {
     }
 
     private static void handleStunTick(AbstractMercenaryEntity entity) {
+        entity.resetSanctuaryStunCountIfOutside();
         if (!entity.isStunned()) return;
         if (entity.getStunTimer() <= 0) return;
 

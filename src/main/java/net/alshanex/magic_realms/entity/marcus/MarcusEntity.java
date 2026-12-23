@@ -14,6 +14,7 @@ import io.redspace.ironsspellbooks.registries.SoundRegistry;
 import io.redspace.ironsspellbooks.util.ParticleHelper;
 import net.alshanex.magic_realms.MagicRealms;
 import net.alshanex.magic_realms.entity.chimera.ChimeraEntity;
+import net.alshanex.magic_realms.entity.humans.AbstractMercenaryEntity;
 import net.alshanex.magic_realms.registry.MRDataComponentRegistry;
 import net.alshanex.magic_realms.registry.MREntityRegistry;
 import net.alshanex.magic_realms.registry.MRItems;
@@ -117,6 +118,8 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
             SynchedEntityData.defineId(MarcusEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> DATA_SUMMONING_BLIZZARD =
             SynchedEntityData.defineId(MarcusEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> DATA_THICK_BLIZZARD =
+            SynchedEntityData.defineId(MarcusEntity.class, EntityDataSerializers.BOOLEAN);
 
     public static final int INTRO_SITTING = 0;
     public static final int INTRO_PREPARING = 1;
@@ -133,6 +136,7 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
     private static final int TRANSITION_TICKS = 60;
     private static final int BLIZZARD_SUMMON_TICKS = 45;
     private static final int CLONE_SUMMON_COOLDOWN_TICKS = 200; // 10 seconds
+    private static final int CLONE_SWAP_INTERVAL_TICKS = 80; // 4 seconds
     private static final int FRENZY_DURATION_TICKS = 300; // 15 seconds
     private static final int STUN_DURATION_TICKS = 200; // 10 seconds
     private static final int DEATH_DURATION_TICKS = 600; // 30 seconds (waits for final murmur + vanish)
@@ -156,6 +160,9 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
     private boolean blizzardTriggeredInPhase1 = false;
     private int blizzardSummonTimer = 0;
     private int cloneSummonCooldown = 0;
+    private int cloneSwapCooldown = 0;
+    private int thickBlizzardTimer = 0;
+    private int thickBlizzardCooldown = 80;
     private boolean castDrumBanged = false;
     private boolean killedByTupilaq = false;
     private DamageSource pendingDeathSource = null;
@@ -239,11 +246,13 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
         builder.define(DATA_SHIELD_BAR, 0.0f);
         builder.define(DATA_BLIZZARD, false);
         builder.define(DATA_SUMMONING_BLIZZARD, false);
+        builder.define(DATA_THICK_BLIZZARD, false);
     }
 
     @Override
     protected void registerGoals() {
         this.goalSelector.addGoal(0, new FloatGoal(this));
+        this.goalSelector.addGoal(1, new MarcusCloneSeparationGoal(this, 1.15));
         this.goalSelector.addGoal(2, new MarcusCombatGoal(this));
         this.goalSelector.addGoal(7, new WaterAvoidingRandomStrollGoal(this, 0.9));
         this.goalSelector.addGoal(8, new LookAtPlayerGoal(this, Player.class, 12.0F));
@@ -263,6 +272,7 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
     public float getIceCoat() { return this.entityData.get(DATA_ICE_COAT); }
     public boolean isBlizzardActive() { return this.entityData.get(DATA_BLIZZARD); }
     public boolean isSummoningBlizzard() { return this.entityData.get(DATA_SUMMONING_BLIZZARD); }
+    public boolean isThickBlizzard() { return this.entityData.get(DATA_THICK_BLIZZARD); }
     public int getCloneSummonCooldown() { return this.cloneSummonCooldown; }
 
     public LivingEntity getLastAttackerEntity() {
@@ -609,6 +619,30 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
         if (this.cloneSummonCooldown > 0) {
             this.cloneSummonCooldown--;
         }
+        if (this.thickBlizzardTimer > 0) {
+            this.thickBlizzardTimer--;
+            if (this.thickBlizzardTimer == 70) {
+                this.cloneSummonCooldown = 0;
+                summonIceClone();
+            } else if (this.thickBlizzardTimer == 30) {
+                trySwapWithIceClone();
+            }
+            if (this.thickBlizzardTimer == 0) {
+                this.entityData.set(DATA_THICK_BLIZZARD, false);
+                this.thickBlizzardCooldown = 220;
+            }
+        } else if (this.thickBlizzardCooldown > 0) {
+            this.thickBlizzardCooldown--;
+            if (this.thickBlizzardCooldown == 0) {
+                this.entityData.set(DATA_THICK_BLIZZARD, true);
+                this.thickBlizzardTimer = 100; // 5 seconds of thick whiteout fog
+            }
+        }
+        if (this.cloneSwapCooldown > 0) {
+            this.cloneSwapCooldown--;
+        } else {
+            trySwapWithIceClone();
+        }
 
         if (level() instanceof ServerLevel sl && this.tickCount % 2 == 0) {
             for (int i = 0; i < 18; i++) {
@@ -651,8 +685,12 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
 
     private void stopPhase1Blizzard() {
         this.entityData.set(DATA_SUMMONING_BLIZZARD, false);
+        this.entityData.set(DATA_THICK_BLIZZARD, false);
         this.blizzardSummonTimer = 0;
         this.cloneSummonCooldown = 0;
+        this.cloneSwapCooldown = 0;
+        this.thickBlizzardTimer = 0;
+        this.thickBlizzardCooldown = 80;
         discardIceClones();
         if (!isBlizzardActive()) return;
         this.entityData.set(DATA_BLIZZARD, false);
@@ -676,26 +714,154 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
     }
 
     public boolean summonIceClone() {
-        if (level().isClientSide || !isBlizzardActive() || cloneSummonCooldown > 0 || countAliveIceClones() >= 2) {
+        if (level().isClientSide || !isBlizzardActive() || !isThickBlizzard() || cloneSummonCooldown > 0 || countAliveIceClones() >= 2) {
             return false;
         }
-        double angle = this.random.nextDouble() * Math.PI * 2.0;
-        double x = Math.max(-11.0, Math.min(11.0, getX() + Math.cos(angle) * 3.8));
-        double z = Math.max(-12.0, Math.min(14.0, getZ() + Math.sin(angle) * 3.8));
+        double oldX = getX();
+        double oldZ = getZ();
+
+        List<Player> players = level().getEntitiesOfClass(Player.class, getBoundingBox().inflate(48.0),
+                p -> p.isAlive() && !p.isSpectator());
+        List<MarcusIceCloneEntity> existingClones = level().getEntitiesOfClass(MarcusIceCloneEntity.class, getBoundingBox().inflate(64.0),
+                c -> c.isAlive() && this.getUUID().equals(c.getMasterUUID()));
+
+        // Pick a dash destination outside players' thick-fog visual range (>= 6.0 blocks) and >= 5.0 blocks from clones
+        double bestX = Math.max(-13.0, Math.min(13.0, -oldX));
+        double bestZ = Math.max(-14.0, Math.min(16.0, -oldZ));
+        double bestScore = -1.0;
+
+        for (int attempt = 0; attempt < 28; attempt++) {
+            double cx = -13.0 + this.random.nextDouble() * 26.0;
+            double cz = -14.0 + this.random.nextDouble() * 30.0;
+
+            double dxOld = cx - oldX;
+            double dzOld = cz - oldZ;
+            double distOld = Math.sqrt(dxOld * dxOld + dzOld * dzOld);
+            if (distOld < 5.0) continue;
+
+            boolean farFromClones = true;
+            for (MarcusIceCloneEntity c : existingClones) {
+                double dx = cx - c.getX();
+                double dz = cz - c.getZ();
+                if (dx * dx + dz * dz < 25.0) {
+                    farFromClones = false;
+                    break;
+                }
+            }
+            if (!farFromClones) continue;
+
+            double minPlayerDist = Double.MAX_VALUE;
+            for (Player p : players) {
+                double dx = cx - p.getX();
+                double dz = cz - p.getZ();
+                minPlayerDist = Math.min(minPlayerDist, Math.sqrt(dx * dx + dz * dz));
+            }
+            if (minPlayerDist >= 6.0) {
+                bestX = cx;
+                bestZ = cz;
+                break;
+            }
+            if (minPlayerDist > bestScore) {
+                bestScore = minPlayerDist;
+                bestX = cx;
+                bestZ = cz;
+            }
+        }
+
+        // Always dash to the new spot in the mist and leave the clone behind seamlessly
+        this.teleportTo(bestX, 65.0, bestZ);
 
         MarcusIceCloneEntity clone = new MarcusIceCloneEntity(MREntityRegistry.MARCUS_ICE_CLONE.get(), level());
-        clone.setPos(x, 65.0, z);
+        var maxHpAttr = clone.getAttribute(Attributes.MAX_HEALTH);
+        if (maxHpAttr != null) {
+            maxHpAttr.setBaseValue(Math.max(20.0, this.getMaxHealth() * 0.25));
+            clone.setHealth(clone.getMaxHealth());
+        }
+        var cloneIceAttr = clone.getAttribute(AttributeRegistry.ICE_SPELL_POWER);
+        if (cloneIceAttr != null) {
+            cloneIceAttr.setBaseValue(this.getAttributeValue(AttributeRegistry.ICE_SPELL_POWER));
+        }
+        clone.setPos(oldX, 65.0, oldZ);
         clone.setYRot(this.getYRot());
+        clone.setYHeadRot(this.getYHeadRot());
+        clone.setYBodyRot(this.yBodyRot);
         clone.setMasterUUID(this.getUUID());
         clone.setTarget(this.getTarget());
         level().addFreshEntity(clone);
 
         if (level() instanceof ServerLevel sl) {
-            MagicManager.spawnParticles(sl, ParticleHelper.SNOWFLAKE, x, 66.0, z, 35, 0.5, 0.8, 0.5, 0.12, false);
+            MagicManager.spawnParticles(sl, ParticleHelper.SNOWFLAKE, oldX, 66.0, oldZ, 12, 0.5, 0.7, 0.5, 0.05, false);
+            MagicManager.spawnParticles(sl, ParticleHelper.SNOWFLAKE, bestX, 66.0, bestZ, 12, 0.5, 0.7, 0.5, 0.05, false);
+            confuseNearbyMercenaries(sl);
         }
-        level().playSound(null, x, 66.0, z, SoundRegistry.ICE_CAST.get(), SoundSource.HOSTILE, 1.4f, 1.15f);
         this.cloneSummonCooldown = CLONE_SUMMON_COOLDOWN_TICKS;
+        this.cloneSwapCooldown = CLONE_SWAP_INTERVAL_TICKS;
         return true;
+    }
+
+    private void trySwapWithIceClone() {
+        if (!(level() instanceof ServerLevel sl) || !isBlizzardActive() || !isThickBlizzard()) return;
+        List<Player> players = sl.getEntitiesOfClass(Player.class, getBoundingBox().inflate(48.0),
+                p -> p.isAlive() && !p.isSpectator());
+        if (!isOutsidePlayerVision(getX(), getZ(), players, 6.0)) return;
+
+        List<MarcusIceCloneEntity> eligibleClones = sl.getEntitiesOfClass(MarcusIceCloneEntity.class, getBoundingBox().inflate(64.0),
+                c -> c.isAlive() && this.getUUID().equals(c.getMasterUUID())
+                        && isOutsidePlayerVision(c.getX(), c.getZ(), players, 6.0));
+        if (eligibleClones.isEmpty()) return;
+
+        MarcusIceCloneEntity clone = eligibleClones.get(this.random.nextInt(eligibleClones.size()));
+        double mx = getX(), my = getY(), mz = getZ();
+        float mYaw = getYRot(), mHead = getYHeadRot(), mBody = yBodyRot;
+        double cx = Math.max(-14.0, Math.min(14.0, clone.getX()));
+        double cy = Math.max(64.0, clone.getY());
+        double cz = Math.max(-15.0, Math.min(17.0, clone.getZ()));
+        float cYaw = clone.getYRot(), cHead = clone.getYHeadRot(), cBody = clone.yBodyRot;
+
+        this.teleportTo(cx, cy, cz);
+        this.setYRot(cYaw);
+        this.setYHeadRot(cHead);
+        this.setYBodyRot(cBody);
+        clone.teleportTo(mx, my, mz);
+        clone.setYRot(mYaw);
+        clone.setYHeadRot(mHead);
+        clone.setYBodyRot(mBody);
+
+        MagicManager.spawnParticles(sl, ParticleHelper.SNOWFLAKE, mx, my + 1.0, mz, 10, 0.5, 0.7, 0.5, 0.05, false);
+        MagicManager.spawnParticles(sl, ParticleHelper.SNOWFLAKE, cx, cy + 1.0, cz, 10, 0.5, 0.7, 0.5, 0.05, false);
+
+        confuseNearbyMercenaries(sl);
+        this.cloneSwapCooldown = CLONE_SWAP_INTERVAL_TICKS;
+    }
+
+    private static boolean isOutsidePlayerVision(double x, double z, List<Player> players, double minDist) {
+        double minDistSq = minDist * minDist;
+        for (Player p : players) {
+            double dx = x - p.getX();
+            double dz = z - p.getZ();
+            if (dx * dx + dz * dz < minDistSq) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private void confuseNearbyMercenaries(ServerLevel sl) {
+        List<MarcusIceCloneEntity> clones = sl.getEntitiesOfClass(MarcusIceCloneEntity.class, getBoundingBox().inflate(64.0),
+                c -> c.isAlive() && this.getUUID().equals(c.getMasterUUID()));
+        if (clones.isEmpty()) return;
+
+        for (AbstractMercenaryEntity merc : sl.getEntitiesOfClass(AbstractMercenaryEntity.class, getBoundingBox().inflate(48.0),
+                m -> m.isAlive() && !m.isStunned())) {
+            LivingEntity curTarget = merc.getTarget();
+            if (curTarget == this || curTarget instanceof MarcusIceCloneEntity) {
+                if (this.random.nextFloat() < 0.70f) {
+                    merc.setTarget(clones.get(this.random.nextInt(clones.size())));
+                } else {
+                    merc.setTarget(this);
+                }
+            }
+        }
     }
 
     private void discardIceClones() {

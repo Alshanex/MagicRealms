@@ -14,7 +14,7 @@ import java.util.List;
  * summons/mercenaries and ignoring downed/stunned immortal mercenaries.
  */
 public class MarcusTargetGoal extends TargetGoal {
-    private static final int REEVALUATE_INTERVAL = 15;
+    private static final int REEVALUATE_INTERVAL = 35;
     private final MarcusEntity marcus;
     private int reevaluateTimer = 0;
 
@@ -47,10 +47,12 @@ public class MarcusTargetGoal extends TargetGoal {
         }
         if (--reevaluateTimer <= 0) {
             reevaluateTimer = REEVALUATE_INTERVAL;
-            LivingEntity best = findBestTarget();
-            if (best != null && best != current) {
-                this.targetMob = best;
-                marcus.setTarget(best);
+            if (!marcus.isCasting()) {
+                LivingEntity best = findBestTarget();
+                if (best != null && best != current) {
+                    this.targetMob = best;
+                    marcus.setTarget(best);
+                }
             }
         }
         return true;

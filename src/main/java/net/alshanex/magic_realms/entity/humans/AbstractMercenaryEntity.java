@@ -42,6 +42,7 @@ import net.alshanex.magic_realms.util.humans.mercenaries.personality_management.
 import net.alshanex.magic_realms.util.humans.mercenaries.personality_management.Quirk;
 import net.alshanex.magic_realms.util.humans.mercenaries.HumanStatsManager;
 import net.alshanex.magic_realms.util.humans.titles.TitleManager;
+import net.alshanex.magic_realms.world.dimension.MRDimensions;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
@@ -117,6 +118,7 @@ public abstract class AbstractMercenaryEntity extends NeutralWizard implements I
     private static final byte FLAG_IS_IN_MENU_STATE = -128;
 
     private int stunTimer = 0;
+    private int sanctuaryStunCount = 0;
 
     private boolean fearGoalInitialized = false;
 
@@ -390,7 +392,14 @@ public abstract class AbstractMercenaryEntity extends NeutralWizard implements I
     public void setStunned(boolean stunned) {
         setFlag(FLAG_IS_STUNNED, stunned);
         if (stunned) {
-            this.stunTimer = Config.immortalStunDuration * 20;
+            int baseTicks = Config.immortalStunDuration * 20;
+            if (this.level().dimension().equals(MRDimensions.MARCUS_SANCTUARY)) {
+                this.stunTimer = (int) Math.round(baseTicks * Math.pow(1.5, this.sanctuaryStunCount));
+                this.sanctuaryStunCount++;
+            } else {
+                this.sanctuaryStunCount = 0;
+                this.stunTimer = baseTicks;
+            }
             this.setPose(Pose.SITTING);
             this.setTarget(null);
             this.stopUsingItem();
@@ -404,6 +413,12 @@ public abstract class AbstractMercenaryEntity extends NeutralWizard implements I
     public int getStunTimer() { return stunTimer; }
     /** Called by the tick handler to count down each tick. */
     public void decrementStunTimer() { if (stunTimer > 0) stunTimer--; }
+
+    public void resetSanctuaryStunCountIfOutside() {
+        if (this.sanctuaryStunCount > 0 && !this.level().dimension().equals(MRDimensions.MARCUS_SANCTUARY)) {
+            this.sanctuaryStunCount = 0;
+        }
+    }
 
 
     // Fear
@@ -1278,6 +1293,7 @@ public abstract class AbstractMercenaryEntity extends NeutralWizard implements I
 
         // Transient runtime fields we still persist
         compound.putInt("StunTimer", this.stunTimer);
+        compound.putInt("SanctuaryStunCount", this.sanctuaryStunCount);
 
         // Owner / inventory / spellbook
         OwnerHelper.serializeOwner(compound, summonerUUID);
@@ -1348,6 +1364,7 @@ public abstract class AbstractMercenaryEntity extends NeutralWizard implements I
         if (!savedName.isEmpty()) updateCustomNameWithStars();
 
         this.stunTimer = compound.getInt("StunTimer");
+        this.sanctuaryStunCount = compound.getInt("SanctuaryStunCount");
 
         disabledSpells.clear();
         if (compound.contains("DisabledSpells", 9)) {

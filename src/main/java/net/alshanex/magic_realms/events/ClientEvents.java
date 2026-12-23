@@ -1,5 +1,6 @@
 package net.alshanex.magic_realms.events;
 
+import com.mojang.blaze3d.shaders.FogShape;
 import com.mojang.blaze3d.systems.RenderSystem;
 import io.redspace.ironsspellbooks.registries.SoundRegistry;
 import net.alshanex.magic_realms.MagicRealms;
@@ -14,14 +15,14 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.BossEvent;
 import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.CustomizeGuiOverlayEvent;
-import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
+import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
-import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 
 import static net.alshanex.magic_realms.setup.KeyMappings.OPEN_ASSEMBLY;
 
@@ -29,6 +30,7 @@ import static net.alshanex.magic_realms.setup.KeyMappings.OPEN_ASSEMBLY;
 public class ClientEvents {
     private static final ResourceLocation POWDER_SNOW_OUTLINE = ResourceLocation.withDefaultNamespace("textures/misc/powder_snow_outline.png");
     private static float blizzardIntensity = 0.0f;
+    private static float thickBlizzardIntensity = 0.0f;
     private static int blizzardSoundCooldown = 0;
 
     @SubscribeEvent
@@ -40,13 +42,21 @@ public class ClientEvents {
     private static void updateBlizzardIntensity() {
         Minecraft mc = Minecraft.getInstance();
         boolean active = false;
+        boolean thick = false;
         if (mc.level != null && mc.player != null) {
             for (MarcusEntity marcus : mc.level.getEntitiesOfClass(MarcusEntity.class, mc.player.getBoundingBox().inflate(64.0))) {
                 if (marcus.isAlive() && marcus.isBlizzardActive()) {
                     active = true;
-                    break;
+                    if (marcus.isThickBlizzard()) {
+                        thick = true;
+                    }
                 }
             }
+        }
+        if (thick && active) {
+            thickBlizzardIntensity = Math.min(1.0f, thickBlizzardIntensity + 0.06f);
+        } else {
+            thickBlizzardIntensity = Math.max(0.0f, thickBlizzardIntensity - 0.04f);
         }
         if (active) {
             blizzardIntensity = Math.min(1.0f, blizzardIntensity + 0.04f);
@@ -70,7 +80,7 @@ public class ClientEvents {
         }
     }
 
-    @SubscribeEvent
+    @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
     public static void onBlizzardFogColor(ViewportEvent.ComputeFogColor event) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level != null && mc.level.dimension().equals(MRDimensions.TAVERNKEEPER_TRIAL)) {
@@ -86,26 +96,30 @@ public class ClientEvents {
         event.setBlue(Mth.lerp(t, event.getBlue(), 0.92f));
     }
 
-    @SubscribeEvent
+    @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
     public static void onBlizzardRenderFog(ViewportEvent.RenderFog event) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level != null && mc.level.dimension().equals(MRDimensions.TAVERNKEEPER_TRIAL)) {
             event.setNearPlaneDistance(26.0f);
             event.setFarPlaneDistance(48.0f);
+            event.setFogShape(FogShape.SPHERE);
             event.setCanceled(true);
             return;
         }
         if (blizzardIntensity <= 0.001f) return;
-        float near = Mth.lerp(blizzardIntensity, event.getNearPlaneDistance(), 0.5f);
-        float far = Mth.lerp(blizzardIntensity, event.getFarPlaneDistance(), 11.0f);
+        float baseNear = Mth.lerp(blizzardIntensity, event.getNearPlaneDistance(), 0.5f);
+        float baseFar = Mth.lerp(blizzardIntensity, event.getFarPlaneDistance(), 11.0f);
+        float near = Mth.lerp(thickBlizzardIntensity, baseNear, 0.1f);
+        float far = Mth.lerp(thickBlizzardIntensity, baseFar, 3.6f);
         event.setNearPlaneDistance(near);
-        event.setFarPlaneDistance(Math.max(near + 2.0f, far));
+        event.setFarPlaneDistance(Math.max(near + 1.5f, far));
+        event.setFogShape(FogShape.SPHERE);
         event.setCanceled(true);
     }
 
-    @SubscribeEvent
-    public static void onBlizzardScreenOverlay(RenderGuiLayerEvent.Post event) {
-        if (!event.getName().equals(VanillaGuiLayers.CAMERA_OVERLAYS) || blizzardIntensity <= 0.001f) return;
+    @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
+    public static void onBlizzardScreenOverlay(RenderGuiEvent.Pre event) {
+        if (blizzardIntensity <= 0.001f) return;
         Minecraft mc = Minecraft.getInstance();
         int w = mc.getWindow().getGuiScaledWidth();
         int h = mc.getWindow().getGuiScaledHeight();
@@ -114,22 +128,23 @@ public class ClientEvents {
         RenderSystem.disableDepthTest();
         RenderSystem.depthMask(false);
         RenderSystem.enableBlend();
-        RenderSystem.setShaderColor(0.85f, 0.94f, 1.0f, 0.52f * blizzardIntensity);
+        RenderSystem.setShaderColor(0.85f, 0.94f, 1.0f, 0.55f * blizzardIntensity);
         g.blit(POWDER_SNOW_OUTLINE, 0, 0, w, h, 0.0f, 0.0f, 256, 256, 256, 256);
         RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
 
-        int hazeAlpha = (int) (42 * blizzardIntensity);
-        g.fill(0, 0, w, h, (hazeAlpha << 24) | 0xDDEEFF);
+        int hazeAlpha = (int) (46 * blizzardIntensity + 115 * thickBlizzardIntensity);
+        g.fill(0, 0, w, h, (Math.min(200, hazeAlpha) << 24) | 0xDDEEFF);
 
         double timeSec = System.currentTimeMillis() / 1000.0;
-        for (int i = 0; i < 42; i++) {
+        int streakCount = 42 + (int) (24 * thickBlizzardIntensity);
+        for (int i = 0; i < streakCount; i++) {
             float speed = 180.0f + (i % 5) * 45.0f;
             float sx = (float) (((i * 97.3 + timeSec * speed) % (w + 60)) - 30);
             float sy = (float) (((i * 53.7 + timeSec * (speed * 0.45)) % (h + 40)) - 20);
             int streakW = 8 + (i % 4) * 4;
             int streakH = 1 + (i % 2);
             int alpha = (int) ((110 + (i % 4) * 30) * blizzardIntensity);
-            int color = (alpha << 24) | 0xEAF6FF;
+            int color = (Math.min(255, alpha) << 24) | 0xEAF6FF;
             g.fill((int) sx, (int) sy, (int) sx + streakW, (int) sy + streakH, color);
         }
 
@@ -232,6 +247,7 @@ public class ClientEvents {
     @SubscribeEvent
     public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
         blizzardIntensity = 0.0f;
+        thickBlizzardIntensity = 0.0f;
         blizzardSoundCooldown = 0;
         ClientContractedMercenaries.clear();
     }

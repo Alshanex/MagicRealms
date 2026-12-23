@@ -833,8 +833,34 @@ public class MarcusSanctuaryEvents {
         }
     }
 
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onMarcusEntityInteract(PlayerInteractEvent.EntityInteract event) {
+        if (event.getTarget() instanceof MarcusEntity
+                || event.getTarget() instanceof MarcusIceCloneEntity
+                || event.getTarget() instanceof ChimeraEntity) {
+            event.setCancellationResult(InteractionResult.FAIL);
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onMarcusEntityInteractSpecific(PlayerInteractEvent.EntityInteractSpecific event) {
+        if (event.getTarget() instanceof MarcusEntity
+                || event.getTarget() instanceof MarcusIceCloneEntity
+                || event.getTarget() instanceof ChimeraEntity) {
+            event.setCancellationResult(InteractionResult.FAIL);
+            event.setCanceled(true);
+        }
+    }
+
     @SubscribeEvent
     public static void onIceTombDismount(EntityMountEvent event) {
+        if (event.isMounting() && (event.getEntityMounting() instanceof MarcusEntity
+                || event.getEntityMounting() instanceof MarcusIceCloneEntity
+                || event.getEntityMounting() instanceof ChimeraEntity)) {
+            event.setCanceled(true);
+            return;
+        }
         if (!event.isDismounting()) return;
         if (!(event.getEntity() instanceof Player player) || player.isCreative() || player.isSpectator()) return;
         if (event.getEntityBeingMounted() instanceof IceTombEntity tomb

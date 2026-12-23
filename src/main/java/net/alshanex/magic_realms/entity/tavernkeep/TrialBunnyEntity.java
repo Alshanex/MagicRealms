@@ -7,6 +7,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
@@ -85,6 +87,31 @@ public class TrialBunnyEntity extends Rabbit {
     }
 
     @Override
+    public boolean isPickable() {
+        return false;
+    }
+
+    @Override
+    public boolean canBeLeashed() {
+        return false;
+    }
+
+    @Override
+    protected boolean canRide(Entity vehicle) {
+        return false;
+    }
+
+    @Override
+    public boolean skipAttackInteraction(Entity entity) {
+        return true;
+    }
+
+    @Override
+    public InteractionResult mobInteract(Player player, InteractionHand hand) {
+        return InteractionResult.FAIL;
+    }
+
+    @Override
     public boolean removeWhenFarAway(double distanceToClosestPlayer) {
         return false;
     }
@@ -151,11 +178,17 @@ public class TrialBunnyEntity extends Rabbit {
         this.getNavigation().stop();
         this.getLookControl().setLookAt(player, 30.0F, 30.0F);
 
-        double cMinX = arenaCenterX - 5.6;
-        double cMaxX = arenaCenterX + 5.9;
-        double cMinZ = -5.6;
-        double cMaxZ = 5.9;
+        double cMinX = arenaCenterX - 6.5;
+        double cMaxX = arenaCenterX + 7.5;
+        double cMinZ = -6.5;
+        double cMaxZ = 7.5;
         boolean inCenterZone = getX() >= cMinX && getX() <= cMaxX && getZ() >= cMinZ && getZ() <= cMaxZ;
+
+        boolean onDais = Math.abs(getX() - (arenaCenterX + 0.5)) <= 1.8 && Math.abs(getZ() - 0.5) <= 1.8;
+        double groundY = onDais ? 65.0 : 64.0;
+        if (getY() < groundY) {
+            setPos(getX(), groundY, getZ());
+        }
 
         if (inCenterZone) {
             this.noPhysics = true;
@@ -166,12 +199,10 @@ public class TrialBunnyEntity extends Rabbit {
             double vx = dist > 0.01 ? (dx / dist) * stepSpeed : 0.0;
             double vz = dist > 0.01 ? (dz / dist) * stepSpeed : 0.0;
 
-            boolean onDais = Math.abs(getX() - (arenaCenterX + 0.5)) <= 1.6 && Math.abs(getZ() - 0.5) <= 1.6;
-            double groundY = onDais ? 65.0 : 64.0;
-            double vy = getDeltaMovement().y - 0.08;
-            if (getY() <= groundY + 0.02) {
+            double vy = Math.max(-0.25, getDeltaMovement().y - 0.08);
+            if (getY() <= groundY + 0.05) {
                 setPos(getX(), groundY, getZ());
-                vy = 0.28; // Small hop arc while crossing the center zone
+                vy = 0.26; // Small hop arc while crossing the center zone
             }
             setDeltaMovement(vx, vy, vz);
             if (dist > 0.01) {
@@ -181,6 +212,9 @@ public class TrialBunnyEntity extends Rabbit {
                 yHeadRot = yaw;
             }
         } else {
+            if (this.noPhysics && getY() < 64.05) {
+                setPos(getX(), 64.05, getZ());
+            }
             this.noPhysics = false;
             this.getMoveControl().setWantedPosition(player.getX(), 64.0, player.getZ(), 1.0);
         }

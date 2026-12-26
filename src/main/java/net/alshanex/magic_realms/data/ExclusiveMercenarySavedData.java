@@ -32,24 +32,37 @@ public class ExclusiveMercenarySavedData extends SavedData {
     }
 
     public boolean contains(EntityType<?> type) {
-        ResourceLocation id = BuiltInRegistries.ENTITY_TYPE.getKey(type);
+        return containsKey(BuiltInRegistries.ENTITY_TYPE.getKey(type));
+    }
+
+    public boolean containsKey(ResourceLocation id) {
         return activeExclusives.containsKey(id);
     }
 
     @Nullable
     public UUID getUUID(EntityType<?> type) {
-        ResourceLocation id = BuiltInRegistries.ENTITY_TYPE.getKey(type);
+        return getUUIDByKey(BuiltInRegistries.ENTITY_TYPE.getKey(type));
+    }
+
+    @Nullable
+    public UUID getUUIDByKey(ResourceLocation id) {
         return activeExclusives.get(id);
     }
 
     public void register(EntityType<?> type, UUID uuid) {
-        ResourceLocation id = BuiltInRegistries.ENTITY_TYPE.getKey(type);
+        registerKey(BuiltInRegistries.ENTITY_TYPE.getKey(type), uuid);
+    }
+
+    public void registerKey(ResourceLocation id, UUID uuid) {
         activeExclusives.put(id, uuid);
         setDirty();
     }
 
     public void unregisterIfMatches(EntityType<?> type, UUID uuid) {
-        ResourceLocation id = BuiltInRegistries.ENTITY_TYPE.getKey(type);
+        unregisterKeyIfMatches(BuiltInRegistries.ENTITY_TYPE.getKey(type), uuid);
+    }
+
+    public void unregisterKeyIfMatches(ResourceLocation id, UUID uuid) {
         UUID existing = activeExclusives.get(id);
         if (existing != null && existing.equals(uuid)) {
             activeExclusives.remove(id);

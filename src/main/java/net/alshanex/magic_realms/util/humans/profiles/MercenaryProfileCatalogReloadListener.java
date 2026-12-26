@@ -1,4 +1,4 @@
-package net.alshanex.magic_realms.util.humans.bandits;
+package net.alshanex.magic_realms.util.humans.profiles;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonElement;
@@ -13,34 +13,34 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-public class BanditProfileCatalogReloadListener extends SimpleJsonResourceReloadListener {
+public class MercenaryProfileCatalogReloadListener extends SimpleJsonResourceReloadListener {
 
     private static final Gson GSON = new Gson();
-    private static final String FOLDER = "mercenaries/bandit_profiles";
+    private static final String FOLDER = "mercenaries/profiles";
 
-    public BanditProfileCatalogReloadListener() {
+    public MercenaryProfileCatalogReloadListener() {
         super(GSON, FOLDER);
     }
 
     @Override
     protected void apply(Map<ResourceLocation, JsonElement> map, ResourceManager resourceManager, ProfilerFiller profiler) {
-        List<BanditProfile> loaded = new ArrayList<>();
+        List<MercenaryProfile> loaded = new ArrayList<>();
 
         for (Map.Entry<ResourceLocation, JsonElement> entry : map.entrySet()) {
             ResourceLocation key = entry.getKey();
-            BanditProfile.BODY_CODEC.parse(JsonOps.INSTANCE, entry.getValue())
+            MercenaryProfile.BODY_CODEC.parse(JsonOps.INSTANCE, entry.getValue())
                     .resultOrPartial(err -> MagicRealms.LOGGER.error(
-                            "Failed to parse bandit profile {}: {}", key, err))
+                            "Failed to parse mercenary profile {}: {}", key, err))
                     .ifPresent(def -> loaded.add(def.withId(key.toString())));
         }
 
-        BanditProfileCatalog catalog = new BanditProfileCatalog(loaded);
-        BanditProfileCatalogHolder.setServer(catalog);
+        MercenaryProfileCatalog catalog = new MercenaryProfileCatalog(loaded);
+        MercenaryProfileCatalogHolder.setServer(catalog);
 
         if (catalog.isEmpty()) {
-            MagicRealms.LOGGER.debug("Bandit profile catalog loaded empty - no bandit_profiles JSONs found");
+            MagicRealms.LOGGER.debug("Mercenary profile catalog loaded empty - no profiles JSONs found");
         } else {
-            MagicRealms.LOGGER.debug("Bandit profile catalog rebuilt: {} profiles", catalog.size());
+            MagicRealms.LOGGER.debug("Mercenary profile catalog rebuilt: {} profiles", catalog.size());
         }
     }
 }

@@ -1,7 +1,8 @@
 package net.alshanex.magic_realms.util.reputation;
 
 import net.alshanex.magic_realms.data.GodsReputationData;
-import net.alshanex.magic_realms.entity.humans.HostileRandomHumanEntity;
+import net.alshanex.magic_realms.entity.humans.RandomHumanEntity;
+import net.alshanex.magic_realms.registry.MREntityRegistry;
 import net.alshanex.magic_realms.network.ClaimRaidSpoilPacket;
 import net.alshanex.magic_realms.network.OpenRaidSpoilsPacket;
 import net.minecraft.ChatFormatting;
@@ -55,7 +56,8 @@ public final class RaidManagerHelper {
             BlockPos candidate = BlockPos.containing(spawnPos.getX() + 0.5 + ox, spawnPos.getY(), spawnPos.getZ() + 0.5 + oz);
             BlockPos surface = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, candidate);
 
-            HostileRandomHumanEntity bandit = new HostileRandomHumanEntity(level, groupsSpawned);
+            RandomHumanEntity bandit = new RandomHumanEntity(MREntityRegistry.HUMAN.get(), level);
+            bandit.setFaction(GodsReputationData.GodFaction.ERADICATORS);
             bandit.moveTo(surface.getX() + 0.5, surface.getY(), surface.getZ() + 0.5, level.random.nextFloat() * 360.0f, 0.0f);
             bandit.finalizeSpawn(level, level.getCurrentDifficultyAt(surface), MobSpawnType.EVENT, null);
             var followRange = bandit.getAttribute(Attributes.FOLLOW_RANGE);
@@ -80,7 +82,7 @@ public final class RaidManagerHelper {
         Iterator<UUID> it = ids.iterator();
         while (it.hasNext()) {
             Entity e = level.getEntity(it.next());
-            if (e instanceof HostileRandomHumanEntity bandit && bandit.isAlive()) {
+            if (e instanceof RandomHumanEntity bandit && bandit.isAlive()) {
                 count++;
             } else {
                 it.remove();
@@ -97,7 +99,7 @@ public final class RaidManagerHelper {
         float total = 0.0f;
         for (UUID id : ids) {
             Entity e = level.getEntity(id);
-            if (e instanceof HostileRandomHumanEntity bandit && bandit.isAlive()) {
+            if (e instanceof RandomHumanEntity bandit && bandit.isAlive()) {
                 total += bandit.getHealth();
             }
         }
@@ -183,7 +185,7 @@ public final class RaidManagerHelper {
         if (raid.isStopped()) {
             for (UUID id : ext.magic_realms$getRaidBandits()) {
                 Entity e = level.getEntity(id);
-                if (e instanceof HostileRandomHumanEntity bandit) {
+                if (e instanceof RandomHumanEntity bandit) {
                     bandit.leaveRaid();
                 }
             }

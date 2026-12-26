@@ -16,7 +16,6 @@ import net.alshanex.magic_realms.entity.humans.exclusive.jara.JaraEntity;
 import net.alshanex.magic_realms.entity.humans.exclusive.lilac.LilacEntity;
 import net.alshanex.magic_realms.entity.flying_arrow.FloatingArrowEntity;
 import net.alshanex.magic_realms.entity.humans.RandomHumanEntity;
-import net.alshanex.magic_realms.entity.humans.HostileRandomHumanEntity;
 import net.alshanex.magic_realms.entity.slime.MagicSlimeEntity;
 import net.alshanex.magic_realms.entity.slime.SummonedMagicSlimeEntity;
 import net.alshanex.magic_realms.entity.marcus.MarcusEntity;
@@ -48,12 +47,6 @@ public class MREntityRegistry {
                     .sized(.6f, 1.8f)
                     .clientTrackingRange(64)
                     .build(ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "mercenary").toString()));
-
-    public static final DeferredHolder<EntityType<?>, EntityType<HostileRandomHumanEntity>> HOSTILE_HUMAN =
-            ENTITIES.register("bandit", () -> EntityType.Builder.<HostileRandomHumanEntity>of(HostileRandomHumanEntity::new, MobCategory.MONSTER)
-                    .sized(.6f, 1.8f)
-                    .clientTrackingRange(64)
-                    .build(ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "bandit").toString()));
 
     public static final DeferredHolder<EntityType<?>, EntityType<TavernKeeperEntity>> TAVERNKEEP =
             ENTITIES.register("tavernkeep", () -> EntityType.Builder.<TavernKeeperEntity>of(TavernKeeperEntity::new, MobCategory.MONSTER)

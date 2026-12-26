@@ -3,6 +3,9 @@ package net.alshanex.magic_realms.events;
 import net.alshanex.magic_realms.MagicRealms;
 import net.alshanex.magic_realms.data.ExclusiveMercenarySavedData;
 import net.alshanex.magic_realms.entity.humans.AbstractMercenaryEntity;
+import net.alshanex.magic_realms.entity.humans.RandomHumanEntity;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
 import net.neoforged.bus.api.EventPriority;
@@ -18,6 +21,28 @@ public class ExclusiveMercenaryTracker {
 
     public static boolean canSpawnExclusiveMercenary(ServerLevel level, EntityType<?> entityType) {
         return !ExclusiveMercenarySavedData.get(level).contains(entityType);
+    }
+
+    public static boolean canSpawnExclusiveProfile(ServerLevel level, String profileId) {
+        ResourceLocation key = profileKey(profileId);
+        return key == null || !ExclusiveMercenarySavedData.get(level).containsKey(key);
+    }
+
+    public static ResourceLocation profileKey(String profileId) {
+        ResourceLocation loc = ResourceLocation.tryParse(profileId);
+        if (loc == null) return null;
+        return ResourceLocation.fromNamespaceAndPath(loc.getNamespace(), "profile/" + loc.getPath());
+    }
+
+    private static ResourceLocation getExclusiveKey(AbstractMercenaryEntity mercenary) {
+        if (mercenary instanceof RandomHumanEntity rh && rh.hasProfile()) {
+            var profile = rh.getProfile();
+            if (profile != null && profile.exclusive()) {
+                ResourceLocation key = profileKey(rh.getProfileId());
+                if (key != null) return key;
+            }
+        }
+        return BuiltInRegistries.ENTITY_TYPE.getKey(mercenary.getType());
     }
 
     public static List<EntityType<?>> getAvailableExclusiveMercenaries(ServerLevel level, List<EntityType<?>> allExclusiveTypes) {
@@ -45,21 +70,21 @@ public class ExclusiveMercenaryTracker {
         }
 
         ExclusiveMercenarySavedData data = ExclusiveMercenarySavedData.get(serverLevel);
-        EntityType<?> entityType = mercenary.getType();
+        ResourceLocation exclusiveKey = getExclusiveKey(mercenary);
         UUID entityUUID = mercenary.getUUID();
-        UUID existing = data.getUUID(entityType);
+        UUID existing = data.getUUIDByKey(exclusiveKey);
 
         if (existing != null) {
             if (!existing.equals(entityUUID)) {
                 MagicRealms.LOGGER.debug("Blocked duplicate exclusive mercenary {} (existing: {}, duplicate: {})",
-                        entityType.getDescriptionId(), existing, entityUUID);
+                        exclusiveKey, existing, entityUUID);
                 event.setCanceled(true);
                 mercenary.discard();
             }
             return;
         }
 
-        data.register(entityType, entityUUID);
+        data.registerKey(exclusiveKey, entityUUID);
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
@@ -74,6 +99,6 @@ public class ExclusiveMercenaryTracker {
             return;
         }
 
-        ExclusiveMercenarySavedData.get(serverLevel).unregisterIfMatches(mercenary.getType(), mercenary.getUUID());
+        ExclusiveMercenarySavedData.get(serverLevel).unregisterKeyIfMatches(getExclusiveKey(mercenary), mercenary.getUUID());
     }
 }

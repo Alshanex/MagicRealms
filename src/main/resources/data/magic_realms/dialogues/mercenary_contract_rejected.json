@@ -1,0 +1,12 @@
+{
+    "pages":  [
+                  {
+                      "translate":  "message.magic_realms.generic"
+                  }
+              ],
+    "with":  [
+                 {
+                     "value":  "magic_realms:contract_rejection"
+                 }
+             ]
+}

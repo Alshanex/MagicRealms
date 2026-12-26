@@ -2,7 +2,7 @@ package net.alshanex.magic_realms.events;
 
 import net.alshanex.magic_realms.MagicRealms;
 import net.alshanex.magic_realms.entity.humans.AbstractMercenaryEntity;
-import net.alshanex.magic_realms.entity.humans.HostileRandomHumanEntity;
+import net.alshanex.magic_realms.entity.humans.RandomHumanEntity;
 import net.alshanex.magic_realms.data.GodsReputationData;
 import net.alshanex.magic_realms.util.ModTags;
 import net.alshanex.magic_realms.util.reputation.GodsReputationManager;
@@ -97,14 +97,25 @@ public class GodsReputationEvents {
                 GodsReputationManager.shiftReputation(killer, -6, null);
                 return;
             }
-            if (victim instanceof AbstractMercenaryEntity && !(victim instanceof HostileRandomHumanEntity)) {
-                GodsReputationManager.shiftReputation(killer, -10, null);
+            if (victim instanceof AbstractMercenaryEntity merc) {
+                if (merc.getSummonerUUID() != null) {
+                    GodsReputationManager.shiftReputation(killer, -10, null);
+                } else {
+                    switch (merc.getFaction()) {
+                        case ERADICATORS -> GodsReputationManager.shiftReputation(killer, 3, null);
+                        case PRESERVATIONISTS -> GodsReputationManager.shiftReputation(killer, -6, null);
+                        case NEUTRAL -> GodsReputationManager.shiftReputation(killer, -10, null);
+                    }
+                }
                 return;
             }
         }
 
         // Actions preserving humanity
-        if (victim instanceof HostileRandomHumanEntity bandit && bandit.getSummonerUUID() != null) {
+        if (victim instanceof AbstractMercenaryEntity merc) {
+            if (merc.getSummonerUUID() == null && merc.getFaction() == GodsReputationData.GodFaction.ERADICATORS) {
+                GodsReputationManager.shiftReputation(killer, 3, null);
+            }
             return;
         }
         if (victim.getType().is(ModTags.REP_PRESERVATIONISTS_MAJOR)) {
@@ -190,8 +201,8 @@ public class GodsReputationEvents {
         if (!(event.getEntity() instanceof Mob mob)) return;
         LivingEntity newTarget = event.getNewAboutToBeSetTarget();
 
-        if (mob instanceof Raider && newTarget instanceof HostileRandomHumanEntity bandit && bandit.isInRaid()) {
-            if (mob.getLastHurtByMob() != bandit) {
+        if (mob instanceof Raider && newTarget instanceof RandomHumanEntity merc && merc.isInRaid()) {
+            if (mob.getLastHurtByMob() != merc) {
                 event.setCanceled(true);
             }
             return;
@@ -199,9 +210,7 @@ public class GodsReputationEvents {
 
         if (!(newTarget instanceof Player player)) return;
 
-        boolean isEradicatorAlly = mob instanceof Raider
-                || mob instanceof Vex
-                || (mob instanceof HostileRandomHumanEntity bandit && bandit.isContractable());
+        boolean isEradicatorAlly = mob instanceof Raider || mob instanceof Vex;
         if (!isEradicatorAlly) return;
 
         if (GodsReputationManager.getReputation(player) <= -20 && mob.getLastHurtByMob() != player) {

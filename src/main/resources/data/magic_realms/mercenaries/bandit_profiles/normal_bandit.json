@@ -1,6 +1,0 @@
-{
-  "weight": 5,
-  "loot_table": "minecraft:entities/vindicator",
-  "immortal": false,
-  "in_random_pool": false
-}

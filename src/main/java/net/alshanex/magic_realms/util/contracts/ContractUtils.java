@@ -15,6 +15,7 @@ import net.alshanex.magic_realms.util.humans.mercenaries.EntitySnapshot;
 import net.alshanex.magic_realms.util.humans.mercenaries.chat.MercenarySpeechHelper;
 import net.alshanex.magic_realms.util.humans.mercenaries.personality_management.MercenaryRelationManager;
 import net.alshanex.magic_realms.util.reputation.GodsReputationManager;
+import net.alshanex.magic_realms.util.rpgdialogues.values.ContractRejectionValue;
 import net.pixeldreamstudios.rpgdialogue.murmur.MurmurManager;
 import net.minecraft.ChatFormatting;
 import net.minecraft.nbt.CompoundTag;
@@ -33,7 +34,8 @@ import net.minecraft.world.level.Level;
 import net.pixeldreamstudios.rpgdialogue.dialogue.DialogueManager;
 
 import javax.annotation.Nullable;
-import net.alshanex.magic_realms.entity.humans.HostileRandomHumanEntity;
+import net.alshanex.magic_realms.data.GodsReputationData;
+import net.alshanex.magic_realms.entity.humans.AbstractMercenaryEntity;
 
 public class ContractUtils {
     public static void handlePermanentContractCreation(Player player,
@@ -171,64 +173,65 @@ public class ContractUtils {
      * </ul>
      */
     private static boolean canEstablishOrRenewContract(Player player, AbstractMercenaryEntity humanEntity) {
-        if (humanEntity instanceof HostileRandomHumanEntity bandit) {
-            if (!bandit.isContractable()) {
-                return false;
-            }
-            if (GodsReputationManager.getReputation(player) > -20) {
-                if (player instanceof ServerPlayer serverPlayer) {
-                    Component msg = Component.translatable("message.magic_realms.bandit.refuse_non_eradicator");
-                    MurmurManager.speak(humanEntity, msg, MurmurManager.EARSHOT);
-                    serverPlayer.connection.send(new ClientboundSetActionBarTextPacket(msg.copy().withStyle(ChatFormatting.RED)));
-                }
-                return false;
-            }
-            if (MercenaryRelationManager.getRelation(humanEntity, player.getUUID()) <= -50) {
-                if (player instanceof ServerPlayer serverPlayer) {
-                    Component msg = Component.translatable("message.magic_realms.relation.refuse_contract");
-                    MurmurManager.speak(humanEntity, msg, MurmurManager.EARSHOT);
-                    serverPlayer.connection.send(new ClientboundSetActionBarTextPacket(msg.copy().withStyle(ChatFormatting.RED)));
-                }
-                return false;
-            }
-            return true;
+        if (!humanEntity.isContractable() || humanEntity.isInRaid()) {
+            return false;
         }
 
+        GodsReputationData.GodFaction mercFaction = humanEntity.getFaction();
+        GodsReputationData.GodFaction playerFaction = GodsReputationManager.getFaction(player);
+
         if (!ExclusiveContractRequirements.isEradicatorExclusive(humanEntity)
-                && GodsReputationManager.isEnemyOfHumanity(player)) {
-            if (player instanceof ServerPlayer serverPlayer) {
-                Component msg = Component.translatable("message.magic_realms.reputation.mercenary_refuse_contract");
-                MurmurManager.speak(humanEntity, msg, MurmurManager.EARSHOT);
-                serverPlayer.connection.send(new ClientboundSetActionBarTextPacket(msg.copy().withStyle(ChatFormatting.RED)));
+                && mercFaction != GodsReputationData.GodFaction.NEUTRAL) {
+            if (playerFaction != GodsReputationData.GodFaction.NEUTRAL && playerFaction != mercFaction) {
+                String key = mercFaction == GodsReputationData.GodFaction.ERADICATORS
+                        ? "message.magic_realms.contract.reject.player_faction.eradicators"
+                        : "message.magic_realms.contract.reject.player_faction.preservationists";
+                openContractRejectionDialogue(player, humanEntity, Component.translatable(key));
+                return false;
             }
+            for (AbstractMercenaryEntity other : player.level().getEntitiesOfClass(
+                    AbstractMercenaryEntity.class,
+                    player.getBoundingBox().inflate(128.0),
+                    m -> m.isAlive() && player.getUUID().equals(m.getSummonerUUID()))) {
+                GodsReputationData.GodFaction otherFaction = other.getFaction();
+                if (otherFaction != GodsReputationData.GodFaction.NEUTRAL && otherFaction != mercFaction) {
+                    String key = mercFaction == GodsReputationData.GodFaction.ERADICATORS
+                            ? "message.magic_realms.contract.reject.opposed_mercs.eradicators"
+                            : "message.magic_realms.contract.reject.opposed_mercs.preservationists";
+                    openContractRejectionDialogue(player, humanEntity, Component.translatable(key));
+                    return false;
+                }
+            }
+        } else if (!ExclusiveContractRequirements.isEradicatorExclusive(humanEntity)
+                && GodsReputationManager.isEnemyOfHumanity(player)) {
+            openContractRejectionDialogue(player, humanEntity,
+                    Component.translatable("message.magic_realms.reputation.mercenary_refuse_contract"));
             return false;
         }
         PersonalityData personality = humanEntity.getData(MRDataAttachments.PERSONALITY);
         if (personality != null && "pious".equals(personality.getArchetypeId()) && GodsReputationManager.isDistrusted(player)) {
-            if (player instanceof ServerPlayer serverPlayer) {
-                Component msg = Component.translatable("message.magic_realms.reputation.pious_refuse_contract");
-                MurmurManager.speak(humanEntity, msg, MurmurManager.EARSHOT);
-                serverPlayer.connection.send(new ClientboundSetActionBarTextPacket(msg.copy().withStyle(ChatFormatting.GOLD)));
-            }
+            openContractRejectionDialogue(player, humanEntity,
+                    Component.translatable("message.magic_realms.reputation.pious_refuse_contract"));
             return false;
         }
         if (MercenaryRelationManager.getRelation(humanEntity, player.getUUID()) <= -50) {
-            if (player instanceof ServerPlayer serverPlayer) {
-                Component msg = Component.translatable("message.magic_realms.relation.refuse_contract");
-                MurmurManager.speak(humanEntity, msg, MurmurManager.EARSHOT);
-                serverPlayer.connection.send(new ClientboundSetActionBarTextPacket(msg.copy().withStyle(ChatFormatting.RED)));
-            }
+            openContractRejectionDialogue(player, humanEntity,
+                    Component.translatable("message.magic_realms.relation.refuse_contract"));
             return false;
         }
         Component exclusiveLock = ExclusiveContractRequirements.checkRequirement(player, humanEntity);
         if (exclusiveLock != null) {
-            if (player instanceof ServerPlayer serverPlayer) {
-                MurmurManager.speak(humanEntity, exclusiveLock, MurmurManager.EARSHOT);
-                serverPlayer.connection.send(new ClientboundSetActionBarTextPacket(exclusiveLock.copy().withStyle(ChatFormatting.GOLD)));
-            }
+            openContractRejectionDialogue(player, humanEntity, exclusiveLock);
             return false;
         }
         return true;
+    }
+
+    private static void openContractRejectionDialogue(Player player, AbstractMercenaryEntity humanEntity, Component msg) {
+        if (player instanceof ServerPlayer serverPlayer) {
+            ContractRejectionValue.setPendingMessage(serverPlayer.getUUID(), msg);
+            DialogueManager.open(serverPlayer, ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "mercenary_contract_rejected"), humanEntity);
+        }
     }
 
     public static void handleContractInteraction(Player player,

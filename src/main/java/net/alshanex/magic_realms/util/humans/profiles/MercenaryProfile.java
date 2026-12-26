@@ -1,4 +1,4 @@
-package net.alshanex.magic_realms.util.humans.bandits;
+package net.alshanex.magic_realms.util.humans.profiles;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
@@ -9,9 +9,9 @@ import io.redspace.ironsspellbooks.api.registry.SpellRegistry;
 import io.redspace.ironsspellbooks.api.spells.AbstractSpell;
 import io.redspace.ironsspellbooks.api.spells.SchoolType;
 import net.alshanex.magic_realms.MagicRealms;
+import net.alshanex.magic_realms.data.GodsReputationData;
 import net.alshanex.magic_realms.util.humans.combat.CombatClass;
 import net.alshanex.magic_realms.util.humans.combat.CombatClasses;
-import net.alshanex.magic_realms.util.humans.mercenaries.EntityClass;
 import net.alshanex.magic_realms.util.humans.mercenaries.Gender;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -29,39 +29,10 @@ import net.minecraft.world.level.storage.loot.LootTable;
 import java.util.*;
 
 /**
- * Datapack-loaded bandit profile. Each file at {@code data/magic_realms/mercenaries/bandit_profiles/<name>.json} becomes one of these,
- * with its id taken from the file path (e.g. {@code "magic_realms:giant_warrior"}).
- *
- * <p>A profile is a "stamp" applied to a {@code HostileRandomHumanEntity} during initialization. Each
- * field is optional: if omitted, the entity falls back to the random roll used by an unprofiled bandit.
- *
- * <p>Difficulty is expressed through {@code star_level}, {@code attribute_boosts}, {@code equipment} and
- * {@code titles} rather than through a level range. The old {@code min_level_*} / {@code max_level_*} fields are
- * gone along with the leveling system - a profile that wants a tougher bandit should grant it titles whose rewards
- * do the work, which also means the buff is visible to the player rather than an invisible stat multiplier.
- *
- * <p>{@code titles} is a list of title ids (from {@code mercenaries/titles/}) granted outright at spawn, bypassing
- * their normal requirements. All of their rewards - attributes, passive effects, on-hit procs, damage scaling -
- * apply exactly as they would for an earned title. {@code displayed_title} optionally pins which one shows above
- * the bandit's name; if omitted, the highest-priority non-hidden granted title is used automatically.
- *
- * <p>For mages, three spell-selection modes are available, in priority order:
- * <ol>
- *     <li>{@code explicit_spells} — exact spell ids inscribed onto the entity.</li>
- *     <li>{@code spells_tag} (+ optional {@code spells_tag_pick_count}) — pull from a tag, optionally picking N at random.</li>
- *     <li>Fall through to the regular {@code SpellListGenerator}.</li>
- * </ol>
- *
- * <p>{@code attribute_boosts} are flat modifiers applied <em>after</em> all class attribute math runs, so they
- * stack cleanly on top of regular stats — useful for "boss" profiles that double health or buff damage.
- *
- * <h3>Combat class</h3>
- * <p>Bare names are namespaced into {@code magic_realms} automatically, so {@code "mage"}, {@code "MAGE"} and
- * {@code "magic_realms:mage"} all resolve to the same class and every pre-existing profile JSON keeps working
- * unchanged. Addon or datapack-added classes can be referenced with their full id, e.g. {@code "magic_realms:support_mage"} or
- * {@code "othermod:necromancer"}.
+ * Datapack-loaded mercenary profile. Each file at {@code data/<ns>/mercenaries/profiles/<name>.json}
+ * becomes one of these, with its id taken from the file path (e.g. {@code "magic_realms:frost_warden"}).
  */
-public record BanditProfile(
+public record MercenaryProfile(
         String id,
         int weight,
 
@@ -72,14 +43,18 @@ public record BanditProfile(
         Optional<Boolean> isArcher,
         Optional<Integer> starLevel,
 
-        // Titles granted at spawn (replaces the old level configuration)
+        // Faction & hostility
+        Optional<GodsReputationData.GodFaction> faction,
+        Optional<Integer> hostileThreshold,
+
+        // Titles granted at spawn
         List<ResourceLocation> titles,
         Optional<ResourceLocation> displayedTitle,
 
         // Visuals
         Optional<Float> entityScale,
         Optional<String> overrideName,
-        Optional<ResourceLocation> skinPreset,
+        Optional<ResourceLocation> texture,
 
         // Magic schools (mage profiles)
         List<ResourceLocation> magicSchools,
@@ -104,12 +79,15 @@ public record BanditProfile(
         boolean immortal,
         Optional<String> fixedPersonalityId,
         boolean inRandomPool,
-        boolean contractable
+        boolean contractable,
+        boolean exclusive,
+        Optional<UnlockRequirement> unlockRequirement
 ) {
 
-    public static final BanditProfile EMPTY = new BanditProfile(
+    public static final MercenaryProfile EMPTY = new MercenaryProfile(
             "", 1,
             Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
+            Optional.empty(), Optional.empty(),
             List.of(), Optional.empty(),
             Optional.empty(), Optional.empty(), Optional.empty(),
             List.of(), Optional.empty(),
@@ -117,15 +95,35 @@ public record BanditProfile(
             Map.of(),
             List.of(),
             Optional.empty(),
-            false, false, Optional.empty(), true, true
+            false, false, Optional.empty(), true, true,
+            false, Optional.empty()
     );
 
-    /**
-     * Attribute boost: a target attribute id plus an {@link AttributeModifier}. The attribute is stored as a {@link ResourceLocation} rather
-     * than a {@code Holder<Attribute>} because vanilla attributes ({@code minecraft:max_health}, etc.) live in the datapack registry and aren't
-     * resolvable through {@code BuiltInRegistries.ATTRIBUTE} at codec-parse time. The applier resolves the id against the
-     * entity's registries when applying the boost.
-     */
+    public record FoodRequirement(ResourceLocation item, int count) {
+        public static final Codec<FoodRequirement> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                ResourceLocation.CODEC.fieldOf("item").forGetter(FoodRequirement::item),
+                Codec.intRange(1, Integer.MAX_VALUE).optionalFieldOf("count", 1).forGetter(FoodRequirement::count)
+        ).apply(instance, FoodRequirement::new));
+    }
+
+    public record UnlockRequirement(
+            Optional<Integer> minReputation,
+            Optional<Integer> maxReputation,
+            Optional<FoodRequirement> minFoodEaten,
+            Optional<ResourceLocation> requiresBossKillWithItem,
+            Optional<ResourceLocation> requiredMaxSpell,
+            Optional<String> lockMessage
+    ) {
+        public static final Codec<UnlockRequirement> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                Codec.INT.optionalFieldOf("min_reputation").forGetter(UnlockRequirement::minReputation),
+                Codec.INT.optionalFieldOf("max_reputation").forGetter(UnlockRequirement::maxReputation),
+                FoodRequirement.CODEC.optionalFieldOf("min_food_eaten").forGetter(UnlockRequirement::minFoodEaten),
+                ResourceLocation.CODEC.optionalFieldOf("requires_boss_kill_with_item").forGetter(UnlockRequirement::requiresBossKillWithItem),
+                ResourceLocation.CODEC.optionalFieldOf("required_max_spell").forGetter(UnlockRequirement::requiredMaxSpell),
+                Codec.STRING.optionalFieldOf("lock_message").forGetter(UnlockRequirement::lockMessage)
+        ).apply(instance, UnlockRequirement::new));
+    }
+
     public record AttributeBoost(ResourceLocation attribute, AttributeModifier modifier) {
         public static final Codec<AttributeBoost> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 ResourceLocation.CODEC.fieldOf("attribute").forGetter(AttributeBoost::attribute),
@@ -133,9 +131,6 @@ public record BanditProfile(
         ).apply(instance, AttributeBoost::new));
     }
 
-    /**
-     * Codec for a combat class id.
-     */
     private static final Codec<ResourceLocation> COMBAT_CLASS_ID_CODEC = Codec.STRING.comapFlatMap(
             s -> {
                 String raw = s.trim().toLowerCase(Locale.ROOT);
@@ -152,7 +147,6 @@ public record BanditProfile(
             ResourceLocation::toString
     );
 
-    // Codec for Gender
     private static final Codec<Gender> GENDER_CODEC = Codec.STRING.comapFlatMap(
             s -> {
                 try {
@@ -164,10 +158,19 @@ public record BanditProfile(
             Gender::getName
     );
 
-    // Codec for the JSON body. Mojang's RecordCodecBuilder.group has a hard arity limit (~16), so we split the codec into two halves as MapCodecs and combine them
-    // with MapCodec.pair so both halves read from the same flat JSON object. The id is filled in by the reload listener after parsing.
+    private static final Codec<GodsReputationData.GodFaction> FACTION_CODEC = Codec.STRING.comapFlatMap(
+            s -> {
+                String raw = s.trim().toLowerCase(Locale.ROOT);
+                for (GodsReputationData.GodFaction f : GodsReputationData.GodFaction.values()) {
+                    if (f.getId().equals(raw)) {
+                        return DataResult.success(f);
+                    }
+                }
+                return DataResult.error(() -> "Unknown faction: " + s + " (expected preservationists, eradicators, or neutral)");
+            },
+            GodsReputationData.GodFaction::getId
+    );
 
-    /** First half: identity, build, titles, visuals. */
     private record Half1(
             int weight,
             Optional<ResourceLocation> combatClassId,
@@ -175,14 +178,15 @@ public record BanditProfile(
             Optional<Boolean> hasShield,
             Optional<Boolean> isArcher,
             Optional<Integer> starLevel,
+            Optional<GodsReputationData.GodFaction> faction,
+            Optional<Integer> hostileThreshold,
             List<ResourceLocation> titles,
             Optional<ResourceLocation> displayedTitle,
             Optional<Float> entityScale,
             Optional<String> overrideName,
-            Optional<ResourceLocation> skinPreset
+            Optional<ResourceLocation> texture
     ) {}
 
-    /** Second half: schools, spells, equipment, attribute boosts, flags. */
     private record Half2(
             List<ResourceLocation> magicSchools,
             Optional<ResourceLocation> magicSchoolsTagId,
@@ -196,7 +200,9 @@ public record BanditProfile(
             boolean immortal,
             Optional<String> fixedPersonalityId,
             boolean inRandomPool,
-            boolean contractable
+            boolean contractable,
+            boolean exclusive,
+            Optional<UnlockRequirement> unlockRequirement
     ) {}
 
     private static final MapCodec<Half1> HALF1_CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
@@ -206,11 +212,13 @@ public record BanditProfile(
             Codec.BOOL.optionalFieldOf("has_shield").forGetter(Half1::hasShield),
             Codec.BOOL.optionalFieldOf("is_archer").forGetter(Half1::isArcher),
             Codec.intRange(1, 3).optionalFieldOf("star_level").forGetter(Half1::starLevel),
+            FACTION_CODEC.optionalFieldOf("faction").forGetter(Half1::faction),
+            Codec.intRange(0, 100).optionalFieldOf("hostile_threshold").forGetter(Half1::hostileThreshold),
             ResourceLocation.CODEC.listOf().optionalFieldOf("titles", List.of()).forGetter(Half1::titles),
             ResourceLocation.CODEC.optionalFieldOf("displayed_title").forGetter(Half1::displayedTitle),
             Codec.FLOAT.optionalFieldOf("entity_scale").forGetter(Half1::entityScale),
             Codec.STRING.optionalFieldOf("override_name").forGetter(Half1::overrideName),
-            ResourceLocation.CODEC.optionalFieldOf("skin_preset").forGetter(Half1::skinPreset)
+            ResourceLocation.CODEC.optionalFieldOf("texture").forGetter(Half1::texture)
     ).apply(instance, Half1::new));
 
     private static final MapCodec<Half2> HALF2_CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
@@ -227,38 +235,39 @@ public record BanditProfile(
             Codec.BOOL.optionalFieldOf("immortal", false).forGetter(Half2::immortal),
             Codec.STRING.optionalFieldOf("fixed_personality_id").forGetter(Half2::fixedPersonalityId),
             Codec.BOOL.optionalFieldOf("in_random_pool", true).forGetter(Half2::inRandomPool),
-            Codec.BOOL.optionalFieldOf("contractable", true).forGetter(Half2::contractable)
+            Codec.BOOL.optionalFieldOf("contractable", true).forGetter(Half2::contractable),
+            Codec.BOOL.optionalFieldOf("exclusive", false).forGetter(Half2::exclusive),
+            UnlockRequirement.CODEC.optionalFieldOf("unlock_requirement").forGetter(Half2::unlockRequirement)
     ).apply(instance, Half2::new));
 
-    /**
-     * Combine the two MapCodec halves into a single MapCodec that reads from the same flat JSON object, then promote it to a regular Codec via .codec().
-     * Both halves see the full field set; each picks up the keys it knows about.
-     */
-    public static final Codec<BanditProfile> BODY_CODEC = RecordCodecBuilder
-            .<BanditProfile>create(instance -> instance.group(
-                    HALF1_CODEC.forGetter(BanditProfile::splitHalf1),
-                    HALF2_CODEC.forGetter(BanditProfile::splitHalf2)
-            ).apply(instance, BanditProfile::assemble));
+    public static final Codec<MercenaryProfile> BODY_CODEC = RecordCodecBuilder
+            .<MercenaryProfile>create(instance -> instance.group(
+                    HALF1_CODEC.forGetter(MercenaryProfile::splitHalf1),
+                    HALF2_CODEC.forGetter(MercenaryProfile::splitHalf2)
+            ).apply(instance, MercenaryProfile::assemble));
 
-    private static BanditProfile assemble(Half1 h1, Half2 h2) {
-        return new BanditProfile("",
+    private static MercenaryProfile assemble(Half1 h1, Half2 h2) {
+        return new MercenaryProfile("",
                 Math.max(1, h1.weight()),
                 h1.combatClassId(), h1.gender(), h1.hasShield(), h1.isArcher(), h1.starLevel(),
+                h1.faction(), h1.hostileThreshold(),
                 h1.titles(), h1.displayedTitle(),
-                h1.entityScale(), h1.overrideName(), h1.skinPreset(),
+                h1.entityScale(), h1.overrideName(), h1.texture(),
                 h2.magicSchools(), h2.magicSchoolsTagId(),
                 h2.explicitSpells(), h2.spellsTagId(), h2.spellsTagPickCount(),
                 h2.equipment(),
                 h2.attributeBoosts(),
                 h2.lootTable(),
-                h2.isMiniBoss(), h2.immortal(), h2.fixedPersonalityId(), h2.inRandomPool(), h2.contractable());
+                h2.isMiniBoss(), h2.immortal(), h2.fixedPersonalityId(), h2.inRandomPool(), h2.contractable(),
+                h2.exclusive(), h2.unlockRequirement());
     }
 
     private Half1 splitHalf1() {
         return new Half1(weight,
                 combatClassId, gender, hasShield, isArcher, starLevel,
+                faction, hostileThreshold,
                 titles, displayedTitle,
-                entityScale, overrideName, skinPreset);
+                entityScale, overrideName, texture);
     }
 
     private Half2 splitHalf2() {
@@ -267,27 +276,24 @@ public record BanditProfile(
                 equipment,
                 attributeBoosts,
                 lootTable,
-                isMiniBoss, immortal, fixedPersonalityId, inRandomPool, contractable);
+                isMiniBoss, immortal, fixedPersonalityId, inRandomPool, contractable,
+                exclusive, unlockRequirement);
     }
 
-    /** Returns a copy of this profile with the id filled in (used by the reload listener). */
-    public BanditProfile withId(String newId) {
-        return new BanditProfile(newId, weight, combatClassId, gender, hasShield, isArcher, starLevel,
+    public MercenaryProfile withId(String newId) {
+        return new MercenaryProfile(newId, weight, combatClassId, gender, hasShield, isArcher, starLevel,
+                faction, hostileThreshold,
                 titles, displayedTitle,
-                entityScale, overrideName, skinPreset,
+                entityScale, overrideName, texture,
                 magicSchools, magicSchoolsTagId,
                 explicitSpells, spellsTagId, spellsTagPickCount,
                 equipment,
                 attributeBoosts,
                 lootTable,
-                isMiniBoss, immortal, fixedPersonalityId, inRandomPool, contractable);
+                isMiniBoss, immortal, fixedPersonalityId, inRandomPool, contractable,
+                exclusive, unlockRequirement);
     }
 
-    // Combat class resolution
-
-    /**
-     * Resolve this profile's combat class against the {@link CombatClasses} registry.
-     */
     public Optional<CombatClass> combatClass() {
         if (combatClassId.isEmpty()) return Optional.empty();
 
@@ -295,36 +301,29 @@ public record BanditProfile(
         CombatClass resolved = CombatClasses.get(classId);
         if (resolved == null) {
             MagicRealms.LOGGER.warn(
-                    "Bandit profile '{}' references unknown combat class '{}'; falling back to a random class",
+                    "Mercenary profile '{}' references unknown combat class '{}'; falling back to a random class",
                     id, classId);
             return Optional.empty();
         }
         return Optional.of(resolved);
     }
 
-    /** True if this profile pins a combat class, regardless of whether that class is currently registered. */
     public boolean hasCombatClass() {
         return combatClassId.isPresent();
     }
 
-    /** True if this profile grants any titles at spawn. */
     public boolean hasTitles() {
         return !titles.isEmpty();
     }
 
-    // Helper: resolve the magic schools tag key.
     public Optional<TagKey<SchoolType>> magicSchoolsTag() {
         return magicSchoolsTagId.map(loc -> TagKey.create(SchoolRegistry.SCHOOL_REGISTRY_KEY, loc));
     }
 
-    // Helper: resolve the spells tag key.
     public Optional<TagKey<AbstractSpell>> spellsTag() {
         return spellsTagId.map(loc -> TagKey.create(SpellRegistry.SPELL_REGISTRY_KEY, loc));
     }
 
-    /**
-     * Resolve the equipment map into actual {@link EquipmentSlot}/{@link ItemStack} pairs, dropping any malformed slot names with a warning.
-     */
     public Map<EquipmentSlot, ItemStack> resolveEquipment() {
         Map<EquipmentSlot, ItemStack> resolved = new EnumMap<>(EquipmentSlot.class);
         for (Map.Entry<String, ResourceLocation> e : equipment.entrySet()) {
@@ -352,7 +351,7 @@ public record BanditProfile(
 
     // Network serialization
 
-    public static void writeToBuf(FriendlyByteBuf buf, BanditProfile p) {
+    public static void writeToBuf(FriendlyByteBuf buf, MercenaryProfile p) {
         buf.writeUtf(p.id);
         buf.writeVarInt(p.weight);
 
@@ -361,13 +360,15 @@ public record BanditProfile(
         writeOptBool(buf, p.hasShield);
         writeOptBool(buf, p.isArcher);
         writeOptInt(buf, p.starLevel);
+        writeOptString(buf, p.faction.map(GodsReputationData.GodFaction::getId));
+        writeOptInt(buf, p.hostileThreshold);
 
         buf.writeCollection(p.titles, FriendlyByteBuf::writeResourceLocation);
         writeOptResLoc(buf, p.displayedTitle);
 
         writeOptFloat(buf, p.entityScale);
         writeOptString(buf, p.overrideName);
-        writeOptResLoc(buf, p.skinPreset);
+        writeOptResLoc(buf, p.texture);
 
         buf.writeCollection(p.magicSchools, FriendlyByteBuf::writeResourceLocation);
         writeOptResLoc(buf, p.magicSchoolsTagId);
@@ -393,27 +394,46 @@ public record BanditProfile(
         writeOptString(buf, p.fixedPersonalityId);
         buf.writeBoolean(p.inRandomPool);
         buf.writeBoolean(p.contractable);
+        buf.writeBoolean(p.exclusive);
+        buf.writeBoolean(p.unlockRequirement.isPresent());
+        p.unlockRequirement.ifPresent(req -> {
+            writeOptInt(buf, req.minReputation());
+            writeOptInt(buf, req.maxReputation());
+            buf.writeBoolean(req.minFoodEaten().isPresent());
+            req.minFoodEaten().ifPresent(food -> {
+                buf.writeResourceLocation(food.item());
+                buf.writeVarInt(food.count());
+            });
+            writeOptResLoc(buf, req.requiresBossKillWithItem());
+            writeOptResLoc(buf, req.requiredMaxSpell());
+            writeOptString(buf, req.lockMessage());
+        });
     }
 
-    public static BanditProfile readFromBuf(FriendlyByteBuf buf) {
+    public static MercenaryProfile readFromBuf(FriendlyByteBuf buf) {
         String id = buf.readUtf();
         int weight = buf.readVarInt();
 
-        // Written as a full "namespace:path" string by writeToBuf, so a plain tryParse is correct here.
-        // flatMap drops a malformed value instead of propagating null into the Optional.
         Optional<ResourceLocation> classId = readOptString(buf)
                 .flatMap(s -> Optional.ofNullable(ResourceLocation.tryParse(s)));
         Optional<Gender> g = readOptString(buf).map(s -> Gender.valueOf(s.toUpperCase(Locale.ROOT)));
         Optional<Boolean> hs = readOptBool(buf);
         Optional<Boolean> ia = readOptBool(buf);
         Optional<Integer> sl = readOptInt(buf);
+        Optional<GodsReputationData.GodFaction> faction = readOptString(buf).flatMap(raw -> {
+            for (GodsReputationData.GodFaction f : GodsReputationData.GodFaction.values()) {
+                if (f.getId().equals(raw)) return Optional.of(f);
+            }
+            return Optional.empty();
+        });
+        Optional<Integer> hostileThreshold = readOptInt(buf);
 
         List<ResourceLocation> titles = new ArrayList<>(buf.readList(FriendlyByteBuf::readResourceLocation));
         Optional<ResourceLocation> displayedTitle = readOptResLoc(buf);
 
         Optional<Float> scale = readOptFloat(buf);
         Optional<String> name = readOptString(buf);
-        Optional<ResourceLocation> skinPreset = readOptResLoc(buf);
+        Optional<ResourceLocation> texture = readOptResLoc(buf);
 
         List<ResourceLocation> schools = new ArrayList<>(buf.readList(FriendlyByteBuf::readResourceLocation));
         Optional<ResourceLocation> schoolsTag = readOptResLoc(buf);
@@ -441,19 +461,29 @@ public record BanditProfile(
         Optional<String> fpId = readOptString(buf);
         boolean inPool = buf.readBoolean();
         boolean contractable = buf.readBoolean();
+        boolean exclusive = buf.readBoolean();
+        Optional<UnlockRequirement> unlockReq = buf.readBoolean()
+                ? Optional.of(new UnlockRequirement(
+                        readOptInt(buf),
+                        readOptInt(buf),
+                        buf.readBoolean() ? Optional.of(new FoodRequirement(buf.readResourceLocation(), buf.readVarInt())) : Optional.empty(),
+                        readOptResLoc(buf),
+                        readOptResLoc(buf),
+                        readOptString(buf)))
+                : Optional.empty();
 
-        return new BanditProfile(id, weight, classId, g, hs, ia, sl,
+        return new MercenaryProfile(id, weight, classId, g, hs, ia, sl,
+                faction, hostileThreshold,
                 titles, displayedTitle,
-                scale, name, skinPreset,
+                scale, name, texture,
                 schools, schoolsTag,
                 spells, spellsTag, spellsCount,
                 equip,
                 boosts,
                 lootTable,
-                miniBoss, immortal, fpId, inPool, contractable);
+                miniBoss, immortal, fpId, inPool, contractable,
+                exclusive, unlockReq);
     }
-
-    // Optional<T> network helpers
 
     private static void writeOptString(FriendlyByteBuf buf, Optional<String> opt) {
         buf.writeBoolean(opt.isPresent());

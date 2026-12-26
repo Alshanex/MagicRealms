@@ -149,17 +149,6 @@ public class MRItems {
                     )
             );
 
-    public static final DeferredHolder<Item, Item> BANDIT_SPAWN_EGG =
-            ITEMS.register(
-                    "bandit_spawn_egg",
-                    properties -> new DeferredSpawnEggItem(
-                            MREntityRegistry.HOSTILE_HUMAN,
-                            0x303035,
-                            0x7A3030,
-                            new Item.Properties().stacksTo(64)
-                    )
-            );
-
     public static final DeferredHolder<Item, Item> ZOMBIE_MAGE_SPAWN_EGG =
             ITEMS.register(
                     "zombie_mage_spawn_egg",

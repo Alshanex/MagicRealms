@@ -3,7 +3,6 @@ package net.alshanex.magic_realms.events;
 import net.alshanex.magic_realms.MagicRealms;
 import net.alshanex.magic_realms.data.PersonalityData;
 import net.alshanex.magic_realms.entity.humans.AbstractMercenaryEntity;
-import net.alshanex.magic_realms.entity.humans.HostileRandomHumanEntity;
 import net.alshanex.magic_realms.registry.MRDataAttachments;
 import net.alshanex.magic_realms.util.humans.mercenaries.personality_management.MercenaryRelationManager;
 import net.minecraft.server.level.ServerPlayer;
@@ -23,7 +22,7 @@ public class MercenaryRelationEvents {
     @SubscribeEvent
     public static void onMercenaryHurtByPlayer(LivingDamageEvent.Post event) {
         if (!(event.getEntity() instanceof AbstractMercenaryEntity merc)) return;
-        if (merc instanceof HostileRandomHumanEntity) return;
+        if (!merc.isContractable()) return;
         if (merc.level().isClientSide()) return;
         if (!(event.getSource().getEntity() instanceof ServerPlayer player)) return;
         if (event.getNewDamage() <= 0.0f) return;

@@ -3,6 +3,8 @@ package net.alshanex.magic_realms.events;
 import net.alshanex.magic_realms.MagicRealms;
 import net.alshanex.magic_realms.data.PlayerExclusiveProgress;
 import net.alshanex.magic_realms.registry.MRDataAttachments;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -29,13 +31,23 @@ public class ExclusiveProgressEvents {
     public static void onItemConsumed(LivingEntityUseItemEvent.Finish event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         ItemStack item = event.getItem();
+        boolean changed = false;
+        PlayerExclusiveProgress data = player.getData(MRDataAttachments.EXCLUSIVE_PROGRESS).copy();
+
+        if (item.has(DataComponents.FOOD) || item.getFoodProperties(player) != null) {
+            ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(item.getItem());
+            data.incrementFoodEaten(itemId);
+            changed = true;
+        }
         if (item.is(Items.MUSHROOM_STEW)) {
-            PlayerExclusiveProgress data = player.getData(MRDataAttachments.EXCLUSIVE_PROGRESS).copy();
             data.incrementMushroomStews();
-            player.setData(MRDataAttachments.EXCLUSIVE_PROGRESS, data);
+            changed = true;
         } else if (item.is(Items.PUMPKIN_PIE)) {
-            PlayerExclusiveProgress data = player.getData(MRDataAttachments.EXCLUSIVE_PROGRESS).copy();
             data.incrementPumpkinPies();
+            changed = true;
+        }
+
+        if (changed) {
             player.setData(MRDataAttachments.EXCLUSIVE_PROGRESS, data);
         }
     }
@@ -47,14 +59,26 @@ public class ExclusiveProgressEvents {
         if (!(event.getSource().getEntity() instanceof ServerPlayer player)) return;
 
         ItemStack weapon = event.getSource().getWeaponItem();
+        ItemStack activeWeapon = (weapon != null && !weapon.isEmpty()) ? weapon : player.getMainHandItem();
         boolean usedMace = (weapon != null && weapon.getItem() instanceof MaceItem)
                 || player.getMainHandItem().getItem() instanceof MaceItem;
-        if (usedMace) {
-            PlayerExclusiveProgress data = player.getData(MRDataAttachments.EXCLUSIVE_PROGRESS).copy();
-            if (!data.hasKilledBossWithMace()) {
-                data.markKilledBossWithMace();
-                player.setData(MRDataAttachments.EXCLUSIVE_PROGRESS, data);
+
+        PlayerExclusiveProgress data = player.getData(MRDataAttachments.EXCLUSIVE_PROGRESS).copy();
+        boolean changed = false;
+
+        if (!activeWeapon.isEmpty()) {
+            ResourceLocation weaponId = BuiltInRegistries.ITEM.getKey(activeWeapon.getItem());
+            if (!data.hasKilledBossWithItem(weaponId)) {
+                data.markKilledBossWithItem(weaponId);
+                changed = true;
             }
+        }
+        if (usedMace && !data.hasKilledBossWithMace()) {
+            data.markKilledBossWithMace();
+            changed = true;
+        }
+        if (changed) {
+            player.setData(MRDataAttachments.EXCLUSIVE_PROGRESS, data);
         }
     }
 }

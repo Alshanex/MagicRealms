@@ -105,9 +105,18 @@ public class GodsReputationData {
         this.reputation = clamp(reputation);
     }
 
+    public static final int PRESERVATIONIST_THRESHOLD = 20;
+    public static final int ERADICATOR_THRESHOLD = -20;
+
     public int shift(int delta) {
         int before = this.reputation;
-        this.reputation = clamp(this.reputation + delta);
+        int next = clamp(this.reputation + delta);
+        if (before >= PRESERVATIONIST_THRESHOLD) {
+            next = Math.max(PRESERVATIONIST_THRESHOLD, next);
+        } else if (before <= ERADICATOR_THRESHOLD) {
+            next = Math.min(ERADICATOR_THRESHOLD, next);
+        }
+        this.reputation = next;
         return this.reputation - before;
     }
 

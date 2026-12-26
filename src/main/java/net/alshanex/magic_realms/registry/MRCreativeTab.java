@@ -36,7 +36,6 @@ public class MRCreativeTab {
                 entries.accept(MRItems.MAGIC_CREEPER_SPAWN_EGG.get());
                 entries.accept(MRItems.MAGIC_SLIME_SPAWN_EGG.get());
                 entries.accept(MRItems.HUMAN_MERCENARY_SPAWN_EGG.get());
-                entries.accept(MRItems.BANDIT_SPAWN_EGG.get());
                 entries.accept(MRItems.TAVERNKEEPER_SPAWN_EGG.get());
                 entries.accept(MRItems.ZOMBIE_MAGE_SPAWN_EGG.get());
                 entries.accept(MRItems.MERCENARY_HORN.get());

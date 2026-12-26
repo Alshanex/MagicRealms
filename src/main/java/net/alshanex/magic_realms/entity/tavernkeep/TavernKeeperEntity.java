@@ -15,7 +15,6 @@ import io.redspace.ironsspellbooks.registries.MobEffectRegistry;
 import io.redspace.ironsspellbooks.registries.SoundRegistry;
 import net.alshanex.magic_realms.MagicRealms;
 import net.alshanex.magic_realms.entity.humans.AbstractMercenaryEntity;
-import net.alshanex.magic_realms.entity.humans.HostileRandomHumanEntity;
 import net.alshanex.magic_realms.events.TavernInteractionHandler;
 import net.alshanex.magic_realms.registry.MRDataAttachments;
 import net.alshanex.magic_realms.registry.MRItems;
@@ -172,7 +171,7 @@ public class TavernKeeperEntity extends NeutralWizard implements IAnimatedAttack
 
     @Override
     public boolean isHostileTowards(LivingEntity entity) {
-        if (entity instanceof AbstractMercenaryEntity && !(entity instanceof HostileRandomHumanEntity)) {
+        if (entity instanceof AbstractMercenaryEntity) {
             return false;
         }
         LivingEntity last = entity.getLastHurtMob();

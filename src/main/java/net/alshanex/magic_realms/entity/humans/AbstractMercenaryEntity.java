@@ -85,6 +85,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
+import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -105,6 +106,8 @@ public abstract class AbstractMercenaryEntity extends NeutralWizard implements I
     private static final EntityDataAccessor<String> COMBAT_CLASS_ID =
                         SynchedEntityData.defineId(AbstractMercenaryEntity.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<String> ENTITY_NAME =
+            SynchedEntityData.defineId(AbstractMercenaryEntity.class, EntityDataSerializers.STRING);
+    private static final EntityDataAccessor<String> FACTION =
             SynchedEntityData.defineId(AbstractMercenaryEntity.class, EntityDataSerializers.STRING);
 
     // Bit flags packed into DATA_FLAGS_ID
@@ -159,6 +162,8 @@ public abstract class AbstractMercenaryEntity extends NeutralWizard implements I
         xpReward = 0;
         this.lookControl = createLookControl();
         this.moveControl = createMoveControl();
+        this.setPathfindingMalus(PathType.TRAPDOOR, -1.0F);
+        this.setPathfindingMalus(PathType.FENCE, -1.0F);
     }
 
     public AbstractMercenaryEntity(Level level, LivingEntity owner,
@@ -233,6 +238,26 @@ public abstract class AbstractMercenaryEntity extends NeutralWizard implements I
 
     public void setGender(Gender gender) { this.entityData.set(GENDER, gender.ordinal()); }
     public Gender getGender() { return Gender.values()[this.entityData.get(GENDER)]; }
+
+    public GodsReputationData.GodFaction getFaction() {
+        String raw = this.entityData.get(FACTION);
+        for (GodsReputationData.GodFaction f : GodsReputationData.GodFaction.values()) {
+            if (f.getId().equals(raw)) return f;
+        }
+        return GodsReputationData.GodFaction.NEUTRAL;
+    }
+
+    public void setFaction(GodsReputationData.GodFaction faction) {
+        GodsReputationData.GodFaction f = faction == null ? GodsReputationData.GodFaction.NEUTRAL : faction;
+        this.entityData.set(FACTION, f.getId());
+        if (!this.level().isClientSide && !getEntityName().isEmpty()) {
+            refreshDisplayName();
+        }
+    }
+
+    public boolean isContractable() { return true; }
+    public boolean isInRaid() { return false; }
+    public boolean isInsideTavern() { return isInsideTavern; }
 
     public void setCombatClass(CombatClass cls) {
         this.entityData.set(COMBAT_CLASS_ID, cls.id().toString());
@@ -790,8 +815,6 @@ public abstract class AbstractMercenaryEntity extends NeutralWizard implements I
         this.targetSelector.addGoal(5, new HumanGoals.SafeGenericProtectOwnerTargetGoal(this, this::getSummoner));
         this.targetSelector.addGoal(5, new HumanGoals.HumanHurtByTargetGoal(this));
         this.targetSelector.addGoal(6, new HumanGoals.AlliedHumanDefenseGoal(this));
-        this.targetSelector.addGoal(6, new NearestAttackableTargetGoal<>(this, AbstractMercenaryEntity.class, 10, true, false,
-                target -> ExclusiveContractRequirements.areOpposedExclusives(this, target) && !this.isInsideTavern));
         this.targetSelector.addGoal(1, new HumanGoals.NoFearTargetGoal(this));
         this.targetSelector.addGoal(7, new TacticalTargetSelectorGoal(this, getBattlefield()));
     }
@@ -1193,9 +1216,6 @@ public abstract class AbstractMercenaryEntity extends NeutralWizard implements I
 
     @Override
     public boolean isAlliedTo(Entity pEntity) {
-        if (ExclusiveContractRequirements.areOpposedExclusives(this, pEntity)) {
-            return false;
-        }
         return super.isAlliedTo(pEntity) || isAlliedHelper(pEntity);
     }
 
@@ -1224,9 +1244,6 @@ public abstract class AbstractMercenaryEntity extends NeutralWizard implements I
 
     @Override public boolean guardsBlocks() { return false; }
     @Override public boolean isHostileTowards(LivingEntity pTarget) {
-        if (ExclusiveContractRequirements.areOpposedExclusives(this, pTarget)) {
-            return true;
-        }
         return super.isHostileTowards(pTarget);
     }
     @Override protected PathNavigation createNavigation(Level pLevel) { return new NotIdioticNavigation(this, pLevel); }
@@ -1269,6 +1286,7 @@ public abstract class AbstractMercenaryEntity extends NeutralWizard implements I
         pBuilder.define(GENDER, 0);
         pBuilder.define(COMBAT_CLASS_ID, CombatClasses.FALLBACK.toString());
         pBuilder.define(ENTITY_NAME, "");
+        pBuilder.define(FACTION, GodsReputationData.GodFaction.NEUTRAL.getId());
     }
 
     @Override
@@ -1290,6 +1308,7 @@ public abstract class AbstractMercenaryEntity extends NeutralWizard implements I
         ResourceLocation raw = getCombatClassId();
         compound.putString("CombatClassId", raw != null ? raw.toString() : CombatClasses.FALLBACK.toString());
         compound.putString("EntityName", this.entityData.get(ENTITY_NAME));
+        compound.putString("Faction", this.entityData.get(FACTION));
 
         // Transient runtime fields we still persist
         compound.putInt("StunTimer", this.stunTimer);
@@ -1359,6 +1378,9 @@ public abstract class AbstractMercenaryEntity extends NeutralWizard implements I
             setCombatClass(resolved != null ? resolved : CombatClasses.getOrFallback(null));
         }
 
+        if (compound.contains("Faction")) {
+            this.entityData.set(FACTION, compound.getString("Faction"));
+        }
         String savedName = compound.getString("EntityName");
         this.entityData.set(ENTITY_NAME, savedName);
         if (!savedName.isEmpty()) updateCustomNameWithStars();

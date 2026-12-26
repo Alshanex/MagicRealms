@@ -35,7 +35,7 @@ public class PayloadHandler {
         payloadRegistrar.playToClient(SyncFixedPersonalityCatalogPacket.TYPE, SyncFixedPersonalityCatalogPacket.STREAM_CODEC, SyncFixedPersonalityCatalogPacket::handle);
         payloadRegistrar.playToClient(SyncArchetypeCatalogPacket.TYPE, SyncArchetypeCatalogPacket.STREAM_CODEC, SyncArchetypeCatalogPacket::handle);
         payloadRegistrar.playToClient(SyncArchetypeInteractionCatalogPacket.TYPE, SyncArchetypeInteractionCatalogPacket.STREAM_CODEC, SyncArchetypeInteractionCatalogPacket::handle);
-        payloadRegistrar.playToClient(SyncBanditProfileCatalogPacket.TYPE, SyncBanditProfileCatalogPacket.STREAM_CODEC, SyncBanditProfileCatalogPacket::handle);
+        payloadRegistrar.playToClient(SyncMercenaryProfileCatalogPacket.TYPE, SyncMercenaryProfileCatalogPacket.STREAM_CODEC, SyncMercenaryProfileCatalogPacket::handle);
         payloadRegistrar.playToClient(SyncMercenaryDrinkPacket.TYPE, SyncMercenaryDrinkPacket.STREAM_CODEC, SyncMercenaryDrinkPacket::handle);
         payloadRegistrar.playToClient(SyncTitleCatalogPacket.TYPE, SyncTitleCatalogPacket.STREAM_CODEC, SyncTitleCatalogPacket::handle);
         payloadRegistrar.playToClient(SyncChimeraAssemblyPayload.TYPE, SyncChimeraAssemblyPayload.STREAM_CODEC, SyncChimeraAssemblyPayload::handle);

@@ -1,11 +1,12 @@
 package net.alshanex.magic_realms.events;
 
 import net.alshanex.magic_realms.MagicRealms;
-import net.alshanex.magic_realms.entity.humans.HostileRandomHumanEntity;
+import net.alshanex.magic_realms.data.GodsReputationData;
+import net.alshanex.magic_realms.entity.humans.RandomHumanEntity;
 import net.alshanex.magic_realms.entity.tim.TimEntity;
 import net.alshanex.magic_realms.registry.MREntityRegistry;
-import net.alshanex.magic_realms.util.humans.bandits.BanditProfileCatalogHolder;
-import net.alshanex.magic_realms.worldgen.AddBanditSpawnsModifier;
+import net.alshanex.magic_realms.util.humans.profiles.MercenaryProfileCatalogHolder;
+import net.alshanex.magic_realms.worldgen.AddMercenarySpawnsModifier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
@@ -89,10 +90,11 @@ public class MobSpawnHandler {
 
         if (illager.getRandom().nextFloat() >= chance) return;
 
-        HostileRandomHumanEntity bandit = new HostileRandomHumanEntity(serverLevel, "magic_realms:normal_bandit");
-        bandit.moveTo(illager.getX(), illager.getY(), illager.getZ(), illager.getYRot(), illager.getXRot());
-        bandit.finalizeSpawn(accessor, serverLevel.getCurrentDifficultyAt(pos), event.getSpawnType(), null);
-        if (accessor.addFreshEntity(bandit)) {
+        RandomHumanEntity merc = new RandomHumanEntity(MREntityRegistry.HUMAN.get(), serverLevel);
+        merc.setFaction(GodsReputationData.GodFaction.ERADICATORS);
+        merc.moveTo(illager.getX(), illager.getY(), illager.getZ(), illager.getYRot(), illager.getXRot());
+        merc.finalizeSpawn(accessor, serverLevel.getCurrentDifficultyAt(pos), event.getSpawnType(), null);
+        if (accessor.addFreshEntity(merc)) {
             event.setSpawnCancelled(true);
         }
     }
@@ -152,26 +154,23 @@ public class MobSpawnHandler {
     }
 */
     @SubscribeEvent
-    public static void onBanditSpawn(FinalizeSpawnEvent event) {
-        if (!(event.getEntity() instanceof HostileRandomHumanEntity bandit)) return;
+    public static void onMercenarySpawn(FinalizeSpawnEvent event) {
+        if (!(event.getEntity() instanceof RandomHumanEntity merc)) return;
 
         MobSpawnType spawnType = event.getSpawnType();
         if (spawnType != MobSpawnType.NATURAL && spawnType != MobSpawnType.CHUNK_GENERATION) return;
 
-        // Command/structure spawns already carry an explicit profile — never override those.
-        if (bandit.hasProfile()) return;
+        if (merc.hasProfile()) return;
 
         ServerLevelAccessor accessor = event.getLevel();
         Holder<Biome> biome = accessor.getBiome(
                 BlockPos.containing(event.getX(), event.getY(), event.getZ()));
-        RandomSource random = bandit.getRandom();
+        RandomSource random = merc.getRandom();
 
-        // Step 1: pick which modifier this spawn came from, weighted by spawn weight.
-        // Two modifiers can overlap a biome, and NaturalSpawner doesn't tell us which one it rolled.
-        List<AddBanditSpawnsModifier> matches = new ArrayList<>();
+        List<AddMercenarySpawnsModifier> matches = new ArrayList<>();
         int totalSpawnWeight = 0;
         for (BiomeModifier m : accessor.registryAccess().registryOrThrow(NeoForgeRegistries.Keys.BIOME_MODIFIERS)) {
-            if (m instanceof AddBanditSpawnsModifier b
+            if (m instanceof AddMercenarySpawnsModifier b
                     && b.totalProfileWeight() > 0
                     && b.biomes().contains(biome)) {
                 matches.add(b);
@@ -180,25 +179,29 @@ public class MobSpawnHandler {
         }
         if (matches.isEmpty()) return;
 
-        AddBanditSpawnsModifier picked = matches.getLast();
+        AddMercenarySpawnsModifier picked = matches.getLast();
         int roll = random.nextInt(totalSpawnWeight);
         int acc = 0;
-        for (AddBanditSpawnsModifier b : matches) {
+        for (AddMercenarySpawnsModifier b : matches) {
             acc += Math.max(1, b.weight());
             if (roll < acc) { picked = b; break; }
         }
 
-        // Step 2: pick a profile from that modifier's pool.
         ResourceLocation profileId = picked.pickProfile(random);
         if (profileId == null) return;
 
         String id = profileId.toString();
-        if (!BanditProfileCatalogHolder.server().contains(id)) {
-            MagicRealms.LOGGER.warn("Biome modifier for {} references unknown bandit profile '{}'",
+        var profile = MercenaryProfileCatalogHolder.server().byId(id);
+        if (profile == null) {
+            MagicRealms.LOGGER.warn("Biome modifier for {} references unknown mercenary profile '{}'",
                     biome.unwrapKey().map(Object::toString).orElse("<unknown biome>"), id);
             return;
         }
+        if (profile.exclusive() && accessor instanceof ServerLevel sl
+                && !ExclusiveMercenaryTracker.canSpawnExclusiveProfile(sl, id)) {
+            return;
+        }
 
-        bandit.setPendingProfileId(id);
+        merc.setPendingProfileId(id);
     }
 }

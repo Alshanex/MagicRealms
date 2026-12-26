@@ -46,8 +46,14 @@ public class LoreProgression {
             Component.translatable("lore.magic_realms.world_4.unlock"),
             null
     );
+    public static final LoreNode WORLD_5 = new LoreNode(
+            ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "world_lore_5"),
+            Component.translatable("lore.magic_realms.world_5.title"),
+            Component.translatable("lore.magic_realms.world_5.unlock"),
+            null
+    );
 
-    public static final List<LoreNode> WORLD_LORE_ORDER = List.of(WORLD_1, WORLD_2, WORLD_3, WORLD_4);
+    public static final List<LoreNode> WORLD_LORE_ORDER = List.of(WORLD_1, WORLD_2, WORLD_3, WORLD_4, WORLD_5);
 
     // Order Lore (Resonance Crystals)
     public static final LoreNode ORDER_1 = new LoreNode(
@@ -87,7 +93,7 @@ public class LoreProgression {
      * Finds the next missing Order Lore node.
      */
     public static Optional<LoreNode> getNextOrderLore(PlayerLoreProgress progress) {
-        if (!progress.hasLoreNode(WORLD_4.id())) {
+        if (!progress.hasLoreNode(WORLD_5.id())) {
             return Optional.empty();
         }
 
@@ -114,6 +120,6 @@ public class LoreProgression {
      * The Chronicle Book can only be opened after world lore is found.
      */
     public static boolean canOpenBook(PlayerLoreProgress progress) {
-        return progress.hasLoreNode(WORLD_4.id());
+        return progress.hasLoreNode(WORLD_5.id());
     }
 }

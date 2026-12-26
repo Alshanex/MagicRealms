@@ -4,6 +4,7 @@ import io.redspace.ironsspellbooks.api.registry.AttributeRegistry;
 import io.redspace.ironsspellbooks.api.registry.SchoolRegistry;
 import io.redspace.ironsspellbooks.api.spells.SchoolType;
 import net.alshanex.magic_realms.MagicRealms;
+import net.alshanex.magic_realms.data.GodsReputationData;
 import net.alshanex.magic_realms.data.PersonalityData;
 import net.alshanex.magic_realms.entity.humans.AbstractMercenaryEntity;
 import net.alshanex.magic_realms.entity.humans.RandomHumanEntity;
@@ -60,6 +61,7 @@ public class EntitySnapshot {
     public final String hobbyId;
     public final List<String> quirkIds;
     public final int relationScore;
+    public final GodsReputationData.GodFaction faction;
 
     public EntitySnapshot(UUID entityUUID, String entityName, Gender gender, ResourceLocation combatClassId,
                           int starLevel, List<String> earnedTitles, String displayedTitle,
@@ -67,7 +69,7 @@ public class EntitySnapshot {
                           CompoundTag attributes, CompoundTag equipment, List<String> entitySpells,
                           Set<String> disabledSpells,
                           String archetypeId, String hobbyId, List<String> quirkIds,
-                          int relationScore,
+                          int relationScore, GodsReputationData.GodFaction faction,
                           EntityType<? extends AbstractMercenaryEntity> entityType,
                           CompoundTag textureComponents) {
         this.entityUUID = entityUUID;
@@ -88,6 +90,7 @@ public class EntitySnapshot {
         this.hobbyId = hobbyId;
         this.quirkIds = quirkIds != null ? new ArrayList<>(quirkIds) : new ArrayList<>();
         this.relationScore = relationScore;
+        this.faction = faction != null ? faction : GodsReputationData.GodFaction.NEUTRAL;
         this.entityType = entityType;
         this.textureComponents = textureComponents;
     }
@@ -196,7 +199,7 @@ public class EntitySnapshot {
                 equipment,
                 spells,
                 disabledSpells,
-                archetypeId, hobbyId, quirkIds, relationScore,
+                archetypeId, hobbyId, quirkIds, relationScore, entity.getFaction(),
                 (EntityType<? extends AbstractMercenaryEntity>) entity.getType(),
                 textureComponents);
     }
@@ -426,6 +429,7 @@ public class EntitySnapshot {
             tag.put("quirk_ids", quirksTag);
         }
         tag.putInt("relation_score", relationScore);
+        tag.putString("faction", faction.getId());
 
         tag.put("attributes", attributes);
         tag.put("equipment", equipment);
@@ -528,11 +532,21 @@ public class EntitySnapshot {
                     tag.getCompound("texture_components") : null;
 
             int relationScore = tag.contains("relation_score") ? tag.getInt("relation_score") : 0;
+            GodsReputationData.GodFaction faction = GodsReputationData.GodFaction.NEUTRAL;
+            if (tag.contains("faction")) {
+                String rawFaction = tag.getString("faction");
+                for (GodsReputationData.GodFaction f : GodsReputationData.GodFaction.values()) {
+                    if (f.getId().equals(rawFaction)) {
+                        faction = f;
+                        break;
+                    }
+                }
+            }
 
             return new EntitySnapshot(entityUUID, entityName, gender, combatClassId, starLevel,
                     earnedTitles, displayedTitle, hasShield, isArcher,
                     schools, attributes, equipment, spells, disabledSpells,
-                    archetypeId, hobbyId, quirkIds, relationScore,
+                    archetypeId, hobbyId, quirkIds, relationScore, faction,
                     entityType, textureComponents);
         } catch (Exception e) {
             MagicRealms.LOGGER.error("Failed to deserialize EntitySnapshot: {}", e.getMessage());

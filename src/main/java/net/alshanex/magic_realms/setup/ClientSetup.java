@@ -15,7 +15,7 @@ import net.alshanex.magic_realms.entity.humans.exclusive.gojo_mojo.GojoMojoEntit
 import net.alshanex.magic_realms.entity.humans.exclusive.jara.JaraEntityRenderer;
 import net.alshanex.magic_realms.entity.humans.exclusive.lilac.LilacEntityRenderer;
 import net.alshanex.magic_realms.entity.flying_arrow.FloatingArrowEntityRenderer;
-import net.alshanex.magic_realms.entity.humans.HostileRandomHumanEntityRenderer;
+import net.alshanex.magic_realms.entity.humans.RandomHumanEntityRenderer;
 import net.alshanex.magic_realms.entity.slime.MagicSlimeEntityRenderer;
 import net.alshanex.magic_realms.entity.marcus.MarcusRenderer;
 import net.alshanex.magic_realms.entity.spells.BloodIceBlockRenderer;
@@ -45,7 +45,6 @@ public class ClientSetup {
     @SubscribeEvent
     public static void rendererRegister(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(MREntityRegistry.HUMAN.get(), RandomHumanEntityRenderer::new);
-        event.registerEntityRenderer(MREntityRegistry.HOSTILE_HUMAN.get(), HostileRandomHumanEntityRenderer::new);
         event.registerEntityRenderer(MREntityRegistry.TAVERNKEEP.get(), TavernKeeperEntityRenderer::new);
         event.registerEntityRenderer(MREntityRegistry.TRIAL_TAVERNKEEP.get(), TavernKeeperEntityRenderer::new);
         event.registerEntityRenderer(MREntityRegistry.TRIAL_BUNNY.get(), RabbitRenderer::new);

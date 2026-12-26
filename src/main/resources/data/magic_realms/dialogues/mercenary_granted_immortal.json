@@ -1,5 +1,7 @@
 {
-  "pages": [
-    { "translate": "message.magic_realms.granted_immortality" }
-  ]
+    "pages":  [
+                  {
+                      "translate":  "message.magic_realms.granted_immortality"
+                  }
+              ]
 }

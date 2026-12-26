@@ -33,6 +33,7 @@ import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.TargetGoal;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
+import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.entity.ai.targeting.TargetingConditions;
 import net.minecraft.world.entity.ai.util.DefaultRandomPos;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -2022,8 +2023,11 @@ public class HumanGoals {
                         if (isChairAvailable(checkPos)) {
                             double distance = entityPos.distSqr(checkPos);
                             if (distance < closestDistance) {
-                                closestDistance = distance;
-                                closestChair = checkPos;
+                                Path path = entity.getNavigation().createPath(checkPos, 1);
+                                if (path != null && path.canReach()) {
+                                    closestDistance = distance;
+                                    closestChair = checkPos;
+                                }
                             }
                         }
                     }

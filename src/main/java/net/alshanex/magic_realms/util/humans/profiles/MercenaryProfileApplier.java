@@ -1,11 +1,11 @@
-package net.alshanex.magic_realms.util.humans.bandits;
+package net.alshanex.magic_realms.util.humans.profiles;
 
 import io.redspace.ironsspellbooks.api.registry.SchoolRegistry;
 import io.redspace.ironsspellbooks.api.registry.SpellRegistry;
 import io.redspace.ironsspellbooks.api.spells.AbstractSpell;
 import io.redspace.ironsspellbooks.api.spells.SchoolType;
 import net.alshanex.magic_realms.MagicRealms;
-import net.alshanex.magic_realms.entity.humans.HostileRandomHumanEntity;
+import net.alshanex.magic_realms.entity.humans.RandomHumanEntity;
 import net.alshanex.magic_realms.util.ModTags;
 import net.alshanex.magic_realms.util.humans.mercenaries.SpellListGenerator;
 import net.alshanex.magic_realms.util.humans.titles.TitleCatalogHolder;
@@ -25,28 +25,20 @@ import net.minecraft.world.item.ItemStack;
 import java.util.*;
 
 /**
- * Centralized helpers that apply a {@link BanditProfile} to a {@link HostileRandomHumanEntity}.
+ * Centralized helpers that apply a {@link MercenaryProfile} to a {@link RandomHumanEntity}.
  */
-public final class BanditProfileApplier {
+public final class MercenaryProfileApplier {
 
-    private static final String BOOST_ID_PREFIX = "bandit_profile";
+    private static final String BOOST_ID_PREFIX = "mercenary_profile";
 
-    private BanditProfileApplier() {}
+    private MercenaryProfileApplier() {}
 
-    public static BanditProfile resolve(String profileId, boolean isClientSide) {
+    public static MercenaryProfile resolve(String profileId, boolean isClientSide) {
         if (profileId == null || profileId.isEmpty()) return null;
-        return BanditProfileCatalogHolder.get(isClientSide).byId(profileId);
+        return MercenaryProfileCatalogHolder.get(isClientSide).byId(profileId);
     }
 
-    // Per-stage appliers — call in this order during finalizeSpawn
-
-    /**
-     * Apply the visual/identity portion: gender, name, entity class. Should run during {@code initializeAppearance},
-     * but in practice the new flow uses the {@code chooseGender}/{@code chooseEntityClass}/{@code chooseName} hooks
-     * in {@link HostileRandomHumanEntity} to seed the values directly so the random texture roll uses the right
-     * gender. This method remains for any post-hoc adjustments and for compatibility.
-     */
-    public static void applyAppearance(HostileRandomHumanEntity entity, BanditProfile profile) {
+    public static void applyAppearance(RandomHumanEntity entity, MercenaryProfile profile) {
         if (profile == null) return;
 
         profile.gender().ifPresent(entity::setGender);
@@ -56,7 +48,7 @@ public final class BanditProfileApplier {
         });
     }
 
-    public static void applyClassSpecifics(HostileRandomHumanEntity entity, BanditProfile profile, RandomSource random) {
+    public static void applyClassSpecifics(RandomHumanEntity entity, MercenaryProfile profile, RandomSource random) {
         if (profile == null) return;
 
         profile.hasShield().ifPresent(entity::setHasShield);
@@ -68,7 +60,7 @@ public final class BanditProfileApplier {
         }
     }
 
-    public static void applyEquipment(HostileRandomHumanEntity entity, BanditProfile profile) {
+    public static void applyEquipment(RandomHumanEntity entity, MercenaryProfile profile) {
         if (profile == null) return;
 
         Map<EquipmentSlot, ItemStack> equipment = profile.resolveEquipment();
@@ -77,7 +69,7 @@ public final class BanditProfileApplier {
         }
     }
 
-    public static List<AbstractSpell> resolveSpells(HostileRandomHumanEntity entity, BanditProfile profile,
+    public static List<AbstractSpell> resolveSpells(RandomHumanEntity entity, MercenaryProfile profile,
                                                     RandomSource random) {
         if (profile == null) return null;
 
@@ -86,7 +78,7 @@ public final class BanditProfileApplier {
             for (ResourceLocation id : profile.explicitSpells()) {
                 AbstractSpell s = SpellRegistry.getSpell(id);
                 if (s != null) spells.add(s);
-                else MagicRealms.LOGGER.warn("Bandit profile {} references unknown spell {}", profile.id(), id);
+                else MagicRealms.LOGGER.warn("Mercenary profile {} references unknown spell {}", profile.id(), id);
             }
             return spells;
         }
@@ -108,7 +100,7 @@ public final class BanditProfileApplier {
         return null;
     }
 
-    public static void applyPostInit(HostileRandomHumanEntity entity, BanditProfile profile) {
+    public static void applyPostInit(RandomHumanEntity entity, MercenaryProfile profile) {
         if (profile == null) return;
 
         profile.entityScale().ifPresent(scale -> {
@@ -124,12 +116,10 @@ public final class BanditProfileApplier {
         });
 
         for (int i = 0; i < profile.attributeBoosts().size(); i++) {
-            BanditProfile.AttributeBoost boost = profile.attributeBoosts().get(i);
+            MercenaryProfile.AttributeBoost boost = profile.attributeBoosts().get(i);
             applyBoost(entity, profile, i, boost);
         }
 
-        // Titles come after the attribute boosts so their own modifiers layer on top. The actual attribute
-        // application is handled by TitleEffectTickHandler on the next tick, not here.
         applyTitles(entity, profile);
 
         if (profile.immortal()) {
@@ -139,16 +129,7 @@ public final class BanditProfileApplier {
         entity.heal(entity.getMaxHealth());
     }
 
-    /**
-     * Grant the profile's titles outright, bypassing their normal requirements, and pin the displayed one.
-     *
-     * <p>Uses {@link TitleManager#grantSilently} rather than the usual grant path: a bandit spawning shouldn't
-     * fire the level-up chime and particle burst that a mercenary earning a title through deeds does.
-     *
-     * <p>Unknown ids are dropped with a warning rather than granted, so a typo in a datapack doesn't leave the
-     * entity holding a title id nothing can resolve.
-     */
-    public static void applyTitles(HostileRandomHumanEntity entity, BanditProfile profile) {
+    public static void applyTitles(RandomHumanEntity entity, MercenaryProfile profile) {
         if (profile == null || !profile.hasTitles()) return;
         if (entity.level().isClientSide()) return;
 
@@ -159,7 +140,7 @@ public final class BanditProfileApplier {
             if (catalog.contains(titleId)) {
                 valid.add(titleId);
             } else {
-                MagicRealms.LOGGER.warn("Bandit profile {} references unknown title {}", profile.id(), titleId);
+                MagicRealms.LOGGER.warn("Mercenary profile {} references unknown title {}", profile.id(), titleId);
             }
         }
 
@@ -167,27 +148,23 @@ public final class BanditProfileApplier {
 
         TitleManager.grantSilently(entity, valid);
 
-        // Only pin a displayed title that was actually granted; setDisplayedTitle rejects unearned ids anyway,
-        // but warning here makes the datapack mistake visible instead of silently falling back.
         profile.displayedTitle().ifPresent(displayId -> {
             if (valid.contains(displayId)) {
                 TitleManager.setDisplayedTitle(entity, displayId);
             } else {
-                MagicRealms.LOGGER.warn("Bandit profile {} sets displayed_title {} which is not in its titles list",
+                MagicRealms.LOGGER.warn("Mercenary profile {} sets displayed_title {} which is not in its titles list",
                         profile.id(), displayId);
             }
         });
     }
 
-    // Helpers
-
-    private static List<SchoolType> resolveMagicSchools(BanditProfile profile) {
+    private static List<SchoolType> resolveMagicSchools(MercenaryProfile profile) {
         if (!profile.magicSchools().isEmpty()) {
             List<SchoolType> result = new ArrayList<>();
             for (ResourceLocation id : profile.magicSchools()) {
                 SchoolType school = SchoolRegistry.REGISTRY.get(id);
                 if (school != null) result.add(school);
-                else MagicRealms.LOGGER.warn("Bandit profile {} references unknown school {}", profile.id(), id);
+                else MagicRealms.LOGGER.warn("Mercenary profile {} references unknown school {}", profile.id(), id);
             }
             return result;
         }
@@ -202,21 +179,18 @@ public final class BanditProfileApplier {
         return List.of();
     }
 
-    /**
-     * Apply one attribute boost.
-     */
-    private static void applyBoost(HostileRandomHumanEntity entity, BanditProfile profile, int index,
-                                   BanditProfile.AttributeBoost boost) {
+    private static void applyBoost(RandomHumanEntity entity, MercenaryProfile profile, int index,
+                                   MercenaryProfile.AttributeBoost boost) {
         Holder<Attribute> attrHolder = BuiltInRegistries.ATTRIBUTE.getHolder(boost.attribute()).orElse(null);
         if (attrHolder == null) {
-            MagicRealms.LOGGER.warn("Bandit profile {} references unknown attribute {} (boost #{} skipped)",
+            MagicRealms.LOGGER.warn("Mercenary profile {} references unknown attribute {} (boost #{} skipped)",
                     profile.id(), boost.attribute(), index);
             return;
         }
 
         AttributeInstance instance = entity.getAttribute(attrHolder);
         if (instance == null) {
-            MagicRealms.LOGGER.debug("Bandit profile {} boost #{} targets attribute {} not present on entity",
+            MagicRealms.LOGGER.debug("Mercenary profile {} boost #{} targets attribute {} not present on entity",
                     profile.id(), index, boost.attribute());
             return;
         }

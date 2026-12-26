@@ -10,14 +10,17 @@ import net.alshanex.magic_realms.data.ContractedMercenaryEntry;
 import net.alshanex.magic_realms.data.ExclusiveMercenarySavedData;
 import net.alshanex.magic_realms.data.PlayerExclusiveProgress;
 import net.alshanex.magic_realms.entity.humans.AbstractMercenaryEntity;
+import net.alshanex.magic_realms.entity.humans.RandomHumanEntity;
 import net.alshanex.magic_realms.entity.humans.exclusive.ace.AceEntity;
 import net.alshanex.magic_realms.entity.humans.exclusive.aliana.AlianaEntity;
 import net.alshanex.magic_realms.entity.humans.exclusive.alshanex.AlshanexEntity;
 import net.alshanex.magic_realms.entity.humans.exclusive.jara.JaraEntity;
 import net.alshanex.magic_realms.registry.MRDataAttachments;
+import net.alshanex.magic_realms.util.humans.profiles.MercenaryProfile;
 import net.alshanex.magic_realms.util.reputation.GodsReputationManager;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -58,12 +61,22 @@ public final class ExclusiveContractRequirements {
         if (player.level() instanceof ServerLevel serverLevel && (isPreservationistExclusive(merc) || isEradicatorExclusive(merc))) {
             String opposedName = findActiveOpposedContractName(serverLevel, player, merc);
             if (opposedName != null) {
-                return Component.translatable("message.magic_realms.exclusive.lock.opposed_faction", opposedName);
+                String key = isEradicatorExclusive(merc)
+                        ? "message.magic_realms.exclusive.lock.opposed_faction.eradicators"
+                        : "message.magic_realms.exclusive.lock.opposed_faction.preservationists";
+                return Component.translatable(key, opposedName);
             }
         }
 
         if (player.getAbilities().instabuild) {
             return null;
+        }
+
+        if (merc instanceof RandomHumanEntity rh) {
+            MercenaryProfile profile = rh.getProfile();
+            if (profile != null && profile.unlockRequirement().isPresent()) {
+                return checkProfileRequirement(player, profile.unlockRequirement().get());
+            }
         }
 
         String path = BuiltInRegistries.ENTITY_TYPE.getKey(merc.getType()).getPath();
@@ -97,6 +110,65 @@ public final class ExclusiveContractRequirements {
                     : Component.translatable("message.magic_realms.exclusive.lock.gojo_mojo");
             default -> null;
         };
+    }
+
+    @Nullable
+    private static Component checkProfileRequirement(Player player, MercenaryProfile.UnlockRequirement req) {
+        int rep = GodsReputationManager.getReputation(player);
+        PlayerExclusiveProgress progress = player.getData(MRDataAttachments.EXCLUSIVE_PROGRESS);
+
+        if (req.minReputation().isPresent() && rep < req.minReputation().get()) {
+            return lockComponent(req, "message.magic_realms.exclusive.lock.reputation_min", req.minReputation().get());
+        }
+        if (req.maxReputation().isPresent() && rep > req.maxReputation().get()) {
+            return lockComponent(req, "message.magic_realms.exclusive.lock.reputation_max", req.maxReputation().get());
+        }
+        if (req.minFoodEaten().isPresent()) {
+            MercenaryProfile.FoodRequirement foodReq = req.minFoodEaten().get();
+            if (progress.getFoodEatenCount(foodReq.item()) < foodReq.count()) {
+                var item = BuiltInRegistries.ITEM.getOptional(foodReq.item()).orElse(null);
+                Component itemName = item != null ? item.getDescription() : Component.literal(foodReq.item().toString());
+                return lockComponent(req, "message.magic_realms.exclusive.lock.food_eaten", foodReq.count(), itemName);
+            }
+        }
+        if (req.requiresBossKillWithItem().isPresent()) {
+            ResourceLocation weaponId = req.requiresBossKillWithItem().get();
+            if (!progress.hasKilledBossWithItem(weaponId)) {
+                var item = BuiltInRegistries.ITEM.getOptional(weaponId).orElse(null);
+                Component itemName = item != null ? item.getDescription() : Component.literal(weaponId.toString());
+                return lockComponent(req, "message.magic_realms.exclusive.lock.boss_kill_item", itemName);
+            }
+        }
+        if (req.requiredMaxSpell().isPresent()) {
+            AbstractSpell requiredSpell = SpellRegistry.getSpell(req.requiredMaxSpell().get());
+            if (requiredSpell != null && !hasSpellAtMaxLevel(player, requiredSpell)) {
+                return lockComponent(req, "message.magic_realms.exclusive.lock.max_spell", requiredSpell.getDisplayName(player));
+            }
+        }
+        return null;
+    }
+
+    private static Component lockComponent(MercenaryProfile.UnlockRequirement req, String fallbackKey, Object... args) {
+        if (req.lockMessage().isPresent() && !req.lockMessage().get().isEmpty()) {
+            return Component.translatable(req.lockMessage().get(), args);
+        }
+        return Component.translatable(fallbackKey, args);
+    }
+
+    private static boolean hasSpellAtMaxLevel(Player player, AbstractSpell spell) {
+        int maxLevel = spell.getMaxLevel();
+        ItemStack spellbook = Utils.getPlayerSpellbookStack(player);
+        if (containsSpellAtLevel(spellbook, spell, maxLevel)) return true;
+        for (ItemStack stack : player.getInventory().items) {
+            if (containsSpellAtLevel(stack, spell, maxLevel)) return true;
+        }
+        for (ItemStack stack : player.getInventory().offhand) {
+            if (containsSpellAtLevel(stack, spell, maxLevel)) return true;
+        }
+        for (ItemStack stack : player.getInventory().armor) {
+            if (containsSpellAtLevel(stack, spell, maxLevel)) return true;
+        }
+        return false;
     }
 
     @Nullable

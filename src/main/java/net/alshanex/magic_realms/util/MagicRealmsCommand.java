@@ -11,15 +11,15 @@ import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import net.alshanex.magic_realms.data.GodsReputationData;
 import net.alshanex.magic_realms.data.UnlockedChimeraParts;
-import net.alshanex.magic_realms.entity.humans.HostileRandomHumanEntity;
+import net.alshanex.magic_realms.entity.humans.RandomHumanEntity;
 import net.alshanex.magic_realms.registry.ChimeraPartRegistry;
 import net.alshanex.magic_realms.registry.MRDataAttachments;
 import net.alshanex.magic_realms.registry.MRItems;
 import net.alshanex.magic_realms.registry.MRRegistries;
 import net.alshanex.magic_realms.story.BossStory;
 import net.alshanex.magic_realms.story.ChapterUnlocker;
-import net.alshanex.magic_realms.util.humans.bandits.BanditProfile;
-import net.alshanex.magic_realms.util.humans.bandits.BanditProfileCatalogHolder;
+import net.alshanex.magic_realms.util.humans.profiles.MercenaryProfile;
+import net.alshanex.magic_realms.util.humans.profiles.MercenaryProfileCatalogHolder;
 import net.alshanex.magic_realms.util.reputation.GodsReputationManager;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
@@ -147,16 +147,16 @@ public class MagicRealmsCommand {
                                 .executes(ctx -> unlockAllTupilaqParts(ctx.getSource(), ctx.getSource().getPlayerOrException()))
                                 .then(Commands.argument("player", EntityArgument.player())
                                         .executes(ctx -> unlockAllTupilaqParts(ctx.getSource(), EntityArgument.getPlayer(ctx, "player"))))))
-                .then(Commands.literal("bandit")
+                .then(Commands.literal("mercenary")
                         .requires(src -> src.hasPermission(2))
                         .then(Commands.literal("summon")
                                 .then(Commands.argument("profile_id", StringArgumentType.string())
                                         .suggests(PROFILE_ID_SUGGESTIONS)
-                                        .executes(MagicRealmsCommand::summonBanditAtSelf)
+                                        .executes(MagicRealmsCommand::summonMercenaryAtSelf)
                                         .then(Commands.argument("position", Vec3Argument.vec3())
-                                                .executes(MagicRealmsCommand::summonBanditAtPosition))))
+                                                .executes(MagicRealmsCommand::summonMercenaryAtPosition))))
                         .then(Commands.literal("list")
-                                .executes(MagicRealmsCommand::listBanditProfiles)))
+                                .executes(MagicRealmsCommand::listMercenaryProfiles)))
         );
     }
 
@@ -205,29 +205,29 @@ public class MagicRealmsCommand {
     }
 
     private static CompletableFuture<Suggestions> suggestProfileIds(SuggestionsBuilder builder) {
-        for (BanditProfile p : BanditProfileCatalogHolder.server().all()) {
+        for (MercenaryProfile p : MercenaryProfileCatalogHolder.server().all()) {
             builder.suggest("\"" + p.id() + "\"");
         }
         return builder.buildFuture();
     }
 
-    private static int summonBanditAtSelf(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+    private static int summonMercenaryAtSelf(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
         CommandSourceStack source = context.getSource();
-        return doSummonBandit(context, source.getPosition());
+        return doSummonMercenary(context, source.getPosition());
     }
 
-    private static int summonBanditAtPosition(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+    private static int summonMercenaryAtPosition(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
         Vec3 pos = Vec3Argument.getVec3(context, "position");
-        return doSummonBandit(context, pos);
+        return doSummonMercenary(context, pos);
     }
 
-    private static int doSummonBandit(CommandContext<CommandSourceStack> context, Vec3 pos) {
+    private static int doSummonMercenary(CommandContext<CommandSourceStack> context, Vec3 pos) {
         CommandSourceStack source = context.getSource();
         String profileId = StringArgumentType.getString(context, "profile_id");
 
-        BanditProfile profile = BanditProfileCatalogHolder.server().byId(profileId);
+        MercenaryProfile profile = MercenaryProfileCatalogHolder.server().byId(profileId);
         if (profile == null) {
-            source.sendFailure(Component.literal("Unknown bandit profile: " + profileId)
+            source.sendFailure(Component.literal("Unknown mercenary profile: " + profileId)
                     .withStyle(ChatFormatting.RED));
             return 0;
         }
@@ -238,36 +238,36 @@ public class MagicRealmsCommand {
         }
 
         try {
-            HostileRandomHumanEntity entity = new HostileRandomHumanEntity(level, profileId);
+            RandomHumanEntity entity = new RandomHumanEntity(level, profileId);
             entity.setPos(pos.x, pos.y, pos.z);
             entity.finalizeSpawn(level, level.getCurrentDifficultyAt(entity.blockPosition()),
                     MobSpawnType.COMMAND, null);
             level.addFreshEntity(entity);
 
             source.sendSuccess(() -> Component.literal(
-                            String.format("Summoned bandit '%s' at %.1f, %.1f, %.1f",
+                            String.format("Summoned mercenary '%s' at %.1f, %.1f, %.1f",
                                     profileId, pos.x, pos.y, pos.z))
                     .withStyle(ChatFormatting.GREEN), true);
             return 1;
         } catch (Exception e) {
-            source.sendFailure(Component.literal("Failed to summon bandit: " + e.getMessage())
+            source.sendFailure(Component.literal("Failed to summon mercenary: " + e.getMessage())
                     .withStyle(ChatFormatting.RED));
             return 0;
         }
     }
 
-    private static int listBanditProfiles(CommandContext<CommandSourceStack> context) {
+    private static int listMercenaryProfiles(CommandContext<CommandSourceStack> context) {
         CommandSourceStack source = context.getSource();
-        var catalog = BanditProfileCatalogHolder.server();
+        var catalog = MercenaryProfileCatalogHolder.server();
         if (catalog.isEmpty()) {
-            source.sendSuccess(() -> Component.literal("No bandit profiles loaded.")
+            source.sendSuccess(() -> Component.literal("No mercenary profiles loaded.")
                     .withStyle(ChatFormatting.YELLOW), false);
             return 0;
         }
         source.sendSuccess(() -> Component.literal(
-                        String.format("Loaded bandit profiles (%d):", catalog.size()))
+                        String.format("Loaded mercenary profiles (%d):", catalog.size()))
                 .withStyle(ChatFormatting.AQUA), false);
-        for (BanditProfile p : catalog.all()) {
+        for (MercenaryProfile p : catalog.all()) {
             source.sendSuccess(() -> Component.literal("  - " + p.id() +
                             (p.isMiniBoss() ? " [miniboss]" : ""))
                     .withStyle(ChatFormatting.GRAY), false);

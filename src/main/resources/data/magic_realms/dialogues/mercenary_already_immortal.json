@@ -1,5 +1,7 @@
 {
-  "pages": [
-    { "translate": "message.magic_realms.already_immortal" }
-  ]
+    "pages":  [
+                  {
+                      "translate":  "message.magic_realms.already_immortal"
+                  }
+              ]
 }

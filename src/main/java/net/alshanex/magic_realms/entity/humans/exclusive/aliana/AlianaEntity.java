@@ -7,6 +7,7 @@ import io.redspace.ironsspellbooks.api.spells.SchoolType;
 import io.redspace.ironsspellbooks.entity.mobs.abstract_spell_casting_mob.AbstractSpellCastingMob;
 import io.redspace.ironsspellbooks.registries.ItemRegistry;
 import net.alshanex.magic_realms.MagicRealms;
+import net.alshanex.magic_realms.data.GodsReputationData;
 import net.alshanex.magic_realms.entity.humans.AbstractMercenaryEntity;
 import net.alshanex.magic_realms.entity.humans.IExclusiveMercenary;
 import net.alshanex.magic_realms.registry.MREntityRegistry;
@@ -55,6 +56,7 @@ public class AlianaEntity extends AbstractMercenaryEntity implements IExclusiveM
 
     @Override
     protected void initializeAppearance(RandomSource randomSource) {
+        setFaction(GodsReputationData.GodFaction.PRESERVATIONISTS);
         setGender(Gender.FEMALE);
         setCombatClass(MRCombatClasses.MAGE);
         setEntityName(name);

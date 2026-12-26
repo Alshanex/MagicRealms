@@ -13,7 +13,6 @@ import net.alshanex.magic_realms.entity.humans.exclusive.gojo_mojo.GojoMojoEntit
 import net.alshanex.magic_realms.entity.humans.exclusive.jara.JaraEntity;
 import net.alshanex.magic_realms.entity.humans.exclusive.lilac.LilacEntity;
 import net.alshanex.magic_realms.entity.humans.RandomHumanEntity;
-import net.alshanex.magic_realms.entity.humans.HostileRandomHumanEntity;
 import net.alshanex.magic_realms.entity.slime.MagicSlimeEntity;
 import net.alshanex.magic_realms.entity.tavernkeep.TavernKeeperEntity;
 import net.alshanex.magic_realms.entity.tavernkeep.TrialBunnyEntity;
@@ -31,7 +30,6 @@ public class CommonSetup {
     @SubscribeEvent
     public static void onAttributeCreate(EntityAttributeCreationEvent event) {
         event.put(MREntityRegistry.HUMAN.get(), RandomHumanEntity.prepareAttributes().build());
-        event.put(MREntityRegistry.HOSTILE_HUMAN.get(), HostileRandomHumanEntity.prepareAttributes().build());
         event.put(MREntityRegistry.ALSHANEX.get(), AlshanexEntity.prepareAttributes().build());
         event.put(MREntityRegistry.ALIANA.get(), AlianaEntity.prepareAttributes().build());
         event.put(MREntityRegistry.CATAS.get(), CatasEntity.prepareAttributes().build());

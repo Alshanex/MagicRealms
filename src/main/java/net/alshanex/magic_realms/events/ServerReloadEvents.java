@@ -2,8 +2,9 @@ package net.alshanex.magic_realms.events;
 
 import net.alshanex.magic_realms.MagicRealms;
 import net.alshanex.magic_realms.network.*;
-import net.alshanex.magic_realms.util.humans.bandits.BanditProfileCatalogHolder;
-import net.alshanex.magic_realms.util.humans.bandits.BanditProfileCatalogReloadListener;
+import net.alshanex.magic_realms.network.SyncMercenaryProfileCatalogPacket;
+import net.alshanex.magic_realms.util.humans.profiles.MercenaryProfileCatalogHolder;
+import net.alshanex.magic_realms.util.humans.profiles.MercenaryProfileCatalogReloadListener;
 import net.alshanex.magic_realms.util.humans.mercenaries.skins_management.SkinCatalogHolder;
 import net.alshanex.magic_realms.util.humans.mercenaries.skins_management.SkinCatalogReloadListener;
 import net.alshanex.magic_realms.util.humans.mercenaries.personality_management.*;
@@ -27,7 +28,7 @@ public class ServerReloadEvents {
         event.addListener(new FixedPersonalityCatalogReloadListener());
         event.addListener(new ArchetypeCatalogReloadListener());
         event.addListener(new ArchetypeInteractionCatalogReloadListener());
-        event.addListener(new BanditProfileCatalogReloadListener());
+        event.addListener(new MercenaryProfileCatalogReloadListener());
         event.addListener(new TitleCatalogReloadListener());
     }
 
@@ -79,12 +80,12 @@ public class ServerReloadEvents {
             }
         }
 
-        SyncBanditProfileCatalogPacket banditPacket = new SyncBanditProfileCatalogPacket(BanditProfileCatalogHolder.server());
+        SyncMercenaryProfileCatalogPacket profilePacket = new SyncMercenaryProfileCatalogPacket(MercenaryProfileCatalogHolder.server());
         if (target != null) {
-            PacketDistributor.sendToPlayer(target, banditPacket);
+            PacketDistributor.sendToPlayer(target, profilePacket);
         } else {
             for (ServerPlayer p : event.getPlayerList().getPlayers()) {
-                PacketDistributor.sendToPlayer(p, banditPacket);
+                PacketDistributor.sendToPlayer(p, profilePacket);
             }
         }
 

@@ -102,7 +102,7 @@ public class LoreArtifactItem extends Item {
         } else {
             // The player already knows all lore for this type, or is missing prerequisites
             if (!level.isClientSide) {
-                if (this.type == ArtifactType.ORDER_CRYSTAL && !progress.hasLoreNode(LoreProgression.WORLD_4.id())) {
+                if (this.type == ArtifactType.ORDER_CRYSTAL && !LoreProgression.canOpenBook(progress)) {
                     player.displayClientMessage(Component.translatable("item.magic_realms.crystal_locked").withStyle(ChatFormatting.OBFUSCATED, ChatFormatting.RED), true);
                 } else {
                     player.displayClientMessage(Component.translatable("item.magic_realms.all_lore_found").withStyle(ChatFormatting.YELLOW), true);

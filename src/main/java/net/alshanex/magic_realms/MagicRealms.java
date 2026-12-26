@@ -17,6 +17,7 @@ import net.alshanex.magic_realms.util.rpgdialogues.actions.TavernkeeperTrialActi
 import net.alshanex.magic_realms.util.rpgdialogues.conditions.MercenaryCombatCondition;
 import net.alshanex.magic_realms.util.rpgdialogues.conditions.TavernkeeperTipCondition;
 import net.alshanex.magic_realms.util.rpgdialogues.values.ContractExtensionMinutes;
+import net.alshanex.magic_realms.util.rpgdialogues.values.ContractRejectionValue;
 import net.alshanex.magic_realms.util.rpgdialogues.values.MercenaryInteractResponseValue;
 import net.alshanex.magic_realms.util.rpgdialogues.values.MercenarySpeech;
 import net.alshanex.magic_realms.util.rpgdialogues.values.TimeUntilPermanentContract;
@@ -153,6 +154,8 @@ public class MagicRealms
                     ContractExtensionMinutes.CODEC);
             DialogueValue.register(ResourceLocation.fromNamespaceAndPath(MODID, "interact_response"),
                     MercenaryInteractResponseValue.CODEC);
+            DialogueValue.register(ResourceLocation.fromNamespaceAndPath(MODID, "contract_rejection"),
+                    ContractRejectionValue.CODEC);
 
             // Combat classes
             CombatClasses.register(new MageClass());

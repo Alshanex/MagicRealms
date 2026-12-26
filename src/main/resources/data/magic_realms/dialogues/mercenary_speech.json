@@ -1,42 +1,44 @@
 {
-  "pages": [
-    {
-      "translate": "message.magic_realms.generic"
-    }
-  ],
-  "with": [
-    {
-      "value": "magic_realms:speech_line",
-      "possibleResponsesAmount": 3
-    }
-  ],
-  "choices": [
-    {
-      "label": {
-        "translate": "message.magic_realms.mercenary_choice.talk"
-      },
-      "actions": [
-        {
-          "type": "open_dialogue",
-          "dialogue": "magic_realms:mercenary_talk"
-        }
-      ]
-    },
-    {
-      "label": {
-        "translate": "message.magic_realms.mercenary_choice.gift"
-      },
-      "actions": [
-        {
-          "type": "magic_realms:mercenary_open_gift"
-        }
-      ]
-    },
-    {
-      "label": {
-        "translate": "message.magic_realms.mercenary_choice.leave"
-      },
-      "actions": []
-    }
-  ]
+    "pages":  [
+                  {
+                      "translate":  "message.magic_realms.generic"
+                  }
+              ],
+    "with":  [
+                 {
+                     "value":  "magic_realms:speech_line",
+                     "possibleResponsesAmount":  3
+                 }
+             ],
+    "choices":  [
+                    {
+                        "label":  {
+                                      "translate":  "message.magic_realms.mercenary_choice.talk"
+                                  },
+                        "actions":  [
+                                        {
+                                            "type":  "open_dialogue",
+                                            "dialogue":  "magic_realms:mercenary_talk"
+                                        }
+                                    ]
+                    },
+                    {
+                        "label":  {
+                                      "translate":  "message.magic_realms.mercenary_choice.gift"
+                                  },
+                        "actions":  [
+                                        {
+                                            "type":  "magic_realms:mercenary_open_gift"
+                                        }
+                                    ]
+                    },
+                    {
+                        "label":  {
+                                      "translate":  "message.magic_realms.mercenary_choice.leave"
+                                  },
+                        "actions":  [
+
+                                    ]
+                    }
+                ]
 }

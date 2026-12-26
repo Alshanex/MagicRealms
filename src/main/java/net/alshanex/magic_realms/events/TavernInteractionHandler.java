@@ -2,7 +2,6 @@ package net.alshanex.magic_realms.events;
 
 import net.alshanex.magic_realms.MagicRealms;
 import net.alshanex.magic_realms.entity.humans.AbstractMercenaryEntity;
-import net.alshanex.magic_realms.entity.humans.HostileRandomHumanEntity;
 import net.alshanex.magic_realms.entity.tavernkeep.TavernKeeperEntity;
 import net.alshanex.magic_realms.registry.MRBlocks;
 import net.alshanex.magic_realms.registry.MRItems;
@@ -238,8 +237,8 @@ public class TavernInteractionHandler {
 
     @SubscribeEvent
     public static void onMercenaryTargetInTavern(LivingChangeTargetEvent event) {
-        if (!(event.getEntity() instanceof AbstractMercenaryEntity merc) || merc instanceof HostileRandomHumanEntity) return;
-        if (!(event.getNewAboutToBeSetTarget() instanceof AbstractMercenaryEntity other) || other instanceof HostileRandomHumanEntity) return;
+        if (!(event.getEntity() instanceof AbstractMercenaryEntity merc)) return;
+        if (!(event.getNewAboutToBeSetTarget() instanceof AbstractMercenaryEntity other)) return;
         if (!(merc.level() instanceof ServerLevel serverLevel)) return;
 
         if (isInsideTavernStructure(serverLevel, merc.blockPosition())
@@ -251,8 +250,8 @@ public class TavernInteractionHandler {
 
     @SubscribeEvent
     public static void onMercenaryHurtInTavern(LivingIncomingDamageEvent event) {
-        if (!(event.getEntity() instanceof AbstractMercenaryEntity victim) || victim instanceof HostileRandomHumanEntity) return;
-        if (!(event.getSource().getEntity() instanceof AbstractMercenaryEntity attacker) || attacker instanceof HostileRandomHumanEntity) return;
+        if (!(event.getEntity() instanceof AbstractMercenaryEntity victim)) return;
+        if (!(event.getSource().getEntity() instanceof AbstractMercenaryEntity attacker)) return;
         if (!(victim.level() instanceof ServerLevel serverLevel)) return;
 
         if (isInsideTavernStructure(serverLevel, victim.blockPosition())

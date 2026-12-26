@@ -5,7 +5,6 @@ import net.alshanex.magic_realms.block.ChairBlock;
 import net.alshanex.magic_realms.data.ChairSittingData;
 import net.alshanex.magic_realms.data.ContractData;
 import net.alshanex.magic_realms.entity.humans.AbstractMercenaryEntity;
-import net.alshanex.magic_realms.entity.humans.HostileRandomHumanEntity;
 import net.alshanex.magic_realms.events.*;
 import net.alshanex.magic_realms.particles.StunParticleEffect;
 import net.alshanex.magic_realms.registry.MRDataAttachments;
@@ -59,9 +58,7 @@ public final class MercenaryTickHandler {
 
         if (serverSide) {
             if (entity.tickCount % 10 == 0
-                    && !(entity instanceof HostileRandomHumanEntity)
                     && entity.getTarget() instanceof AbstractMercenaryEntity target
-                    && !(target instanceof HostileRandomHumanEntity)
                     && entity.level() instanceof ServerLevel serverLevel
                     && TavernInteractionHandler.isInsideTavernStructure(serverLevel, entity.blockPosition())) {
                 entity.setTarget(null);

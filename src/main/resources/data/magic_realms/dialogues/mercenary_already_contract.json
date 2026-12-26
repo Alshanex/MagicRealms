@@ -1,5 +1,7 @@
 {
-  "pages": [
-    { "translate": "ui.magic_realms.already_have_contract" }
-  ]
+    "pages":  [
+                  {
+                      "translate":  "ui.magic_realms.already_have_contract"
+                  }
+              ]
 }

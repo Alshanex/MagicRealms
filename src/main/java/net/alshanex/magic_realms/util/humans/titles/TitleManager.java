@@ -13,6 +13,7 @@ import net.alshanex.magic_realms.registry.MRDataAttachments;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.Style;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -252,7 +253,12 @@ public final class TitleManager {
         String name = entity.getEntityName();
         if (name == null || name.isEmpty()) return;
 
-        entity.setCustomName(Component.literal(name));
+        Style style = switch (entity.getFaction()) {
+            case PRESERVATIONISTS -> Style.EMPTY.withColor(0xCC8A00);
+            case ERADICATORS -> Style.EMPTY.withColor(ChatFormatting.RED);
+            case NEUTRAL -> Style.EMPTY.withColor(ChatFormatting.WHITE);
+        };
+        entity.setCustomName(Component.literal(name).withStyle(style));
         entity.setCustomNameVisible(true);
     }
 

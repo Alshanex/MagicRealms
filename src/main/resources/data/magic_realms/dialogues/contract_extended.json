@@ -1,6 +1,12 @@
 {
-  "pages": [
-    { "translate": "ui.magic_realms.contract_extended" }
-  ],
-  "with": [ { "value": "magic_realms:contract_minutes" } ]
+    "pages":  [
+                  {
+                      "translate":  "ui.magic_realms.contract_extended"
+                  }
+              ],
+    "with":  [
+                 {
+                     "value":  "magic_realms:contract_minutes"
+                 }
+             ]
 }

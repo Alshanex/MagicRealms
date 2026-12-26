@@ -1,5 +1,7 @@
 {
-  "pages": [
-    { "translate": "ui.magic_realms.contract_time_permanent" }
-  ]
+    "pages":  [
+                  {
+                      "translate":  "ui.magic_realms.contract_time_permanent"
+                  }
+              ]
 }

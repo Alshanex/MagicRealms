@@ -1,33 +1,62 @@
 {
-  "speaker": { "text": "Tavernkeeper" },
-  "pages": [
-    { "translate": "message.magic_realms.tavernkeep_introduction" }
-  ],
-  "choices": [
-    {
-      "label": { "translate": "message.magic_realms.tavernkeep_choice.trade" },
-      "actions": [
-        { "type": "magic_realms:tavernkeeper_trade" }
-      ]
-    },
-    {
-      "label": { "translate": "message.magic_realms.tavernkeep_choice.info" },
-      "requires": [
-        { "condition": "has_items", "item": "minecraft:emerald", "count": 1 }
-      ],
-      "actions": [
-        { "type": "take_item", "item": "minecraft:emerald", "count": 1 },
-        { "type": "open_dialogue", "dialogue": "magic_realms:tavernkeeper_tips" }
-      ]
-    },
-    {
-      "label": { "translate": "message.magic_realms.tavernkeep_choice.trial" },
-      "requires": [
-        { "condition": "magic_realms:tavernkeeper_tip", "story": "magic_realms:marcus_thorpan", "chapter": 6 }
-      ],
-      "actions": [
-        { "type": "magic_realms:tavernkeeper_trial" }
-      ]
-    }
-  ]
+    "speaker":  {
+                    "text":  "Tavernkeeper"
+                },
+    "pages":  [
+                  {
+                      "translate":  "message.magic_realms.tavernkeep_introduction"
+                  }
+              ],
+    "choices":  [
+                    {
+                        "label":  {
+                                      "translate":  "message.magic_realms.tavernkeep_choice.trade"
+                                  },
+                        "actions":  [
+                                        {
+                                            "type":  "magic_realms:tavernkeeper_trade"
+                                        }
+                                    ]
+                    },
+                    {
+                        "label":  {
+                                      "translate":  "message.magic_realms.tavernkeep_choice.info"
+                                  },
+                        "requires":  [
+                                         {
+                                             "condition":  "has_items",
+                                             "item":  "minecraft:emerald",
+                                             "count":  1
+                                         }
+                                     ],
+                        "actions":  [
+                                        {
+                                            "type":  "take_item",
+                                            "item":  "minecraft:emerald",
+                                            "count":  1
+                                        },
+                                        {
+                                            "type":  "open_dialogue",
+                                            "dialogue":  "magic_realms:tavernkeeper_tips"
+                                        }
+                                    ]
+                    },
+                    {
+                        "label":  {
+                                      "translate":  "message.magic_realms.tavernkeep_choice.trial"
+                                  },
+                        "requires":  [
+                                         {
+                                             "condition":  "magic_realms:tavernkeeper_tip",
+                                             "story":  "magic_realms:marcus_thorpan",
+                                             "chapter":  6
+                                         }
+                                     ],
+                        "actions":  [
+                                        {
+                                            "type":  "magic_realms:tavernkeeper_trial"
+                                        }
+                                    ]
+                    }
+                ]
 }

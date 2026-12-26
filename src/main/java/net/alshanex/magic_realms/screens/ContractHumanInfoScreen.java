@@ -10,6 +10,7 @@ import io.redspace.ironsspellbooks.api.spells.SchoolType;
 import io.redspace.ironsspellbooks.registries.ItemRegistry;
 import io.redspace.ironsspellbooks.util.TooltipsUtils;
 import net.alshanex.magic_realms.MagicRealms;
+import net.alshanex.magic_realms.data.GodsReputationData;
 import net.alshanex.magic_realms.data.MercenaryRelationData;
 import net.alshanex.magic_realms.entity.humans.AbstractMercenaryEntity;
 import net.alshanex.magic_realms.entity.humans.RandomHumanEntity;
@@ -1256,6 +1257,26 @@ public class ContractHumanInfoScreen extends AbstractContainerScreen<ContractHum
                 attributeRowCounter++;
             }
         }
+
+        // Faction
+        y = renderSectionSeparator(guiGraphics, x, y, ATTRIBUTES_WIDTH);
+        y = renderSectionHeader(guiGraphics, "Faction", x, y, ChatFormatting.YELLOW);
+        y = renderSectionSeparator(guiGraphics, x, y, ATTRIBUTES_WIDTH);
+
+        GodsReputationData.GodFaction faction = snapshot.faction != null
+                ? snapshot.faction
+                : GodsReputationData.GodFaction.NEUTRAL;
+        Component factionName = Component.translatable(faction.getTranslationKey());
+        String factionText = truncateText("• " + factionName.getString(), ATTRIBUTES_WIDTH - 10);
+        int factionColor = switch (faction) {
+            case PRESERVATIONISTS -> 0xFFAA00;
+            case ERADICATORS -> 0xFF5555;
+            case NEUTRAL -> 0xFFFFFF;
+        };
+        renderAttributeBackground(guiGraphics, x, y, ATTRIBUTES_WIDTH, attributeRowCounter % 2 == 1);
+        guiGraphics.drawString(font, Component.literal(factionText), x, y, factionColor, true);
+        y += LINE_HEIGHT;
+        attributeRowCounter++;
 
         // Bond
         y = renderSectionSeparator(guiGraphics, x, y, ATTRIBUTES_WIDTH);

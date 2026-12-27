@@ -107,16 +107,16 @@ public record MercenaryProfile(
     }
 
     public record UnlockRequirement(
+            Optional<GodsReputationData.GodFaction> faction,
             Optional<Integer> minReputation,
-            Optional<Integer> maxReputation,
             Optional<FoodRequirement> minFoodEaten,
             Optional<ResourceLocation> requiresBossKillWithItem,
             Optional<ResourceLocation> requiredMaxSpell,
             Optional<String> lockMessage
     ) {
         public static final Codec<UnlockRequirement> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-                Codec.INT.optionalFieldOf("min_reputation").forGetter(UnlockRequirement::minReputation),
-                Codec.INT.optionalFieldOf("max_reputation").forGetter(UnlockRequirement::maxReputation),
+                FACTION_CODEC.optionalFieldOf("faction").forGetter(UnlockRequirement::faction),
+                Codec.intRange(0, 100).optionalFieldOf("min_reputation").forGetter(UnlockRequirement::minReputation),
                 FoodRequirement.CODEC.optionalFieldOf("min_food_eaten").forGetter(UnlockRequirement::minFoodEaten),
                 ResourceLocation.CODEC.optionalFieldOf("requires_boss_kill_with_item").forGetter(UnlockRequirement::requiresBossKillWithItem),
                 ResourceLocation.CODEC.optionalFieldOf("required_max_spell").forGetter(UnlockRequirement::requiredMaxSpell),
@@ -397,8 +397,8 @@ public record MercenaryProfile(
         buf.writeBoolean(p.exclusive);
         buf.writeBoolean(p.unlockRequirement.isPresent());
         p.unlockRequirement.ifPresent(req -> {
+            writeOptString(buf, req.faction().map(GodsReputationData.GodFaction::getId));
             writeOptInt(buf, req.minReputation());
-            writeOptInt(buf, req.maxReputation());
             buf.writeBoolean(req.minFoodEaten().isPresent());
             req.minFoodEaten().ifPresent(food -> {
                 buf.writeResourceLocation(food.item());
@@ -464,7 +464,12 @@ public record MercenaryProfile(
         boolean exclusive = buf.readBoolean();
         Optional<UnlockRequirement> unlockReq = buf.readBoolean()
                 ? Optional.of(new UnlockRequirement(
-                        readOptInt(buf),
+                        readOptString(buf).flatMap(raw -> {
+                            for (GodsReputationData.GodFaction f : GodsReputationData.GodFaction.values()) {
+                                if (f.getId().equals(raw)) return Optional.of(f);
+                            }
+                            return Optional.empty();
+                        }),
                         readOptInt(buf),
                         buf.readBoolean() ? Optional.of(new FoodRequirement(buf.readResourceLocation(), buf.readVarInt())) : Optional.empty(),
                         readOptResLoc(buf),

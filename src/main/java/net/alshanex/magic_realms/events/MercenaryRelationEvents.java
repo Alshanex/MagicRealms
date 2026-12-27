@@ -6,18 +6,30 @@ import net.alshanex.magic_realms.entity.humans.AbstractMercenaryEntity;
 import net.alshanex.magic_realms.registry.MRDataAttachments;
 import net.alshanex.magic_realms.util.humans.mercenaries.personality_management.MercenaryRelationManager;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.item.NameTagItem;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 
 /**
  * Updates per-mercenary relations when players harm a mercenary or fight alongside contracted mercenaries.
  */
 @EventBusSubscriber(modid = MagicRealms.MODID, bus = EventBusSubscriber.Bus.GAME)
 public class MercenaryRelationEvents {
+
+    @SubscribeEvent
+    public static void onMercenaryNameTag(PlayerInteractEvent.EntityInteract event) {
+        if (event.getTarget() instanceof AbstractMercenaryEntity
+                && event.getItemStack().getItem() instanceof NameTagItem) {
+            event.setCanceled(true);
+            event.setCancellationResult(InteractionResult.FAIL);
+        }
+    }
 
     @SubscribeEvent
     public static void onMercenaryHurtByPlayer(LivingDamageEvent.Post event) {

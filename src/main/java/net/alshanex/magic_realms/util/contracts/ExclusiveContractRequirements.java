@@ -8,6 +8,7 @@ import io.redspace.ironsspellbooks.api.util.Utils;
 import net.alshanex.magic_realms.data.ContractedMercenariesSavedData;
 import net.alshanex.magic_realms.data.ContractedMercenaryEntry;
 import net.alshanex.magic_realms.data.ExclusiveMercenarySavedData;
+import net.alshanex.magic_realms.data.GodsReputationData;
 import net.alshanex.magic_realms.data.PlayerExclusiveProgress;
 import net.alshanex.magic_realms.entity.humans.AbstractMercenaryEntity;
 import net.alshanex.magic_realms.entity.humans.RandomHumanEntity;
@@ -117,11 +118,24 @@ public final class ExclusiveContractRequirements {
         int rep = GodsReputationManager.getReputation(player);
         PlayerExclusiveProgress progress = player.getData(MRDataAttachments.EXCLUSIVE_PROGRESS);
 
-        if (req.minReputation().isPresent() && rep < req.minReputation().get()) {
-            return lockComponent(req, "message.magic_realms.exclusive.lock.reputation_min", req.minReputation().get());
-        }
-        if (req.maxReputation().isPresent() && rep > req.maxReputation().get()) {
-            return lockComponent(req, "message.magic_realms.exclusive.lock.reputation_max", req.maxReputation().get());
+        if (req.minReputation().isPresent()) {
+            int minRep = req.minReputation().get();
+            GodsReputationData.GodFaction targetFaction = req.faction().orElse(GodsReputationData.GodFaction.PRESERVATIONISTS);
+            boolean met = switch (targetFaction) {
+                case PRESERVATIONISTS -> rep >= minRep;
+                case ERADICATORS -> -rep >= minRep;
+                case NEUTRAL -> GodsReputationManager.getFaction(player) == GodsReputationData.GodFaction.NEUTRAL;
+            };
+            if (!met) {
+                return lockComponent(req, "message.magic_realms.exclusive.lock.reputation_min",
+                        minRep, Component.translatable(targetFaction.getTranslationKey()));
+            }
+        } else if (req.faction().isPresent()) {
+            GodsReputationData.GodFaction targetFaction = req.faction().get();
+            if (GodsReputationManager.getFaction(player) != targetFaction) {
+                return lockComponent(req, "message.magic_realms.exclusive.lock.faction",
+                        Component.translatable(targetFaction.getTranslationKey()));
+            }
         }
         if (req.minFoodEaten().isPresent()) {
             MercenaryProfile.FoodRequirement foodReq = req.minFoodEaten().get();

@@ -887,8 +887,8 @@
   "message.magic_realms.contract.reject.player_faction.eradicators": "You reek of temple incense and gilded oaths. Go beg a saint for shelter—I only march with those who have the stomach to burn the old world down.",
   "message.magic_realms.contract.reject.opposed_mercs.preservationists": "You keep cutthroats and pillagers at your heels. Dismiss those wolves before you ask me to stand beside you.",
   "message.magic_realms.contract.reject.opposed_mercs.eradicators": "You've got one of those sanctimonious shield-bearers trailing behind you. I'm not watching my back while they preach—lose them first.",
-  "message.magic_realms.exclusive.lock.reputation_min": "You need at least %s Preservationist reputation before I will serve under you.",
-  "message.magic_realms.exclusive.lock.reputation_max": "Your reputation must be at most %s before I will serve under you.",
+  "message.magic_realms.exclusive.lock.reputation_min": "You need at least %s %s reputation before I will serve under you.",
+  "message.magic_realms.exclusive.lock.faction": "You must be aligned with %s before I will serve under you.",
   "message.magic_realms.exclusive.lock.food_eaten": "Come back after consuming at least %s %s.",
   "message.magic_realms.exclusive.lock.boss_kill_item": "Bring down one of the realm's great bosses with %s before asking for my contract.",
   "message.magic_realms.exclusive.lock.max_spell": "Master %s to its maximum level before asking for my contract."

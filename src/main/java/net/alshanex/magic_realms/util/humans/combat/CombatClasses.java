@@ -56,7 +56,11 @@ public final class CombatClasses {
 
     public static CombatClass pickRandom(RandomSource rng) {
         List<CombatClass> pool = new ArrayList<>();
-        for (CombatClass c : BY_ID.values()) if (c.inRandomPool()) pool.add(c);
+        for (CombatClass c : BY_ID.values()) {
+            if (c.inRandomPool()) {
+                pool.add(c);
+            }
+        }
         if (pool.isEmpty()) return BY_ID.get(FALLBACK);
 
         int total = 0;

@@ -199,6 +199,9 @@ dependencies {
     localRuntime("maven.modrinth:better-combat:${better_combat_version}")
     localRuntime("maven.modrinth:cloth-config:15.0.166+neoforge")
 
+    // FamiliarsLib (optional compat)
+    compileOnly("maven.modrinth:familiarslib:${familiarslib_version}")
+
     // Dummy
     runtimeOnly("curse.maven:mmmmmmmmmmmm-225738:7206981")
     runtimeOnly("curse.maven:selene-499980:7918153")

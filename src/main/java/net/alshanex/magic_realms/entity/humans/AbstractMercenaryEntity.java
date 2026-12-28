@@ -21,6 +21,7 @@ import net.alshanex.magic_realms.Config;
 import net.alshanex.magic_realms.MagicRealms;
 import net.alshanex.magic_realms.compat.bettercombat.BetterCombatCompat;
 import net.alshanex.magic_realms.compat.bettercombat.BetterCombatHelper;
+import net.alshanex.magic_realms.compat.familiars.FamiliarsCompat;
 import net.alshanex.magic_realms.data.*;
 import net.alshanex.magic_realms.entity.BloodArrowEntity;
 import net.alshanex.magic_realms.entity.humans.exclusive.lilac.LilacEntity;
@@ -143,6 +144,11 @@ public abstract class AbstractMercenaryEntity extends NeutralWizard implements I
 
     protected LivingEntity cachedSummoner;
     protected UUID summonerUUID;
+
+    @Nullable
+    private UUID boundFamiliarUUID;
+    @Nullable
+    private ResourceLocation boundFamiliarType;
 
     private BattlefieldAnalysis battlefield;
 
@@ -843,6 +849,10 @@ public abstract class AbstractMercenaryEntity extends NeutralWizard implements I
             this.refreshSpellsAfterEquipmentChange();
         }
 
+        if (!this.level().isClientSide() && FamiliarsCompat.isLoaded()) {
+            FamiliarsCompat.tickMercenary(this);
+        }
+
         // Check safe-zone status once per second
         if (!this.level().isClientSide() && this.tickCount % 20 == 0) {
             this.isInsideTavern = TavernInteractionHandler.isPositionInTavern((ServerLevel) this.level(), this.blockPosition());
@@ -1105,6 +1115,9 @@ public abstract class AbstractMercenaryEntity extends NeutralWizard implements I
     @Override
     public void die(DamageSource damageSource) {
         if (!level().isClientSide && !isImmortal()) {
+            if (FamiliarsCompat.isLoaded()) {
+                FamiliarsCompat.onMercenaryPermanentDeath(this);
+            }
             for (int i = 0; i < inventory.getContainerSize(); i++) {
                 ItemStack itemStack = inventory.getItem(i);
                 if (!itemStack.isEmpty()) {
@@ -1252,6 +1265,24 @@ public abstract class AbstractMercenaryEntity extends NeutralWizard implements I
 
     // Summoning
 
+    @Nullable
+    public UUID getBoundFamiliarUUID() {
+        return boundFamiliarUUID;
+    }
+
+    public void setBoundFamiliarUUID(@Nullable UUID boundFamiliarUUID) {
+        this.boundFamiliarUUID = boundFamiliarUUID;
+    }
+
+    @Nullable
+    public ResourceLocation getBoundFamiliarType() {
+        return boundFamiliarType;
+    }
+
+    public void setBoundFamiliarType(@Nullable ResourceLocation boundFamiliarType) {
+        this.boundFamiliarType = boundFamiliarType;
+    }
+
     public LivingEntity getSummoner() {
         return OwnerHelper.getAndCacheOwner(level(), cachedSummoner, summonerUUID);
     }
@@ -1277,6 +1308,9 @@ public abstract class AbstractMercenaryEntity extends NeutralWizard implements I
     }
 
     private boolean isAlliedHelper(Entity entity) {
+        if (FamiliarsCompat.isLoaded() && FamiliarsCompat.isAlliedFamiliar(this, entity)) {
+            return true;
+        }
         var owner = getSummoner();
         if (owner == null) return false;
         if (entity.is(owner)) return true;
@@ -1396,6 +1430,12 @@ public abstract class AbstractMercenaryEntity extends NeutralWizard implements I
         }
 
         compound.putBoolean("RequiresCustomPersistence", true);
+        if (boundFamiliarUUID != null) {
+            compound.putUUID("BoundFamiliarUUID", boundFamiliarUUID);
+        }
+        if (boundFamiliarType != null) {
+            compound.putString("BoundFamiliarType", boundFamiliarType.toString());
+        }
     }
 
     @Override
@@ -1413,6 +1453,17 @@ public abstract class AbstractMercenaryEntity extends NeutralWizard implements I
         if (compound.getBoolean("IsSitting")) flags |= FLAG_IS_SITTING;
         if (compound.getBoolean("IsInMenuState")) flags |= FLAG_IS_IN_MENU_STATE;
         this.entityData.set(DATA_FLAGS_ID, flags);
+
+        if (compound.hasUUID("BoundFamiliarUUID")) {
+            this.boundFamiliarUUID = compound.getUUID("BoundFamiliarUUID");
+        } else {
+            this.boundFamiliarUUID = null;
+        }
+        if (compound.contains("BoundFamiliarType")) {
+            this.boundFamiliarType = ResourceLocation.tryParse(compound.getString("BoundFamiliarType"));
+        } else {
+            this.boundFamiliarType = null;
+        }
 
         this.entityData.set(GENDER, compound.getInt("Gender"));
         if (compound.contains("CombatClassId")) {

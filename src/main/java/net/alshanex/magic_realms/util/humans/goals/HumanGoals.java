@@ -131,6 +131,9 @@ public class HumanGoals {
 
         @Override
         public boolean canUse() {
+            if (this.humanEntity.isExclusiveMercenary()) {
+                return false;
+            }
             if(this.humanEntity.isStunned()){
                 return false;
             }

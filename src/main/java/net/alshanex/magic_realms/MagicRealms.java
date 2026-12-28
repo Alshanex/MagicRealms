@@ -45,6 +45,7 @@ import net.pixeldreamstudios.rpgdialogue.dialogue.DialogueAction;
 import net.pixeldreamstudios.rpgdialogue.dialogue.DialogueCondition;
 import net.pixeldreamstudios.rpgdialogue.dialogue.DialogueValue;
 import org.slf4j.Logger;
+import net.alshanex.magic_realms.compat.familiars.FamiliarsCompat;
 import net.alshanex.magic_realms.util.rpgdialogues.actions.MercenaryOpenGiftAction;
 
 // The value here should match an entry in the META-INF/neoforge.mods.toml file
@@ -166,6 +167,15 @@ public class MagicRealms
             CombatClasses.register(new SupportMageClass());
 
             OptionalCombatClasses.registerAll();
+
+            if (FamiliarsCompat.isLoaded()) {
+                try {
+                    FamiliarsCompat.register();
+                    LOGGER.debug("FamiliarsLib + Alshanex's Familiars detected - Alshanex archmage familiar enabled");
+                } catch (Throwable t) {
+                    LOGGER.error("Failed to register Alshanex familiar integration", t);
+                }
+            }
         });
     }
 

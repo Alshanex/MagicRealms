@@ -53,7 +53,7 @@ public class MageClass extends AbstractCombatClass {
 
     @Override
     public boolean acceptsMainHand(ItemStack stack, ClassLoadout l) {
-        return stack.getItem() instanceof StaffItem;
+        return stack.getItem() instanceof StaffItem || stack.is(ModTags.MAGE_WEAPONS);
     }
 
     @Override

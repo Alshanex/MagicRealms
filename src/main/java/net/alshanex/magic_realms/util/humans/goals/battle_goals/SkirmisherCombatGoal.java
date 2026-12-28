@@ -1,7 +1,10 @@
 package net.alshanex.magic_realms.util.humans.goals.battle_goals;
 
 import io.redspace.ironsspellbooks.api.spells.AbstractSpell;
+import io.redspace.ironsspellbooks.entity.mobs.goals.melee.AttackAnimationData;
 import io.redspace.ironsspellbooks.entity.mobs.wizards.GenericAnimatedWarlockAttackGoal;
+import net.alshanex.magic_realms.compat.bettercombat.BetterCombatCompat;
+import net.alshanex.magic_realms.compat.bettercombat.BetterCombatHelper;
 import net.alshanex.magic_realms.entity.humans.AbstractMercenaryEntity;
 import net.alshanex.magic_realms.util.ModTags;
 import net.minecraft.world.entity.LivingEntity;
@@ -25,6 +28,7 @@ public class SkirmisherCombatGoal extends GenericAnimatedWarlockAttackGoal<Abstr
     private final AbstractMercenaryEntity merc;
     private final BattlefieldAnalysis battlefield;
     private final boolean isAssassin;
+    private final int[] bcComboIndex = {0};
 
     private State state = State.APPROACH;
     private int stateTicks = 0;
@@ -71,6 +75,47 @@ public class SkirmisherCombatGoal extends GenericAnimatedWarlockAttackGoal<Abstr
         // Skirmishers are melee-first classes. Like the tank, set a high meleeBias so the parent's "melee vs spell" coinflip favors swinging.
         // Slightly lower than the tank because skirmishers use movement spells (approach / retreat) more often as part of the hit-and-run pattern.
         this.setMeleeBias(0.75f, 0.90f);
+    }
+
+    @Override
+    public float meleeRange() {
+        if (BetterCombatCompat.isLoaded()) {
+            return BetterCombatHelper.getAttackRange(merc, super.meleeRange());
+        }
+        return super.meleeRange();
+    }
+
+    @Override
+    protected AttackAnimationData getNextAttack(float distanceSquared) {
+        if (BetterCombatCompat.isLoaded()) {
+            AttackAnimationData bcAttack = BetterCombatHelper.getNextAttack(merc, bcComboIndex);
+            if (bcAttack != null) return bcAttack;
+        }
+        return super.getNextAttack(distanceSquared);
+    }
+
+    @Override
+    protected void resetMeleeAttackInterval(double distanceSquared) {
+        super.resetMeleeAttackInterval(distanceSquared);
+        if (BetterCombatCompat.isLoaded()) {
+            this.meleeAttackDelay = BetterCombatHelper.getWeaponAttackTicks(merc.getMainHandItem());
+        }
+    }
+
+    @Override
+    public void playSwingSound() {
+        if (BetterCombatCompat.isLoaded() && BetterCombatHelper.playSwingSound(merc)) {
+            return;
+        }
+        super.playSwingSound();
+    }
+
+    @Override
+    public void playImpactSound() {
+        if (BetterCombatCompat.isLoaded() && BetterCombatHelper.playImpactSound(merc)) {
+            return;
+        }
+        super.playImpactSound();
     }
 
     @Override

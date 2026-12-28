@@ -6,6 +6,8 @@ import com.mojang.math.Axis;
 import io.redspace.ironsspellbooks.entity.mobs.abstract_spell_casting_mob.AbstractSpellCastingMob;
 import io.redspace.ironsspellbooks.entity.mobs.abstract_spell_casting_mob.AbstractSpellCastingMobModel;
 import io.redspace.ironsspellbooks.entity.mobs.abstract_spell_casting_mob.AbstractSpellCastingMobRenderer;
+import net.alshanex.magic_realms.compat.bettercombat.BetterCombatCompat;
+import net.alshanex.magic_realms.compat.bettercombat.BetterCombatHelper;
 import net.alshanex.magic_realms.util.humans.titles.TitleNameplateRenderer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
@@ -76,11 +78,30 @@ public abstract class AbstractMercenaryEntityRenderer extends AbstractSpellCasti
         this.mainHandItem = animatable.getMainHandItem();
         this.offhandItem = animatable.getOffhandItem();
 
-        if (this.offhandItem.getItem() instanceof ShieldItem) {
+        if (animatable instanceof AbstractMercenaryEntity merc) {
+            merc.setRenderingDualWield(BetterCombatCompat.isLoaded() && BetterCombatHelper.isDualWielding(merc));
+        }
+
+        if (!this.offhandItem.isEmpty()) {
             this.hiddenShield = this.offhandItem.copy();
             animatable.setItemSlot(EquipmentSlot.OFFHAND, ItemStack.EMPTY);
             this.shieldWasHidden = true;
         }
+    }
+
+    @Override
+    public void postRender(PoseStack poseStack, AbstractSpellCastingMob animatable, BakedGeoModel model,
+                           MultiBufferSource bufferSource, @Nullable VertexConsumer buffer, boolean isReRender,
+                           float partialTick, int packedLight, int packedOverlay, int colour) {
+        if (animatable instanceof AbstractMercenaryEntity merc) {
+            merc.setRenderingDualWield(false);
+        }
+        if (this.shieldWasHidden && !this.hiddenShield.isEmpty()) {
+            animatable.setItemSlot(EquipmentSlot.OFFHAND, this.hiddenShield);
+            this.hiddenShield = ItemStack.EMPTY;
+            this.shieldWasHidden = false;
+        }
+        super.postRender(poseStack, animatable, model, bufferSource, buffer, isReRender, partialTick, packedLight, packedOverlay, colour);
     }
 
     /**
@@ -226,10 +247,13 @@ public abstract class AbstractMercenaryEntityRenderer extends AbstractSpellCasti
                     poseStack.translate(0, 0.06, -0.25);
                 }
             } else if (stack == AbstractMercenaryEntityRenderer.this.offhandItem) {
-                poseStack.mulPose(Axis.XP.rotationDegrees(-90f));
                 if (stack.getItem() instanceof ShieldItem) {
+                    poseStack.mulPose(Axis.XP.rotationDegrees(-90f));
                     poseStack.translate(0, 0.06, 0.25);
                     poseStack.mulPose(Axis.YP.rotationDegrees(180));
+                } else {
+                    poseStack.translate(0, -0.0625, -0.0625);
+                    poseStack.mulPose(Axis.XP.rotationDegrees(-90f));
                 }
             }
 
@@ -241,7 +265,7 @@ public abstract class AbstractMercenaryEntityRenderer extends AbstractSpellCasti
 
         private boolean shouldRenderCustom(ItemStack stack) {
             if (stack.isEmpty()) return false;
-            return stack.getItem() instanceof ShieldItem;
+            return stack == AbstractMercenaryEntityRenderer.this.offhandItem;
         }
     }
 

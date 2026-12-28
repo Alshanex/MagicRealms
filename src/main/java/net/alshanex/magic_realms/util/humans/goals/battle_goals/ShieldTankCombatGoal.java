@@ -1,7 +1,10 @@
 package net.alshanex.magic_realms.util.humans.goals.battle_goals;
 
 import io.redspace.ironsspellbooks.api.spells.AbstractSpell;
+import io.redspace.ironsspellbooks.entity.mobs.goals.melee.AttackAnimationData;
 import io.redspace.ironsspellbooks.entity.mobs.wizards.GenericAnimatedWarlockAttackGoal;
+import net.alshanex.magic_realms.compat.bettercombat.BetterCombatCompat;
+import net.alshanex.magic_realms.compat.bettercombat.BetterCombatHelper;
 import net.alshanex.magic_realms.entity.humans.AbstractMercenaryEntity;
 import net.alshanex.magic_realms.util.ModTags;
 import net.minecraft.world.entity.LivingEntity;
@@ -31,6 +34,7 @@ public class ShieldTankCombatGoal extends GenericAnimatedWarlockAttackGoal<Abstr
     /** Re-evaluate peel candidates this often. */
     private static final int PEEL_CHECK_INTERVAL = 15;
     private int peelCheckCooldown = 0;
+    private final int[] bcComboIndex = {0};
 
     public ShieldTankCombatGoal(AbstractMercenaryEntity tank, BattlefieldAnalysis battlefield) {
         super(tank, 1.0f, 70, 85);
@@ -42,6 +46,47 @@ public class ShieldTankCombatGoal extends GenericAnimatedWarlockAttackGoal<Abstr
         //
         // .80-.95 means the tank stays in melee mode nearly always, only occasionally (and more so when damaged) rolling a spell window.
         this.setMeleeBias(0.80f, 0.95f);
+    }
+
+    @Override
+    public float meleeRange() {
+        if (BetterCombatCompat.isLoaded()) {
+            return BetterCombatHelper.getAttackRange(tank, super.meleeRange());
+        }
+        return super.meleeRange();
+    }
+
+    @Override
+    protected AttackAnimationData getNextAttack(float distanceSquared) {
+        if (BetterCombatCompat.isLoaded()) {
+            AttackAnimationData bcAttack = BetterCombatHelper.getNextAttack(tank, bcComboIndex);
+            if (bcAttack != null) return bcAttack;
+        }
+        return super.getNextAttack(distanceSquared);
+    }
+
+    @Override
+    protected void resetMeleeAttackInterval(double distanceSquared) {
+        super.resetMeleeAttackInterval(distanceSquared);
+        if (BetterCombatCompat.isLoaded()) {
+            this.meleeAttackDelay = BetterCombatHelper.getWeaponAttackTicks(tank.getMainHandItem());
+        }
+    }
+
+    @Override
+    public void playSwingSound() {
+        if (BetterCombatCompat.isLoaded() && BetterCombatHelper.playSwingSound(tank)) {
+            return;
+        }
+        super.playSwingSound();
+    }
+
+    @Override
+    public void playImpactSound() {
+        if (BetterCombatCompat.isLoaded() && BetterCombatHelper.playImpactSound(tank)) {
+            return;
+        }
+        super.playImpactSound();
     }
 
     @Override

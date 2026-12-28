@@ -7,6 +7,8 @@ import io.redspace.ironsspellbooks.api.spells.*;
 import io.redspace.ironsspellbooks.item.SpellBook;
 import io.redspace.ironsspellbooks.item.weapons.StaffItem;
 import net.alshanex.magic_realms.MagicRealms;
+import net.alshanex.magic_realms.compat.bettercombat.BetterCombatCompat;
+import net.alshanex.magic_realms.compat.bettercombat.BetterCombatHelper;
 import net.alshanex.magic_realms.data.*;
 import net.alshanex.magic_realms.entity.humans.AbstractMercenaryEntity;
 import net.alshanex.magic_realms.entity.flying_arrow.FloatingArrowEntity;
@@ -467,7 +469,14 @@ public class MRUtils {
         // Melee weapon: only for classes that fight in melee.
         if (isWeapon(stack) && combatClass.prefersMelee(loadout)) {
             ItemStack currentWeapon = entity.getMainHandItem();
-            return currentWeapon.isEmpty() || isWeaponBetter(stack, currentWeapon, entity);
+            if (currentWeapon.isEmpty() || isWeaponBetter(stack, currentWeapon, entity)) {
+                return true;
+            }
+            return BetterCombatCompat.isLoaded()
+                    && entity.getOffhandItem().isEmpty()
+                    && !BetterCombatHelper.isTwoHanded(currentWeapon)
+                    && combatClass.acceptsOffHand(stack, loadout)
+                    && BetterCombatHelper.isOneHandedWeapon(stack);
         }
 
         // Staff: main-hand weapon for staff-using classes.
@@ -482,14 +491,20 @@ public class MRUtils {
             return currentWeapon.isEmpty() || isRangedWeaponBetter(stack, currentWeapon);
         }
 
-        // Shield: offhand for shield-using classes.
+        // Shield: offhand for shield-using classes (blocked if mainhand is two-handed).
         if (stack.getItem() instanceof ShieldItem && combatClass.wantsShield(loadout)) {
+            if (BetterCombatCompat.isLoaded() && BetterCombatHelper.isTwoHanded(entity.getMainHandItem())) {
+                return false;
+            }
             ItemStack currentShield = entity.getOffhandItem();
             return currentShield.isEmpty() || !(currentShield.getItem() instanceof ShieldItem);
         }
 
-        // Spellbook: offhand for spellbook-using classes.
+        // Spellbook: offhand for spellbook-using classes (blocked if mainhand is two-handed).
         if (isSpellbook(stack) && combatClass.usesSpellbooks()) {
+            if (BetterCombatCompat.isLoaded() && BetterCombatHelper.isTwoHanded(entity.getMainHandItem())) {
+                return false;
+            }
             ItemStack currentOffhand = entity.getOffhandItem();
             return currentOffhand.isEmpty() || isSpellbookBetter(stack, currentOffhand, entity);
         }
@@ -514,12 +529,40 @@ public class MRUtils {
             oldItem = entity.getItemBySlot(slot);
             entity.setItemSlot(slot, newItem.copy());
         } else if (isWeapon(newItem) || isRangedWeapon(newItem) || isStaff(newItem)) {
-            oldItem = entity.getMainHandItem();
-            entity.setItemSlot(EquipmentSlot.MAINHAND, newItem.copy());
+            if (isWeapon(newItem)
+                    && BetterCombatCompat.isLoaded()
+                    && !entity.getMainHandItem().isEmpty()
+                    && entity.getOffhandItem().isEmpty()
+                    && !BetterCombatHelper.isTwoHanded(entity.getMainHandItem())
+                    && !isWeaponBetter(newItem, entity.getMainHandItem(), entity)
+                    && entity.getCombatClass().acceptsOffHand(newItem, entity.loadout())
+                    && BetterCombatHelper.isOneHandedWeapon(newItem)) {
+                oldItem = entity.getOffhandItem();
+                entity.setItemSlot(EquipmentSlot.OFFHAND, newItem.copy());
+            } else {
+                oldItem = entity.getMainHandItem();
+                entity.setItemSlot(EquipmentSlot.MAINHAND, newItem.copy());
+                if (BetterCombatCompat.isLoaded() && BetterCombatHelper.isTwoHanded(newItem) && !entity.getOffhandItem().isEmpty()) {
+                    ItemStack offhand = entity.getOffhandItem().copy();
+                    entity.setItemSlot(EquipmentSlot.OFFHAND, ItemStack.EMPTY);
+                    ItemStack leftover = entity.getInventory().addItem(offhand);
+                    if (!leftover.isEmpty()) {
+                        entity.spawnAtLocation(leftover);
+                    }
+                    entity.updateOffhandCurioAttributes();
+                    entity.refreshSpellsAfterEquipmentChange();
+                }
+            }
         } else if (newItem.getItem() instanceof ShieldItem) {
+            if (BetterCombatCompat.isLoaded() && BetterCombatHelper.isTwoHanded(entity.getMainHandItem())) {
+                return;
+            }
             oldItem = entity.getOffhandItem();
             entity.setItemSlot(EquipmentSlot.OFFHAND, newItem.copy());
         } else if (isSpellbook(newItem) && entity.getCombatClass().usesSpellbooks()) {
+            if (BetterCombatCompat.isLoaded() && BetterCombatHelper.isTwoHanded(entity.getMainHandItem())) {
+                return;
+            }
             // Equip spellbook in offhand for mages
             oldItem = entity.getOffhandItem();
             entity.setItemSlot(EquipmentSlot.OFFHAND, newItem.copy());

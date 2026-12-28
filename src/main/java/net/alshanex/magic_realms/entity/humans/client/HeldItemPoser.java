@@ -18,6 +18,7 @@ public interface HeldItemPoser {
             boolean heldInRightArm,
             @Nullable GeoBone shootingArm,
             @Nullable GeoBone supportArm,
+            @Nullable GeoBone mainHand,
             @Nullable GeoBone head,
             float partialTick
     ) {}

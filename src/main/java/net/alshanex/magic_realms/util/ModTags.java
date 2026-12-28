@@ -50,6 +50,9 @@ public class ModTags {
 
     public static final TagKey<Item> BOWS = TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "bows"));
     public static final TagKey<Item> GUNS = TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "guns"));
+    public static final TagKey<Item> WARRIOR_WEAPONS = ItemTags.create(ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "warrior_weapons"));
+    public static final TagKey<Item> ROGUE_WEAPONS = ItemTags.create(ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "rogue_weapons"));
+    public static final TagKey<Item> MAGE_WEAPONS = ItemTags.create(ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "mage_weapons"));
 
     public static TagKey<AbstractSpell> COMMON_WARRIOR_SPELLS = create(ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "classes/warrior/common"));
     public static TagKey<AbstractSpell> RARE_WARRIOR_SPELLS = create(ResourceLocation.fromNamespaceAndPath(MagicRealms.MODID, "classes/warrior/rare"));

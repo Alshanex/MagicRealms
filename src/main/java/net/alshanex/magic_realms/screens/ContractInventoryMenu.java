@@ -4,6 +4,8 @@ import com.mojang.datafixers.util.Pair;
 import io.redspace.ironsspellbooks.item.SpellBook;
 import io.redspace.ironsspellbooks.item.weapons.StaffItem;
 import net.alshanex.magic_realms.MagicRealms;
+import net.alshanex.magic_realms.compat.bettercombat.BetterCombatCompat;
+import net.alshanex.magic_realms.compat.bettercombat.BetterCombatHelper;
 import net.alshanex.magic_realms.entity.humans.AbstractMercenaryEntity;
 import net.alshanex.magic_realms.registry.MRMenus;
 import net.alshanex.magic_realms.util.ModTags;
@@ -167,7 +169,16 @@ public class ContractInventoryMenu extends AbstractContainerMenu {
             entity.setItemSlot(EquipmentSlot.LEGS, equipmentContainer.getItem(2).copy());
             entity.setItemSlot(EquipmentSlot.FEET, equipmentContainer.getItem(3).copy());
             entity.setItemSlot(EquipmentSlot.MAINHAND, equipmentContainer.getItem(4).copy());
-            entity.setItemSlot(EquipmentSlot.OFFHAND, equipmentContainer.getItem(5).copy());
+            ItemStack offhand = equipmentContainer.getItem(5).copy();
+            if (BetterCombatCompat.isLoaded() && BetterCombatHelper.isTwoHanded(equipmentContainer.getItem(4)) && !offhand.isEmpty()) {
+                ItemStack leftover = entity.getInventory().addItem(offhand);
+                if (!leftover.isEmpty()) {
+                    entity.spawnAtLocation(leftover);
+                }
+                equipmentContainer.setItem(5, ItemStack.EMPTY);
+                offhand = ItemStack.EMPTY;
+            }
+            entity.setItemSlot(EquipmentSlot.OFFHAND, offhand);
 
             entity.setPersistenceRequired();
             entity.updateOffhandCurioAttributes();
@@ -294,9 +305,14 @@ public class ContractInventoryMenu extends AbstractContainerMenu {
             }
         } else if (item instanceof SwordItem || item instanceof AxeItem ||
                 item instanceof BowItem || item instanceof CrossbowItem ||
-                item instanceof TridentItem || item instanceof StaffItem) {
+                item instanceof TridentItem || item instanceof StaffItem ||
+                item instanceof MaceItem) {
             if (this.slots.get(4).mayPlace(stackInSlot) && !this.slots.get(4).hasItem()) {
                 this.slots.get(4).set(stackInSlot.split(1));
+                return true;
+            }
+            if (this.slots.get(5).mayPlace(stackInSlot) && !this.slots.get(5).hasItem()) {
+                this.slots.get(5).set(stackInSlot.split(1));
                 return true;
             }
         } else if (item instanceof ShieldItem) {
@@ -304,6 +320,12 @@ public class ContractInventoryMenu extends AbstractContainerMenu {
                 this.slots.get(5).set(stackInSlot.split(1));
                 return true;
             }
+        } else if (this.slots.get(4).mayPlace(stackInSlot) && !this.slots.get(4).hasItem()) {
+            this.slots.get(4).set(stackInSlot.split(1));
+            return true;
+        } else if (this.slots.get(5).mayPlace(stackInSlot) && !this.slots.get(5).hasItem()) {
+            this.slots.get(5).set(stackInSlot.split(1));
+            return true;
         }
         return false;
     }
@@ -460,6 +482,9 @@ public class ContractInventoryMenu extends AbstractContainerMenu {
         @Override
         public boolean mayPlace(ItemStack stack) {
             if (stack.isEmpty()) return true;
+            if (BetterCombatCompat.isLoaded() && BetterCombatHelper.isTwoHanded(this.container.getItem(4))) {
+                return false;
+            }
 
             if (snapshot == null) return false;
             return CombatClasses.getOrFallback(snapshot.combatClassId).acceptsOffHand(stack, ClassLoadout.of(snapshot));

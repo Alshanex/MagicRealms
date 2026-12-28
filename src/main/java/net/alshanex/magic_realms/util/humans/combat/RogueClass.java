@@ -3,6 +3,8 @@ package net.alshanex.magic_realms.util.humans.combat;
 import io.redspace.ironsspellbooks.api.spells.AbstractSpell;
 import io.redspace.ironsspellbooks.entity.mobs.wizards.GenericAnimatedWarlockAttackGoal;
 import io.redspace.ironsspellbooks.registries.ItemRegistry;
+import net.alshanex.magic_realms.compat.bettercombat.BetterCombatCompat;
+import net.alshanex.magic_realms.compat.bettercombat.BetterCombatHelper;
 import net.alshanex.magic_realms.entity.humans.AbstractMercenaryEntity;
 import net.alshanex.magic_realms.util.ModTags;
 import net.alshanex.magic_realms.util.humans.goals.ChargeArrowAttackGoal;
@@ -47,7 +49,15 @@ public class RogueClass extends AbstractCombatClass {
         if (l.isArcher()) {
             return stack.getItem() instanceof BowItem || stack.is(ModTags.BOWS);
         }
-        return isMeleeWeapon(stack);
+        return isMeleeWeapon(stack) || stack.is(ModTags.ROGUE_WEAPONS);
+    }
+
+    @Override
+    public boolean acceptsOffHand(ItemStack stack, ClassLoadout l) {
+        if (l.isArcher()) return false;
+        return BetterCombatCompat.isLoaded()
+                && BetterCombatHelper.isOneHandedWeapon(stack)
+                && acceptsMainHand(stack, l);
     }
 
     @Override

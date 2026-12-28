@@ -194,6 +194,11 @@ dependencies {
     compileOnly("mezz.jei:jei-${minecraft_version}-neoforge-api:${jei_version}")
     runtimeOnly("mezz.jei:jei-${minecraft_version}-neoforge:${jei_version}")
 
+    // Better Combat (optional compat)
+    compileOnly("maven.modrinth:better-combat:${better_combat_version}")
+    localRuntime("maven.modrinth:better-combat:${better_combat_version}")
+    localRuntime("maven.modrinth:cloth-config:15.0.166+neoforge")
+
     // Dummy
     runtimeOnly("curse.maven:mmmmmmmmmmmm-225738:7206981")
     runtimeOnly("curse.maven:selene-499980:7918153")

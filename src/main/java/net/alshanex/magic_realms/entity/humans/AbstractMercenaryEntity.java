@@ -19,6 +19,8 @@ import io.redspace.ironsspellbooks.registries.SoundRegistry;
 import io.redspace.ironsspellbooks.util.OwnerHelper;
 import net.alshanex.magic_realms.Config;
 import net.alshanex.magic_realms.MagicRealms;
+import net.alshanex.magic_realms.compat.bettercombat.BetterCombatCompat;
+import net.alshanex.magic_realms.compat.bettercombat.BetterCombatHelper;
 import net.alshanex.magic_realms.data.*;
 import net.alshanex.magic_realms.entity.BloodArrowEntity;
 import net.alshanex.magic_realms.entity.humans.exclusive.lilac.LilacEntity;
@@ -827,6 +829,20 @@ public abstract class AbstractMercenaryEntity extends NeutralWizard implements I
         super.tick();
         MercenaryTickHandler.tick(this);
 
+        // Enforce empty offhand while holding a two-handed weapon
+        if (!this.level().isClientSide() && BetterCombatCompat.isLoaded()
+                && BetterCombatHelper.isTwoHanded(this.getMainHandItem())
+                && !this.getOffhandItem().isEmpty()) {
+            ItemStack offhand = this.getOffhandItem().copy();
+            this.setItemSlot(EquipmentSlot.OFFHAND, ItemStack.EMPTY);
+            ItemStack leftover = this.getInventory().addItem(offhand);
+            if (!leftover.isEmpty()) {
+                this.spawnAtLocation(leftover);
+            }
+            this.updateOffhandCurioAttributes();
+            this.refreshSpellsAfterEquipmentChange();
+        }
+
         // Check safe-zone status once per second
         if (!this.level().isClientSide() && this.tickCount % 20 == 0) {
             this.isInsideTavern = TavernInteractionHandler.isPositionInTavern((ServerLevel) this.level(), this.blockPosition());
@@ -950,7 +966,21 @@ public abstract class AbstractMercenaryEntity extends NeutralWizard implements I
         super.travel(travelVector);
     }
 
-    @Override public boolean shouldSheathSword() { return true; }
+    @Override
+    public boolean shouldSheathSword() {
+        if (this.renderingDualWield || (BetterCombatCompat.isLoaded()
+                && (BetterCombatHelper.isTwoHanded(this.getMainHandItem())
+                        || BetterCombatHelper.isDualWielding(this)))) {
+            return false;
+        }
+        return true;
+    }
+
+    private transient boolean renderingDualWield = false;
+
+    public void setRenderingDualWield(boolean renderingDualWield) {
+        this.renderingDualWield = renderingDualWield;
+    }
 
     @Override
     public boolean isInvulnerableTo(DamageSource source) {
@@ -1010,17 +1040,22 @@ public abstract class AbstractMercenaryEntity extends NeutralWizard implements I
         if (isSittingInChair() && pAmount > 0) unsitFromChair();
         if (level().isClientSide) return false;
 
+        boolean hasTwoHanded = BetterCombatCompat.isLoaded() && BetterCombatHelper.isTwoHanded(this.getMainHandItem());
+        boolean isDualWielding = BetterCombatCompat.isLoaded() && BetterCombatHelper.isDualWielding(this);
+        boolean hasShieldEquipped = this.getOffhandItem().getItem() instanceof ShieldItem;
+
         boolean canParry = this.isAggressive()
                 && !isImmobile()
                 && !isAnimating()
                 && this.hasShield()
+                && (hasShieldEquipped || hasTwoHanded || isDualWielding)
                 && pSource.getEntity() != null
                 && pSource.getSourcePosition() != null
                 && pSource.getSourcePosition().subtract(this.position()).normalize().dot(this.getForward()) >= 0.35
                 && !pSource.is(DamageTypeTags.BYPASSES_INVULNERABILITY);
 
         if (canParry && this.random.nextFloat() < 0.25) {
-            serverTriggerAnimation("offhand_parry");
+            serverTriggerAnimation(hasTwoHanded ? "bc_two_handed_parry" : "offhand_parry");
             this.playSound(SoundRegistry.FIRE_DAGGER_PARRY.get());
             return false;
         }
@@ -1132,10 +1167,25 @@ public abstract class AbstractMercenaryEntity extends NeutralWizard implements I
 
     // Animation
 
+    private float pendingAnimationSpeed = 1.0f;
+
     @Override
     public void playAnimation(String animationId) {
+        float speed = 1.0f;
+        String resolvedId = animationId;
+        if (animationId != null && animationId.startsWith("bc_s|")) {
+            String rest = animationId.substring(5);
+            int pipe = rest.indexOf('|');
+            if (pipe > 0) {
+                try {
+                    speed = Float.parseFloat(rest.substring(0, pipe));
+                    resolvedId = rest.substring(pipe + 1);
+                } catch (NumberFormatException ignored) {}
+            }
+        }
         try {
-            animationToPlay = RawAnimation.begin().thenPlay(animationId);
+            pendingAnimationSpeed = speed;
+            animationToPlay = RawAnimation.begin().thenPlay(resolvedId);
         } catch (Exception ignored) {
             MagicRealms.LOGGER.error("Entity {} Failed to play animation: {}", this, animationId);
         }
@@ -1144,9 +1194,14 @@ public abstract class AbstractMercenaryEntity extends NeutralWizard implements I
     private PlayState predicate(AnimationState<AbstractMercenaryEntity> animationEvent) {
         var controller = animationEvent.getController();
         if (this.animationToPlay != null) {
+            controller.setAnimationSpeed(this.pendingAnimationSpeed);
             controller.forceAnimationReset();
             controller.setAnimation(animationToPlay);
             animationToPlay = null;
+            return PlayState.CONTINUE;
+        }
+        if (controller.getCurrentAnimation() != null && controller.hasAnimationFinished()) {
+            return PlayState.STOP;
         }
         return PlayState.CONTINUE;
     }
@@ -1184,10 +1239,12 @@ public abstract class AbstractMercenaryEntity extends NeutralWizard implements I
 
     @Override
     public boolean isAnimating() {
-        boolean meleeAnimating = meleeController.getAnimationState() != AnimationController.State.STOPPED;
+        boolean meleeAnimating = meleeController.getAnimationState() == AnimationController.State.RUNNING
+                && !meleeController.hasAnimationFinished();
         boolean archerAnimating = false;
         if (this.isArcher()) {
-            archerAnimating = archerController.getAnimationState() != AnimationController.State.STOPPED;
+            archerAnimating = archerController.getAnimationState() == AnimationController.State.RUNNING
+                    && !archerController.hasAnimationFinished();
         }
         return meleeAnimating || archerAnimating || super.isAnimating();
     }

@@ -2,7 +2,10 @@ package net.alshanex.magic_realms.util.humans.combat;
 
 import io.redspace.ironsspellbooks.api.spells.AbstractSpell;
 import io.redspace.ironsspellbooks.entity.mobs.wizards.GenericAnimatedWarlockAttackGoal;
+import net.alshanex.magic_realms.compat.bettercombat.BetterCombatCompat;
+import net.alshanex.magic_realms.compat.bettercombat.BetterCombatHelper;
 import net.alshanex.magic_realms.entity.humans.AbstractMercenaryEntity;
+import net.alshanex.magic_realms.util.ModTags;
 import net.alshanex.magic_realms.util.humans.goals.MercenaryGoalManager;
 import net.alshanex.magic_realms.util.humans.goals.battle_goals.BattlefieldAnalysis;
 import net.alshanex.magic_realms.util.humans.goals.battle_goals.BrawlerCombatGoal;
@@ -38,12 +41,18 @@ public class WarriorClass extends AbstractCombatClass {
         return isMeleeWeapon(stack)
                 || stack.getItem() instanceof AxeItem
                 || stack.getItem() instanceof TridentItem
-                || stack.getItem() instanceof MaceItem;
+                || stack.getItem() instanceof MaceItem
+                || stack.is(ModTags.WARRIOR_WEAPONS);
     }
 
     @Override
     public boolean acceptsOffHand(ItemStack stack, ClassLoadout l) {
-        return l.hasShield() && stack.getItem() instanceof ShieldItem;
+        if (l.hasShield() && stack.getItem() instanceof ShieldItem) {
+            return true;
+        }
+        return BetterCombatCompat.isLoaded()
+                && BetterCombatHelper.isOneHandedWeapon(stack)
+                && acceptsMainHand(stack, l);
     }
 
     /** Owns the shield variant so no separate "tank" class is needed. */

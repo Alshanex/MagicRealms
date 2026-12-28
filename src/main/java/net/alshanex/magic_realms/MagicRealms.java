@@ -2,6 +2,8 @@ package net.alshanex.magic_realms;
 
 import com.mojang.logging.LogUtils;
 import net.alshanex.magic_realms.compat.GunArmPoser;
+import net.alshanex.magic_realms.compat.bettercombat.BetterCombatCompat;
+import net.alshanex.magic_realms.compat.bettercombat.TwoHandedPoser;
 import net.alshanex.magic_realms.entity.humans.AbstractMercenaryEntity;
 import net.alshanex.magic_realms.entity.humans.client.HeldItemPosers;
 import net.alshanex.magic_realms.registry.*;
@@ -202,6 +204,13 @@ public class MagicRealms
                         HeldItemPosers.register(new GunArmPoser());
                     } catch (Throwable t) {
                         MagicRealms.LOGGER.error("Failed to register gun arm poser", t);
+                    }
+                }
+                if (BetterCombatCompat.isLoaded()) {
+                    try {
+                        HeldItemPosers.register(new TwoHandedPoser());
+                    } catch (Throwable t) {
+                        MagicRealms.LOGGER.error("Failed to register two-handed poser", t);
                     }
                 }
             });

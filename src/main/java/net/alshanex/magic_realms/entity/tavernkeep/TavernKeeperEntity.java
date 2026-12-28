@@ -11,6 +11,7 @@ import io.redspace.ironsspellbooks.entity.mobs.wizards.IMerchantWizard;
 import io.redspace.ironsspellbooks.item.FurledMapItem;
 import io.redspace.ironsspellbooks.particle.BlastwaveParticleOptions;
 import io.redspace.ironsspellbooks.player.AdditionalWanderingTrades;
+import io.redspace.ironsspellbooks.registries.ItemRegistry;
 import io.redspace.ironsspellbooks.registries.MobEffectRegistry;
 import io.redspace.ironsspellbooks.registries.SoundRegistry;
 import net.alshanex.magic_realms.MagicRealms;
@@ -441,6 +442,16 @@ public class TavernKeeperEntity extends NeutralWizard implements IAnimatedAttack
                             1,
                             0,
                             .05f
+                    )
+            );
+            this.offers.add(
+                    new MerchantOffer(
+                            new ItemCost(Items.GOLD_INGOT, 1),
+                            Optional.of(new ItemCost(ItemRegistry.TIMELESS_SLURRY.get(), 1)),
+                            new ItemStack(MRItems.COIN_OF_FATE.get(), 1),
+                            1,
+                            0,
+                            0.05f
                     )
             );
             this.offers.removeIf(Objects::isNull);

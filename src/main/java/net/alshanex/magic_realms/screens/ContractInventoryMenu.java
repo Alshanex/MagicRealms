@@ -27,9 +27,7 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.Level;
 
-import java.util.Timer;
 import java.util.UUID;
-import java.util.TimerTask;
 import net.minecraft.world.inventory.ClickType;
 
 public class ContractInventoryMenu extends AbstractContainerMenu {
@@ -38,7 +36,6 @@ public class ContractInventoryMenu extends AbstractContainerMenu {
     private final AbstractMercenaryEntity entity;
     private final Player player;
     private final EntityType<? extends AbstractMercenaryEntity> entityType;
-    private Timer saveTimer;
     private boolean patrolMode;
 
     // Tab management - keep all tabs for UI consistency
@@ -161,7 +158,7 @@ public class ContractInventoryMenu extends AbstractContainerMenu {
     }
 
     private void saveEquipmentToEntity() {
-        if (entity == null) return;
+        if (entity == null || entity.level().isClientSide || !entity.isAlive() || entity.isRemoved()) return;
 
         try {
             entity.setItemSlot(EquipmentSlot.HEAD, equipmentContainer.getItem(0).copy());
@@ -333,25 +330,12 @@ public class ContractInventoryMenu extends AbstractContainerMenu {
     @Override
     public void clicked(int slotId, int button, ClickType clickType, Player player) {
         super.clicked(slotId, button, clickType, player);
-
-        if (slotId >= 0 && slotId < EQUIPMENT_SLOTS) {
-            if (saveTimer != null) {
-                saveTimer.cancel();
-            }
-
-            saveTimer = new Timer();
-            saveTimer.schedule(new TimerTask() {
-                @Override
-                public void run() {
-                    saveEquipmentToEntity();
-                }
-            }, 100);
-        }
+        saveEquipmentToEntity();
     }
 
     @Override
     public boolean stillValid(Player player) {
-        if (entity != null && !entity.isRemoved() && player.distanceToSqr(entity) > 64.0) {
+        if (entity != null && (!entity.isAlive() || entity.isRemoved() || player.distanceToSqr(entity) > 64.0)) {
             return false;
         }
 
@@ -385,10 +369,6 @@ public class ContractInventoryMenu extends AbstractContainerMenu {
     @Override
     public void removed(Player player) {
         super.removed(player);
-
-        if (saveTimer != null) {
-            saveTimer.cancel();
-        }
 
         if (entity != null && !player.level().isClientSide) {
             if (entity.isInMenuState()) {

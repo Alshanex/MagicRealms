@@ -1419,13 +1419,23 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
         tag.putBoolean("MarcusFrenzy", isPhase3Frenzy());
         tag.putFloat("MarcusIceCoat", getIceCoat());
         tag.putInt("MarcusTransitionTimer", transitionTimer);
+        tag.putInt("MarcusPhaseMurmurWaitTicks", phaseMurmurWaitTicks);
+        tag.putFloat("MarcusLockedPhaseYaw", lockedPhaseYaw);
         tag.putInt("MarcusPendingPhase", pendingPhaseAfterTransition);
         tag.putInt("MarcusFrenzyTimer", frenzyTimer);
+        tag.putInt("MarcusStunTimer", stunTimer);
+        tag.putBoolean("MarcusDying", isDying());
+        tag.putInt("MarcusDeathTicks", customDeathTicks);
         tag.putInt("MarcusIntroState", getIntroState());
         tag.putInt("MarcusIntroTimer", introTimer);
         tag.putBoolean("MarcusSpokenIntro", hasSpokenIntro);
         tag.putBoolean("MarcusBlizzardTriggered", blizzardTriggeredInPhase1);
         tag.putBoolean("MarcusBlizzardActive", isBlizzardActive());
+        tag.putBoolean("MarcusSummoningBlizzard", isSummoningBlizzard());
+        tag.putInt("MarcusBlizzardSummonTimer", blizzardSummonTimer);
+        tag.putBoolean("MarcusThickBlizzard", isThickBlizzard());
+        tag.putInt("MarcusThickBlizzardTimer", thickBlizzardTimer);
+        tag.putInt("MarcusThickBlizzardCooldown", thickBlizzardCooldown);
         ListTag partsTag = new ListTag();
         for (ResourceLocation id : scatteredPartPool) {
             partsTag.add(StringTag.valueOf(id.toString()));
@@ -1446,11 +1456,23 @@ public class MarcusEntity extends AbstractSpellCastingMob implements Enemy {
         if (tag.contains("MarcusIceCoat")) this.entityData.set(DATA_ICE_COAT, tag.getFloat("MarcusIceCoat"));
         if (tag.contains("MarcusIntroState")) setIntroState(tag.getInt("MarcusIntroState"));
         this.transitionTimer = tag.getInt("MarcusTransitionTimer");
+        this.phaseMurmurWaitTicks = tag.getInt("MarcusPhaseMurmurWaitTicks");
+        if (tag.contains("MarcusLockedPhaseYaw")) this.lockedPhaseYaw = tag.getFloat("MarcusLockedPhaseYaw");
         this.pendingPhaseAfterTransition = tag.getInt("MarcusPendingPhase");
         this.frenzyTimer = tag.getInt("MarcusFrenzyTimer");
+        this.stunTimer = tag.getInt("MarcusStunTimer");
+        boolean dying = tag.getBoolean("MarcusDying");
+        this.entityData.set(DATA_DYING, dying);
+        this.customDeathTicks = tag.getInt("MarcusDeathTicks");
+        this.entityData.set(DATA_DEATH_TICKS, this.customDeathTicks);
         this.introTimer = tag.getInt("MarcusIntroTimer");
         this.hasSpokenIntro = tag.getBoolean("MarcusSpokenIntro");
         this.blizzardTriggeredInPhase1 = tag.getBoolean("MarcusBlizzardTriggered");
+        this.entityData.set(DATA_SUMMONING_BLIZZARD, tag.getBoolean("MarcusSummoningBlizzard"));
+        this.blizzardSummonTimer = tag.getInt("MarcusBlizzardSummonTimer");
+        this.entityData.set(DATA_THICK_BLIZZARD, tag.getBoolean("MarcusThickBlizzard"));
+        this.thickBlizzardTimer = tag.getInt("MarcusThickBlizzardTimer");
+        if (tag.contains("MarcusThickBlizzardCooldown")) this.thickBlizzardCooldown = tag.getInt("MarcusThickBlizzardCooldown");
         if (tag.getBoolean("MarcusBlizzardActive") && getPhase() == 1) {
             startPhase1Blizzard();
         } else {

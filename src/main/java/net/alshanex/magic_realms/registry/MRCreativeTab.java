@@ -55,6 +55,7 @@ public class MRCreativeTab {
                 entries.accept(MRItems.ILISIITSOQ_BOOTS.get());
                 entries.accept(MRItems.DEN_KEY.get());
                 entries.accept(MRItems.MARCUS_SPELLBOOK.get());
+                entries.accept(MRItems.COIN_OF_FATE.get());
             })
             .withTabsBefore(CreativeTabRegistry.EQUIPMENT_TAB.getId())
             .build());

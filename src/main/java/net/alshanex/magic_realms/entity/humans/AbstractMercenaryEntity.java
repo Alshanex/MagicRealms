@@ -989,7 +989,7 @@ public abstract class AbstractMercenaryEntity extends NeutralWizard implements I
             return true;
         }
 
-        if (isStunned() && !(source.getDirectEntity() instanceof BloodArrowEntity)) return true;
+        if (isStunned() && (this.isExclusiveMercenary() || !(source.getDirectEntity() instanceof BloodArrowEntity))) return true;
         if (source.getEntity() != null && source.getEntity().is(this.getSummoner())) return true;
         if (source.getEntity() instanceof AbstractMercenaryEntity human
                 && human.getSummoner() != null
@@ -1029,7 +1029,7 @@ public abstract class AbstractMercenaryEntity extends NeutralWizard implements I
     @Override
     public boolean hurt(DamageSource pSource, float pAmount) {
         if (isStunned()) {
-            if (pSource.getDirectEntity() instanceof BloodArrowEntity) {
+            if (!this.isExclusiveMercenary() && pSource.getDirectEntity() instanceof BloodArrowEntity) {
                 this.setImmortal(false);
                 return super.hurt(pSource, pAmount);
             }

@@ -891,5 +891,9 @@
   "message.magic_realms.exclusive.lock.faction": "You must be aligned with %s before I will serve under you.",
   "message.magic_realms.exclusive.lock.food_eaten": "Come back after consuming at least %s %s.",
   "message.magic_realms.exclusive.lock.boss_kill_item": "Bring down one of the realm's great bosses with %s before asking for my contract.",
-  "message.magic_realms.exclusive.lock.max_spell": "Master %s to its maximum level before asking for my contract."
+  "message.magic_realms.exclusive.lock.max_spell": "Master %s to its maximum level before asking for my contract.",
+  "item.magic_realms.coin_of_fate": "Coin of Fate",
+  "tooltip.magic_realms.coin_of_fate": "50% chance to reset your Gods Reputation to Neutral",
+  "message.magic_realms.coin_of_fate.success": "The coin lands in your favor, your standing with the Gods is reset to Neutral",
+  "message.magic_realms.coin_of_fate.nothing": "The coin lands flat, nothing happens"
 }

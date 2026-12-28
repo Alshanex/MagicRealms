@@ -221,4 +221,8 @@ public class MRItems {
 
     public static final DeferredHolder<Item, Item> MARCUS_SPELLBOOK =
             ITEMS.register("marcus_spellbook", MarcusSpellbookItem::new);
+
+    public static final DeferredHolder<Item, CoinOfFateItem> COIN_OF_FATE =
+            ITEMS.register("coin_of_fate", () -> new CoinOfFateItem(
+                    new Item.Properties().stacksTo(16).rarity(Rarity.RARE)));
 }

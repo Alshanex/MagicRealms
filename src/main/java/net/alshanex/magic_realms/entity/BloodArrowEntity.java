@@ -36,7 +36,8 @@ public class BloodArrowEntity extends AbstractArrow {
 
     @Override
     protected void onHitEntity(EntityHitResult result) {
-        if (!this.level().isClientSide && result.getEntity() instanceof AbstractMercenaryEntity mercenary && mercenary.isImmortal()) {
+        if (!this.level().isClientSide && result.getEntity() instanceof AbstractMercenaryEntity mercenary
+                && mercenary.isImmortal() && !mercenary.isExclusiveMercenary()) {
             mercenary.setImmortal(false);
             if (this.level() instanceof ServerLevel serverLevel) {
                 MagicManager.spawnParticles(serverLevel, ParticleHelper.BLOOD,
